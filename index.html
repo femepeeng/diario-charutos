@@ -174,6 +174,16 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .stat{padding:14px; border-radius:14px; background:var(--surface); display:flex; flex-direction:column; gap:2px; min-width:0}
 .stat b{font-family:var(--f-display); font-size:26px; font-weight:800; line-height:1.1; overflow-wrap:anywhere}
 .stat span{font-size:13px; color:var(--muted)}
+/* Resumo do diário (Acervo e Histórico, 2.14.0): grade de 2 × 2. */
+.stats.resumo{grid-template-columns:repeat(2, minmax(0,1fr))}
+.resumo .stat{gap:4px; padding:12px 14px; border:1px solid var(--line)}
+.resumo .rl{display:flex; align-items:center; gap:6px; font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint)}
+.resumo .rl svg{color:var(--ember); flex:none}
+.resumo .rfav .rv{font-size:17px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.resumo .rd{font-size:12px; color:var(--muted)}
+/* Bebida da sessão: select em grupos e campo de "Outra". */
+.fbeb{display:flex; flex-direction:column; gap:10px}
+.flg{font-weight:600; font-size:15px; color:var(--fg)}
 
 .list{display:flex; flex-direction:column; gap:12px}
 .card{padding:16px 18px; border-radius:16px; background:var(--surface); border:1px solid var(--line); display:flex; flex-direction:column; gap:10px; min-width:0}
@@ -444,7 +454,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.13.1', APP_BUILD='28/11/2026';
+var APP_VERSION='2.14.0', APP_BUILD='28/11/2026';
 /* @pure:base */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 /* @end:base */
@@ -669,6 +679,15 @@ function ultimaSessaoTexto(sessions,agora){var c=(sessions||[]).filter(function(
   c.sort(function(a,b){return (Date.parse(b.endedAt||b.createdAt)||0)-(Date.parse(a.endedAt||a.createdAt)||0);});
   var s=c[0],p=[String(s.cigarName||'Charuto')];if(typeof s.rating==='number')p.push('nota '+String(s.rating).replace('.',','));
   var q=quandoTexto(s.endedAt||s.createdAt,agora);if(q)p.push(q);return 'Última sessão: '+p.join(' · ');}
+/* Resumo do diário (topo do Acervo e do Histórico, 2.14.0): sessões concluídas e quando foi a última, nota média, favorito
+   (a maior nota; no empate, a mais recente) e estoque com o número de origens (Havana conta como Cuba). */
+function resumoDiario(cigars,sessions,agora){var ts=function(x){return Date.parse(x.endedAt||x.createdAt)||0;};
+  var ds=(sessions||[]).filter(function(x){return x&&x.status==='concluida';}).sort(function(a,b){return ts(b)-ts(a);});
+  var rated=ds.filter(function(x){return typeof x.rating==='number';}),fav=null;rated.forEach(function(x){if(!fav||x.rating>fav.rating)fav=x;});
+  var est=(cigars||[]).filter(temEstoque),orig={};est.forEach(function(c){var o=String(c.origin||'').toLowerCase().replace(/havana/,'cuba').trim();if(o)orig[o]=1;});
+  return {sessoes:ds.length,ultima:ds.length?quandoTexto(ds[0].endedAt||ds[0].createdAt,agora):'',
+    media:rated.length?rated.reduce(function(a,x){return a+x.rating;},0)/rated.length:null,comNota:rated.length,
+    fav:fav?{nome:String(fav.cigarName||'Charuto').split(' (')[0],nota:fav.rating}:null,estoque:est.length,origens:Object.keys(orig).length};}
 /* Relógio do herói: hh:mm:ss, com as horas sempre em dois dígitos (ou mais). */
 function relogioTexto(ms){var s=Math.max(0,Math.floor((ms||0)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   function p(n){return (n<10?'0':'')+n;}return p(h)+':'+p(m)+':'+p(x);}
@@ -1147,7 +1166,7 @@ function journey(){
     xp+=2*nThirds;if(nThirds>=3)full3=true;if(s.bandId){photos++;xp+=3;}if(s.comment&&s.comment.trim()){texts++;}
     if(missionDone(s)){missions++;xp+=5;}
     var c=s.cigarId&&cigarById(s.cigarId);if(c&&c.origin)origins[String(c.origin).toLowerCase().replace(/havana/,'cuba').trim()]=1;
-    if(s.moment)moments[s.moment]=1;if(s.drink&&s.drink!=='Outra')drinks[s.drink]=1;
+    if(s.moment)moments[s.moment]=1;if(s.drink&&s.drink!=='Outra')drinks[String(s.drink).trim().toLowerCase()]=1;
     if(c&&c.vitola){var pv=parseVitola(c.vitola);var k=pv?pv.len+'x'+pv.ring:String(c.vitola).toLowerCase();(vit[k]=vit[k]||{})[c.id]=1;}
     var ck=s.cigarId||s.cigarName;cig[ck]=(cig[ck]||0)+1;var wk=weekKey(s.createdAt);if(wk)weeks[wk]=1;});
   var comments=D.filter(function(s){return s.comment&&s.comment.trim();}).length;
@@ -1248,7 +1267,11 @@ function guideOfDay(d){var y=d.getFullYear(),n=Math.round((new Date(y,d.getMonth
 /* @end:guia */
 var NOTE_COLOR={}; FAMILIES.forEach(function(f){f.notes.forEach(function(n){NOTE_COLOR[n]=f.color;});});
 var MOMENTS=['Pós-almoço','Entardecer','Fim de noite'];
-var DRINKS=['Café','Água de coco','Caipirinha','Whisky','Rum','Cachaça envelhecida','Água','Outra'];
+/* Bebidas da sessão (2.14.0): 21 opções em 3 grupos, mais "Outra", que abre um campo para digitar (até 60 letras). O valor continua em drink. */
+var BEBIDAS=[['Sem álcool',['Café','Água','Água com gás','Água de coco','Chá','Chocolate quente','Suco']],
+  ['Destilados',['Whisky','Bourbon','Rum','Cachaça envelhecida','Conhaque','Tequila ou mezcal','Gin']],
+  ['Vinhos, cervejas e drinques',['Vinho do Porto','Vinho tinto','Espumante','Cerveja','Licor','Caipirinha','Drinque']]];
+var DRINKS=[].concat.apply([],BEBIDAS.map(function(g){return g[1];}));
 var CAMERA_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
 var GALLERY_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><circle cx="9" cy="10" r="1.8"></circle><path d="M20.5 16l-5-5-8 8.5"></path></svg>';
 /* Brindar (2.13.0): duas taças no lugar do antigo coração. Os dados continuam em reactions e cloud.likes. */
@@ -1774,6 +1797,19 @@ function msgNaoVista(){return unreadMsgs()>(state.msgVisto||0);}
 function contaTabs(){var nm=novaMsg();
   return '<div class="minitabs" role="tablist" aria-label="Conta">'+CONTA_SECS.map(function(t){var dot=nm&&t[0]==='conta';
     return '<button role="tab" aria-selected="'+(state.tab===t[0])+'" data-act="tab" data-id="'+t[0]+'"'+(dot?' aria-label="Perfil, nova mensagem"':'')+'>'+t[1]+(dot?'<span class="tdot" aria-hidden="true"></span>':'')+'</button>';}).join('')+'</div>';}
+/* Resumo do diário: 4 cartões em grade de 2 × 2 (sem carrossel), cada um com rótulo, valor e um detalhe. */
+var RESUMO_ICONS={
+  sessoes:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-5.5-4-9-2 1.5-3 3.5-3 5.5-1-.5-1.6-1.5-1.8-2.5C7.5 10.5 6 12.5 6 15a6 6 0 0 0 6 6z"></path></svg>',
+  nota:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg>',
+  fav:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="5"></circle><path d="M8.5 13 7 21l5-3 5 3-1.5-8"></path></svg>',
+  estoque:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="2"></rect><path d="M2 8h20M9 12h6"></path></svg>'};
+function resumoHtml(){var r=resumoDiario(state.cigars,state.sessions,Date.now());
+  function card(ic,rot,val,det,cls){return '<div class="stat'+(cls?' '+cls:'')+'"><span class="rl">'+RESUMO_ICONS[ic]+esc(rot)+'</span><b class="rv'+(cls?'':' num')+'">'+esc(val)+'</b><span class="rd">'+esc(det)+'</span></div>';}
+  return '<div class="stats resumo">'+
+    card('sessoes','Sessões',String(r.sessoes),r.ultima?'última '+r.ultima:'')+
+    card('nota','Nota média',r.media==null?'—':numStr(r.media.toFixed(1)),r.comNota?r.comNota+' com nota':'sem nota ainda')+
+    card('fav','Favorito',r.fav?r.fav.nome:'—',r.fav?'nota '+numStr(r.fav.nota):'dê nota às sessões','rfav')+
+    card('estoque','Em estoque',String(r.estoque),r.estoque?(r.origens?r.origens+(r.origens===1?' origem':' origens'):'origem não informada'):'nada no estoque')+'</div>';}
 function viewHome(){
   if(isContaSec(state.tab))state.contaSec=state.tab;
   /* Mensagens vistas: o Perfil aberto vale como visto. Se as não lidas caem com o Perfil fechado (lidas em outro aparelho, outra conta),
@@ -1789,11 +1825,7 @@ function viewHome(){
   /* Sessão em andamento: na Início, o herói faz esse papel; nas outras abas, o cartão fica abaixo da barra (a barra não muda de lugar). */
   if(live&&state.tab!=='inicio'){h+='<div class="card live"><div class="head"><div><div class="eyebrow">Sessão em andamento</div><h3>'+esc(live.cigarName)+'</h3><div class="meta num">'+fmtClock(elapsed(live))+' · '+esc(live.moment||'momento não marcado')+'</div></div><button class="btn primary" data-act="resume" data-id="'+esc(live.id)+'">Retomar</button></div></div>';}
   if(needsBackup()&&state.tab!=='conta')h+='<div class="banner bk"><span>Há registros novos sem backup.</span><button class="btn" data-act="tab" data-id="conta">Fazer backup</button></div>';
-  if(state.tab==='acervo'||state.tab==='historico'){var ds=done();
-    if(ds.length){var rated=ds.filter(function(s){return typeof s.rating==='number';});
-      var mean=rated.length?(rated.reduce(function(a,s){return a+s.rating;},0)/rated.length):null;
-      var best=rated.slice().sort(function(a,b){return b.rating-a.rating;})[0];
-      h+='<div class="stats"><div class="stat"><b class="num">'+ds.length+'</b><span>sessões</span></div><div class="stat"><b class="num">'+(mean==null?'—':numStr(mean.toFixed(1)))+'</b><span>nota média</span></div><div class="stat"><b>'+esc(best?best.cigarName.split(' (')[0]:'—')+'</b><span>favorito</span></div></div>';}}
+  if((state.tab==='acervo'||state.tab==='historico')&&done().length)h+=resumoHtml();
   if(state.tab==='inicio')h+=viewInicio();
   else if(state.tab==='acervo')h+=viewAcervo();
   else if(state.tab==='historico')h+=viewHistorico();
@@ -1848,7 +1880,7 @@ window.__t={guideOfDay:guideOfDay,humidorStatus:humidorStatus,ritmo:ritmo,state:
   cesta:function(v){if(v!==undefined)cesta=v;return cesta;},
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
   /* Teste da roda: abre (ou fecha, com null) uma sessão só na memória e troca o gravador da sessão. */
-  sessao:function(d){if(d!==undefined){draft=d;state.view=d?'session':'home';state.step=0;rodaReset();render();}return draft;},
+  sessao:function(d){if(d!==undefined){draft=d;state.bebidaOutra=false;state.view=d?'session':'home';state.step=0;rodaReset();render();}return draft;},
   setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},
   /* Teste da Início: diz se o relógio do herói está correndo (só lê). */
   inicioTick:function(){return !!heroiTimer;}};
@@ -2259,6 +2291,12 @@ function viewBackup(){
   return h;
 }
 
+/* Bebida: select com os grupos e "Outra (digitar)". Valor fora da lista (digitado, ou o "Outra" de antes) aparece no campo. state.bebidaOutra mantém o campo aberto antes de digitar. */
+function bebidaHtml(v){v=v||'';var outra=!!state.bebidaOutra||(!!v&&DRINKS.indexOf(v)<0);
+  return '<div class="fbeb"><label class="f" for="s-drink"><span class="flg">Bebida</span><select id="s-drink"><option value="">Nenhuma ou não anotada</option>'+
+    BEBIDAS.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[1].map(function(o){return '<option value="'+esc(o)+'"'+(!outra&&v===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</optgroup>';}).join('')+
+    '<option value="__outra"'+(outra?' selected':'')+'>Outra (digitar)</option></select></label>'+
+    '<label class="f" for="s-drink-outra" id="drink-outra-wrap"'+(outra?'':' hidden')+'>Qual bebida?<input type="text" id="s-drink-outra" data-input="drinkText" maxlength="60" autocomplete="off" placeholder="ex.: Jerez" value="'+esc(outra?v:'')+'"></label></div>';}
 function optBtns(field,list,val){return '<div class="opts">'+list.map(function(o){return '<button type="button" class="opt" aria-pressed="'+(val===o)+'" data-act="set" data-field="'+field+'" data-val="'+esc(o)+'">'+esc(o)+'</button>';}).join('')+'</div>';}
 function segBtns(field,max,val,lo,hi){var h='<div class="seg">';for(var i=1;i<=max;i++)h+='<button type="button" aria-pressed="'+(val===i)+'" data-act="setnum" data-field="'+field+'" data-val="'+i+'">'+i+'</button>';return h+'</div><div class="scale"><span>'+lo+'</span><span>'+hi+'</span></div>';}
 function bandSlot(s){
@@ -2305,7 +2343,7 @@ function viewSession(){
       '<label class="f" for="dur-m">Minutos<input type="number" id="dur-m" min="0" max="59" inputmode="numeric" value="'+mm+'" data-input="dur"></label>'+
       '<button type="button" class="btn" data-act="dur" data-val="5" aria-label="Aumentar 5 minutos">+5</button></div>'+
       '<p class="faint" style="font-size:13px">Corrija aqui se o cronômetro ficou ligado ou foi pausado sem querer. Mínimo de 1 minuto.</p></fieldset></div>';}
-  h+='<div class="panel"><fieldset><legend>Momento</legend>'+optBtns('moment',MOMENTS,s.moment)+'</fieldset><fieldset><legend>Bebida</legend>'+optBtns('drink',DRINKS,s.drink)+'</fieldset>'+bandSlot(s)+'</div>';
+  h+='<div class="panel"><fieldset><legend>Momento</legend>'+optBtns('moment',MOMENTS,s.moment)+'</fieldset>'+bebidaHtml(s.drink)+''+bandSlot(s)+'</div>';
   h+='<div class="tabs" role="tablist">'+steps.map(function(t,i){return '<button role="tab" aria-selected="'+(state.step===i)+'" data-act="step" data-id="'+i+'">'+t+'</button>';}).join('')+'</div>';
   if(state.step<3){
     var t=s.thirds[state.step];
@@ -2427,7 +2465,7 @@ function abrirFolha(escolha){var c=escolha&&cigarById(escolha);state.inicioFolha
 function fecharFolha(){state.inicioFolha=false;desenharFolha();
   var b=state.inicioDe?document.querySelector('.sug[data-act="inicio-abrir"][data-id="'+CSS.escape(state.inicioDe)+'"]'):null;
   if(!b)b=document.querySelector('[data-act="inicio-abrir"]');if(b)b.focus();}
-function enterSession(s){draft=clone(s);state.cigarCustom=!(draft.cigarId&&cigarById(draft.cigarId));if(!draft.thirds)draft.thirds=newSession({}).thirds;if(!draft.visibility)draft.visibility='club';state.view='session';state.step=0;rodaReset();render();window.scrollTo(0,0);requestWake();}
+function enterSession(s){draft=clone(s);state.bebidaOutra=false;state.cigarCustom=!(draft.cigarId&&cigarById(draft.cigarId));if(!draft.thirds)draft.thirds=newSession({}).thirds;if(!draft.visibility)draft.visibility='club';state.view='session';state.step=0;rodaReset();render();window.scrollTo(0,0);requestWake();}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,600);}
 /* Gravador da sessão: o teste de interface troca por um falso (__t.setSessionSaver) para marcar notas sem gravar no IndexedDB. */
 var sessionSaver=function(d){return put('sessions',d);};
@@ -2634,6 +2672,7 @@ document.addEventListener('input',function(ev){
   var el=ev.target, k=el.getAttribute('data-input'); if(!k||!draft)return;
   if(k==='thirdText')draft.thirds[state.step].text=el.value;
   else if(k==='comment')draft.comment=el.value;
+  else if(k==='drinkText')draft.drink=el.value.trim().slice(0,60);
   else if(k==='cigarName'){var nm=el.value.trim();if(!nm)return;setCigarName(nm);}
   else if(k==='dur'){var hv=parseInt(document.getElementById('dur-h').value,10)||0,mv=parseInt(document.getElementById('dur-m').value,10)||0;if(hv*60+mv<1)return;setDuration(hv*60+mv);}
   else if(k==='rating'){draft.rating=Number(el.value);var o=document.getElementById('ratingOut');if(o)o.textContent=numStr(draft.rating);var ch=document.getElementById('coh-hint');if(ch){var m=cohMsg(draft);ch.textContent=m;ch.hidden=!m;}}
@@ -2641,6 +2680,11 @@ document.addEventListener('input',function(ev){
 });
 document.addEventListener('change',function(ev){
   var el=ev.target;
+  /* Bebida: da lista grava na hora; "Outra" abre o campo e grava o que for digitado. Sem redesenhar, para o foco não sair do lugar. */
+  if(el.id==='s-drink'&&draft){var dw=document.getElementById('drink-outra-wrap'),di=document.getElementById('s-drink-outra');
+    if(el.value==='__outra'){state.bebidaOutra=true;draft.drink=di?di.value.trim().slice(0,60):'';if(dw)dw.hidden=false;if(di)di.focus();}
+    else{state.bebidaOutra=false;draft.drink=el.value;if(di)di.value='';if(dw)dw.hidden=true;}
+    scheduleSave();return;}
   if(el.id==='band-camera'||el.id==='band-gallery'){var f=el.files&&el.files[0];el.value='';handleBandFile(f);return;}
   if(el.id==='import-file'){var g=el.files&&el.files[0];el.value='';importFile(g);return;}
   if(el.getAttribute('data-change')==='cigar'&&draft){

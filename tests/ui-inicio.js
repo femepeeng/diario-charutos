@@ -348,6 +348,51 @@
     check('nenhum "curtir" ou "curtida" sobra no app (Início, Clube, degustação, Perfil, Fechamento e Termos)', telas.length === 6 && telas.every(Boolean));
     C.authMode = bkC.authMode; S.tab = 'inicio';
 
+    // ---- Bebida na sessão: lista maior, em grupos, e "Outra" com campo para digitar ----
+    __t.sessao(Object.assign({}, VIVA, { id: 'ui-beb', drink: '', thirds: TERCOS() })); await wait(80);
+    var sel = q('#s-drink'), ops = sel ? Array.prototype.map.call(sel.querySelectorAll('option'), function (o) { return o.value; }) : [];
+    check('bebida: lista maior, em grupos, com as de antes e "Outra (digitar)"',
+      !!sel && sel.querySelectorAll('optgroup').length >= 3 && ops.length >= 21 && alto(sel) &&
+      ['Café', 'Água de coco', 'Caipirinha', 'Whisky', 'Rum', 'Cachaça envelhecida', 'Água'].every(function (b) { return ops.indexOf(b) >= 0; }) &&
+      ops.indexOf('__outra') >= 0 && !!q('#drink-outra-wrap') && q('#drink-outra-wrap').hidden);
+    var escolher = function (v) { var s2 = q('#s-drink'); if (s2) { s2.value = v; s2.dispatchEvent(new Event('change', { bubbles: true })); } };
+    escolher('Rum'); await wait(40);
+    var okRum = !!__t.sessao() && __t.sessao().drink === 'Rum';
+    escolher('__outra'); await wait(40);
+    var inpB = q('#s-drink-outra'), abriu = !!inpB && !q('#drink-outra-wrap').hidden && document.activeElement === inpB && __t.sessao().drink === '';
+    digitar(inpB, '  Jerez  '); await wait(40);
+    var digitou = !!__t.sessao() && __t.sessao().drink === 'Jerez';
+    __t.render(); await wait(60);
+    var mantem = !!q('#s-drink') && q('#s-drink').value === '__outra' && q('#s-drink-outra').value === 'Jerez' && !q('#drink-outra-wrap').hidden;
+    check('bebida: escolher na lista, ou "Outra" e digitar; o redesenho mantém o que foi digitado', okRum && abriu && digitou && mantem);
+    escolher('Café'); await wait(40);
+    check('bebida: voltar para a lista esconde e limpa o campo', !!__t.sessao() && __t.sessao().drink === 'Café' && q('#drink-outra-wrap').hidden && q('#s-drink-outra').value === '');
+    escolher('__outra'); await wait(40); __t.render(); await wait(60);
+    check('bebida: "Outra" escolhida e ainda sem texto continua aberta depois do redesenho', !!q('#s-drink') && q('#s-drink').value === '__outra' && !q('#drink-outra-wrap').hidden);
+    __t.sessao(null); S.tab = 'inicio'; S.view = 'home';
+    var feitaB = function (id, drink) { return Object.assign({}, FEITA, { id: id, drink: drink }); };
+    S.sessions = [feitaB('ui-h1', 'Whisky'), feitaB('ui-h2', 'whisky '), feitaB('ui-h3', 'Jerez')]; S.tab = 'paladar'; __t.render(); await wait(60);
+    var harm = qa('.badge2').filter(function (b) { return /Harmonizador/.test(b.textContent); })[0];
+    check('Harmonizador conta a bebida digitada, sem repetir por maiúscula ou espaço', !!harm && /2\/4/.test(txt(harm)));
+
+    // ---- Resumo do diário no Acervo: grade de 2 × 2, sem carrossel ----
+    S.cigars = CIG.slice(); S.sessions = [FEITA]; S.tab = 'acervo'; S.acvFilter = 'todos'; __t.render(); await wait(60);
+    var rs = q('.stats.resumo'), cards = rs ? Array.prototype.slice.call(rs.querySelectorAll('.stat')) : [];
+    var parte = function (i, c) { return cards[i] ? txt(cards[i].querySelector(c)) : ''; };
+    check('resumo do Acervo: 4 cartões (sessões, nota média, favorito e estoque), cada um com um detalhe',
+      cards.length === 4 &&
+      parte(0, '.rl') === 'Sessões' && parte(0, '.rv') === '1' && parte(0, '.rd') === 'última há 3 dias' &&
+      parte(1, '.rl') === 'Nota média' && parte(1, '.rv') === '7,5' && parte(1, '.rd') === '1 com nota' &&
+      parte(2, '.rl') === 'Favorito' && parte(2, '.rv') === 'Oliva Serie V Melanio' && parte(2, '.rd') === 'nota 7,5' &&
+      parte(3, '.rl') === 'Em estoque' && parte(3, '.rv') === '2' && parte(3, '.rd') === '2 origens');
+    var b0 = cards[0] && cards[0].getBoundingClientRect(), b1 = cards[1] && cards[1].getBoundingClientRect(), b2 = cards[2] && cards[2].getBoundingClientRect(), b3 = cards[3] && cards[3].getBoundingClientRect();
+    check('resumo em grade de 2 colunas, sem carrossel', !!b3 && Math.round(b0.top) === Math.round(b1.top) && b1.left > b0.left && b2.top >= b0.bottom - 1 &&
+      Math.round(b2.top) === Math.round(b3.top) && rs.scrollWidth <= rs.clientWidth && ['auto', 'scroll'].indexOf(getComputedStyle(rs).overflowX) < 0 &&
+      document.documentElement.scrollWidth <= innerWidth);
+    S.tab = 'historico'; __t.render(); await wait(60);
+    check('o mesmo resumo aparece no Histórico', !!q('.stats.resumo') && q('.stats.resumo').querySelectorAll('.stat').length === 4);
+    S.tab = 'inicio'; __t.render(); await wait(60);
+
     // ---- Largura ----
     membro({ is_admin: false, suspended: false, unread_msgs: 12, aviso: { id: 'av-ui2', body: 'Aviso com uma palavra longuíssima: Supercalifragilisticexpialidocious-e-mais-um-pouco.', created_at: iso(5) } });
     C.membros = 128; C.feed = FEED.slice(); C.feed[0] = Object.assign({}, FEED[0], { cigar_name: 'Arturo Fuente Opus X Perfecxion Nº 2 Edição Especial de Aniversário', profiles: { display_name: 'Maria Aparecida dos Santos Sobrenome Comprido' } });

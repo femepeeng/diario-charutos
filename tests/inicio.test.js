@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -69,6 +69,24 @@ test('relogioTexto: hh:mm:ss com zeros, sem negativo', () => {
   assert.strictEqual(X.relogioTexto(3723999), '01:02:03');
   assert.strictEqual(X.relogioTexto(-5000), '00:00:00');
   assert.strictEqual(X.relogioTexto(36 * 3600000), '36:00:00');
+});
+test('resumoDiario: sessões, última, nota média, favorito e estoque com origens', () => {
+  assert.strictEqual(typeof X.resumoDiario, 'function', 'resumoDiario fora do bloco @pure:inicio');
+  const cigs = [{ id: 'a', status: 'estoque', origin: 'Cuba' }, { id: 'b', status: 'estoque,cesta', origin: ' cuba ' }, { id: 'c', status: 'cesta', origin: 'Nicarágua' },
+    { id: 'd', status: 'estoque', origin: 'Havana' }, { id: 'e', status: 'estoque', origin: '' }];
+  const ss = [
+    { cigarName: 'Oliva V (Torpedo)', status: 'concluida', rating: 9, endedAt: dia(10) },
+    { cigarName: 'Partagás', status: 'concluida', rating: 7, endedAt: dia(2) },
+    { cigarName: 'Sem nota', status: 'concluida', rating: null, endedAt: dia(1) },
+    { cigarName: 'Aberta', status: 'aberta', createdAt: dia(0) }];
+  const r = plain(X.resumoDiario(cigs, ss, AGORA));
+  assert.strictEqual(r.sessoes, 3); assert.strictEqual(r.ultima, 'ontem');
+  assert.strictEqual(r.media, 8); assert.strictEqual(r.comNota, 2);
+  assert.deepStrictEqual(r.fav, { nome: 'Oliva V', nota: 9 });
+  assert.strictEqual(r.estoque, 4, 'estoque conta quem tem estoque, com ou sem cesta');
+  assert.strictEqual(r.origens, 1, 'Cuba, " cuba " e Havana são a mesma origem; vazia não conta');
+  const v = plain(X.resumoDiario([], [], AGORA));
+  assert.deepStrictEqual(v, { sessoes: 0, ultima: '', media: null, comNota: 0, fav: null, estoque: 0, origens: 0 });
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
