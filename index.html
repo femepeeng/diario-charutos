@@ -174,7 +174,7 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .stat{padding:14px; border-radius:14px; background:var(--surface); display:flex; flex-direction:column; gap:2px; min-width:0}
 .stat b{font-family:var(--f-display); font-size:26px; font-weight:800; line-height:1.1; overflow-wrap:anywhere}
 .stat span{font-size:13px; color:var(--muted)}
-/* Resumo do diário (Acervo e Histórico, 2.14.0): grade de 2 × 2. */
+/* Resumo do diário (Acervo e Histórico, 2.15.0): grade de 2 × 2. */
 .stats.resumo{grid-template-columns:repeat(2, minmax(0,1fr))}
 .resumo .stat{gap:4px; padding:12px 14px; border:1px solid var(--line)}
 .resumo .rl{display:flex; align-items:center; gap:6px; font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint)}
@@ -454,7 +454,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.14.0', APP_BUILD='28/11/2026';
+var APP_VERSION='2.15.0', APP_BUILD='28/11/2026';
 /* @pure:base */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 /* @end:base */
@@ -679,7 +679,7 @@ function ultimaSessaoTexto(sessions,agora){var c=(sessions||[]).filter(function(
   c.sort(function(a,b){return (Date.parse(b.endedAt||b.createdAt)||0)-(Date.parse(a.endedAt||a.createdAt)||0);});
   var s=c[0],p=[String(s.cigarName||'Charuto')];if(typeof s.rating==='number')p.push('nota '+String(s.rating).replace('.',','));
   var q=quandoTexto(s.endedAt||s.createdAt,agora);if(q)p.push(q);return 'Última sessão: '+p.join(' · ');}
-/* Resumo do diário (topo do Acervo e do Histórico, 2.14.0): sessões concluídas e quando foi a última, nota média, favorito
+/* Resumo do diário (topo do Acervo e do Histórico, 2.15.0): sessões concluídas e quando foi a última, nota média, favorito
    (a maior nota; no empate, a mais recente) e estoque com o número de origens (Havana conta como Cuba). */
 function resumoDiario(cigars,sessions,agora){var ts=function(x){return Date.parse(x.endedAt||x.createdAt)||0;};
   var ds=(sessions||[]).filter(function(x){return x&&x.status==='concluida';}).sort(function(a,b){return ts(b)-ts(a);});
@@ -1267,7 +1267,7 @@ function guideOfDay(d){var y=d.getFullYear(),n=Math.round((new Date(y,d.getMonth
 /* @end:guia */
 var NOTE_COLOR={}; FAMILIES.forEach(function(f){f.notes.forEach(function(n){NOTE_COLOR[n]=f.color;});});
 var MOMENTS=['Pós-almoço','Entardecer','Fim de noite'];
-/* Bebidas da sessão (2.14.0): 21 opções em 3 grupos, mais "Outra", que abre um campo para digitar (até 60 letras). O valor continua em drink. */
+/* Bebidas da sessão (2.15.0): 21 opções em 3 grupos, mais "Outra", que abre um campo para digitar (até 60 letras). O valor continua em drink. */
 var BEBIDAS=[['Sem álcool',['Café','Água','Água com gás','Água de coco','Chá','Chocolate quente','Suco']],
   ['Destilados',['Whisky','Bourbon','Rum','Cachaça envelhecida','Conhaque','Tequila ou mezcal','Gin']],
   ['Vinhos, cervejas e drinques',['Vinho do Porto','Vinho tinto','Espumante','Cerveja','Licor','Caipirinha','Drinque']]];
@@ -1838,7 +1838,7 @@ function viewHome(){
 function importButton(primary){return '<span class="btn filebtn'+(primary?' primary':'')+'">Importar backup<input type="file" id="import-file" accept=".json,application/json" aria-label="Importar arquivo de backup"></span>';}
 function cflags(c){var st=String(c&&c.status||'');return {cesta:st.indexOf('cesta')>=0,estoque:st.indexOf('estoque')>=0};}
 function statusFrom(cesta,estoque){var a=[];if(cesta)a.push('cesta');if(estoque)a.push('estoque');return a.length?a.join(','):'historico';}
-/* Filtros do Acervo. A Cesta (lista de compra) fica só em Conta › Cesta desde a 2.13.1; nos cartões, o botão Cesta continua. */
+/* Filtros do Acervo. A Cesta (lista de compra) fica só em Conta › Cesta desde a 2.15.0; nos cartões, o botão Cesta continua. */
 var ACV_FILTERS=[['todos','Todos'],['estoque','Estoque'],['historico','Arquivo']];
 function acvMatch(c,f){var fl=cflags(c);if(f==='estoque')return fl.estoque;if(f==='historico')return !fl.cesta&&!fl.estoque;return true;}
 var STRENGTH_OPTS=[[1,'Suave'],[2,'Suave-médio'],[3,'Médio'],[4,'Médio-encorpado'],[5,'Encorpado']];
