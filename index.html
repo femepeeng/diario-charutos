@@ -444,7 +444,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.13.0', APP_BUILD='28/11/2026';
+var APP_VERSION='2.13.1', APP_BUILD='28/11/2026';
 /* @pure:base */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 /* @end:base */
@@ -1197,9 +1197,9 @@ function lessonsHtml(){var r=lessonsRead();
 function sweetSpot(){var R0=rated();if(R0.length<3)return [1,3];var mean=avg(R0.map(function(s){return s.rating;}));var good=[1,2,3,4,5].filter(function(v){var ss=R0.filter(function(s){return s.strength===v;});return ss.length&&avg(ss.map(function(s){return s.rating;}))>=mean;});
   return good.length?[Math.min.apply(null,good),Math.max.apply(null,good)]:[1,3];}
 function pairingFor(c){if(c.pairing)return c.pairing;var st=c.strength||2;if(st<=2)return 'café ou água de coco, de preferência depois de comer';if(st===3)return 'whisky sem turfa, rum ou cachaça envelhecida';return 'rum envelhecido, depois de uma refeição e com água por perto';}
-/* soEstoque: só o que está em Estoque (herói da Início); sem ele, Cesta ou Estoque (Acervo). */
-function suggestion(soEstoque){
-  var cands=state.cigars.filter(function(c){var f=cflags(c);return soEstoque?f.estoque:(f.cesta||f.estoque);});if(!cands.length)return null;
+/* Sugestão da próxima degustação (herói da Início e Acervo): só o que está em Estoque; a Cesta é lista de compra. */
+function suggestion(){
+  var cands=state.cigars.filter(function(c){return cflags(c).estoque;});if(!cands.length)return null;
   var sp=sweetSpot(),now=Date.now();
   var scored=cands.map(function(c){var ss=done().filter(function(s){return s.cigarId===c.id;}),why=[],sc=0;
     if(c.strength>=sp[0]&&c.strength<=sp[1]){sc+=3;why.push('força esperada '+c.strength+'/5, dentro da sua faixa ideal ('+sp[0]+' a '+sp[1]+')');}
@@ -1806,8 +1806,9 @@ function viewHome(){
 function importButton(primary){return '<span class="btn filebtn'+(primary?' primary':'')+'">Importar backup<input type="file" id="import-file" accept=".json,application/json" aria-label="Importar arquivo de backup"></span>';}
 function cflags(c){var st=String(c&&c.status||'');return {cesta:st.indexOf('cesta')>=0,estoque:st.indexOf('estoque')>=0};}
 function statusFrom(cesta,estoque){var a=[];if(cesta)a.push('cesta');if(estoque)a.push('estoque');return a.length?a.join(','):'historico';}
-var ACV_FILTERS=[['todos','Todos'],['cesta','Cesta'],['estoque','Estoque'],['historico','Arquivo']];
-function acvMatch(c,f){var fl=cflags(c);if(f==='cesta')return fl.cesta;if(f==='estoque')return fl.estoque;if(f==='historico')return !fl.cesta&&!fl.estoque;return true;}
+/* Filtros do Acervo. A Cesta (lista de compra) fica só em Conta › Cesta desde a 2.13.1; nos cartões, o botão Cesta continua. */
+var ACV_FILTERS=[['todos','Todos'],['estoque','Estoque'],['historico','Arquivo']];
+function acvMatch(c,f){var fl=cflags(c);if(f==='estoque')return fl.estoque;if(f==='historico')return !fl.cesta&&!fl.estoque;return true;}
 var STRENGTH_OPTS=[[1,'Suave'],[2,'Suave-médio'],[3,'Médio'],[4,'Médio-encorpado'],[5,'Encorpado']];
 function cigarForm(c,pre){
   c=c||{};var fl=cflags(c);if(!c.id&&pre){fl={cesta:pre.cesta,estoque:pre.estoque};}
@@ -1888,7 +1889,7 @@ function heroiHtml(){var s=openSession();
     '<div class="row hacts"><button type="button" class="btn primary" data-act="resume" data-id="'+esc(s.id)+'">Retomar sessão</button><button type="button" class="btn ghost" data-act="inicio-encerrar" data-id="'+esc(s.id)+'">Encerrar</button></div></section>';
   var h='<section class="heroi" aria-labelledby="heroi-t"><div class="eyebrow">Pronto para acender?</div><h2 class="httl" id="heroi-t">Escolha o charuto e comece a sessão</h2>'+
     '<button type="button" class="acender" data-act="inicio-abrir">'+CHAMA_ICON+'Iniciar sessão</button>';
-  var sg=suggestion(true);
+  var sg=suggestion();
   if(sg)h+='<button type="button" class="sug" data-act="inicio-abrir" data-id="'+esc(sg.c.id)+'"><span class="sico">'+CHARUTO_ICON+'</span><span class="txt"><span class="meta">Sugestão do seu estoque</span><b>'+esc(sg.c.name)+'</b>'+
     (sg.why.length?'<span class="meta">'+esc(sg.why.slice(0,2).join(' · '))+'</span>':'')+'</span><span class="sgo">'+SETA_ICON+'</span></button>';
   var ul=ultimaSessaoTexto(state.sessions,Date.now());if(ul)h+='<p class="ultima">'+esc(ul)+'</p>';
@@ -1944,7 +1945,7 @@ function guiaInicioHtml(){var d=guideOfDay(new Date()),n=GUIDE.length,g=GUIDE[d]
   return h+'</div><p class="faint gsrc">Adaptado de O Guia Definitivo do Charuto, de Johny Oliveira.</p></section>';}
 function viewInicio(){return heroiHtml()+clubeInicioHtml()+guiaInicioHtml()+diarioInicioHtml();}
 function viewAcervo(){
-  var f=state.acvFilter||'todos',h='';
+  var f=state.acvFilter||'todos',h='';if(!ACV_FILTERS.some(function(t){return t[0]===f;}))f=state.acvFilter='todos';
   if(state.cigars.length){
     h+='<div class="minitabs" role="tablist" aria-label="Filtrar acervo">'+ACV_FILTERS.map(function(t){var n=state.cigars.filter(function(c){return acvMatch(c,t[0]);}).length;
       return '<button role="tab" aria-selected="'+(f===t[0])+'" data-act="acvfilter" data-id="'+t[0]+'">'+t[1]+' <span class="num faint">'+n+'</span></button>';}).join('')+'</div>';}
@@ -1953,7 +1954,7 @@ function viewAcervo(){
   if(!state.loaded){h+='<div class="empty">Carregando o acervo…</div>';}
   else if(!state.cigars.length){h+='<div class="empty"><b>Seu acervo está vazio.</b><span>Importe um backup, entre no clube para trazer seus registros da nuvem, ou adicione o primeiro charuto manualmente.</span><div class="row">'+(busy.importing?'<span class="muted">Importando…</span>':importButton(true))+'</div></div>';}
   var list=state.cigars.filter(function(c){return acvMatch(c,f);});
-  if(state.loaded&&state.cigars.length&&!list.length)h+='<div class="empty"><b>'+(f==='cesta'?'A cesta está vazia.':f==='estoque'?'Nenhum charuto em estoque.':'Nenhum charuto no arquivo.')+'</b><span>'+(f==='historico'?'Aqui ficam os charutos que não estão na cesta nem no estoque.':'Use os botões Cesta e Estoque nos cartões, em Todos, para incluir charutos aqui.')+'</span></div>';
+  if(state.loaded&&state.cigars.length&&!list.length)h+='<div class="empty"><b>'+(f==='estoque'?'Nenhum charuto em estoque.':'Nenhum charuto no arquivo.')+'</b><span>'+(f==='historico'?'Aqui ficam os charutos que não estão na cesta nem no estoque.':'Use o botão Estoque nos cartões, em Todos, para incluir charutos aqui.')+'</span></div>';
   list.forEach(function(c){
     var ss=done().filter(function(s){return s.cigarId===c.id;}),last=ss[0],bid=bandOfCigar(c.id),fl=cflags(c);
     if(state.editCigar===c.id){
@@ -1973,7 +1974,7 @@ function viewAcervo(){
   h+='</div>';
   if(state.loaded&&!state.dbError){
     if(!state.addOpen)h+='<button class="btn ghost" data-act="addopen">Adicionar charuto ao acervo</button>';
-    else h+='<form class="panel" id="addForm"><h3>Novo charuto</h3>'+cigarForm(null,{ns:'nc',cesta:f==='cesta',estoque:f!=='cesta'&&f!=='historico'})+
+    else h+='<form class="panel" id="addForm"><h3>Novo charuto</h3>'+cigarForm(null,{ns:'nc',cesta:false,estoque:f!=='historico'})+
       '<div class="row"><button class="btn primary" type="submit">Adicionar</button><button class="btn ghost" type="button" data-act="addclose">Cancelar</button></div></form>';
   }
   return h;

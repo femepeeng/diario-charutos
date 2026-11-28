@@ -41,7 +41,7 @@
 
   var S = __t.state, C = __t.cloud, up = Date.now(), nGrav = 0, gravAntes = null, apiAntes = null, visDef = false, onDef = false;
   var lsPerfil = localStorage.getItem('clube-profile');
-  var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto };
+  var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto, acv: S.acvFilter };
   var bkC = { sb: C.sb, user: C.user, profile: C.profile, checked: C.profileChecked, me: C.me, missing: C.clubMissing, feed: C.feed, likes: C.likes,
     comments: C.comments, feedAt: C.feedAt, membros: C.membros, configured: C.configured, authMode: C.authMode, mismatch: C.ownerMismatch, club: C.club, feedError: C.feedError };
   var CIG = [
@@ -145,6 +145,15 @@
       txt(q('.heroi .ultima')) === 'Última sessão: Oliva Serie V Melanio · nota 7,5 · há 3 dias');
     S.cigars = [CIG[1]]; __t.render(); await wait(60);
     check('a sugestão do herói só vem do estoque (a Cesta é lista de compra)', !!q('.heroi') && !q('.heroi .sug'));
+    // 2.13.1: a Cesta sai do Acervo (fica só em Conta › Cesta), e a sugestão do Acervo também só vem do estoque.
+    S.tab = 'acervo'; S.acvFilter = 'todos'; __t.render(); await wait(60);
+    var semSugA = !q('#app .card.suggest');
+    S.cigars = CIG.slice(); __t.render(); await wait(60);
+    var sugA = q('#app .card.suggest [data-act="start"]');
+    check('no Acervo, a sugestão também só vem do estoque', semSugA && !!sugA && ['ui-a', 'ui-c'].indexOf(sugA.getAttribute('data-id')) >= 0);
+    check('o Acervo filtra por Todos, Estoque e Arquivo; a Cesta fica só em Conta › Cesta',
+      qa('#app [data-act="acvfilter"]').map(function (b) { return b.getAttribute('data-id'); }).join(',') === 'todos,estoque,historico');
+    S.tab = 'inicio'; __t.render(); await wait(60);
     S.cigars = CIG.slice(); __t.render(); await wait(60);
     click(q('.heroi .sug')); await wait(80);
     var esc1 = q('[data-act="inicio-escolher"][data-id="ui-a"]'), abaE = q('[data-act="inicio-aba"][data-v="estoque"]');
@@ -357,7 +366,7 @@
     C.sb = bkC.sb; C.user = bkC.user; C.profile = bkC.profile; C.profileChecked = bkC.checked; C.me = bkC.me; C.clubMissing = bkC.missing;
     C.feed = bkC.feed; C.likes = bkC.likes; C.comments = bkC.comments; C.feedAt = bkC.feedAt; C.membros = bkC.membros; C.configured = bkC.configured;
     C.authMode = bkC.authMode; C.ownerMismatch = bkC.mismatch; C.club = bkC.club; C.feedError = bkC.feedError;
-    S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.step = bk.step; S.proximaMissao = bk.missao; S.contaSec = bk.sec; S.msgVisto = bk.visto;
+    S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.step = bk.step; S.proximaMissao = bk.missao; S.contaSec = bk.sec; S.msgVisto = bk.visto; S.acvFilter = bk.acv;
     var t = q('#toast'); if (t) t.hidden = true;
     __t.render(); await wait(80);
   }

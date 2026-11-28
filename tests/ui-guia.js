@@ -189,7 +189,7 @@
       S.cigars = muitos; S.tab = 'acervo'; __t.render(); await wait(100);
       var inteiro = function (b) { var rg = document.createRange(); rg.selectNodeContents(b); return getComputedStyle(b).textOverflow !== 'ellipsis' && rg.getBoundingClientRect().width <= b.clientWidth; };
       var filtros = qa('.minitabs[aria-label="Filtrar acervo"] button');
-      check('os filtros do Acervo mostram rótulo e contagem inteiros, sem reticências', filtros.length === 4 && filtros.every(inteiro));
+      check('os filtros do Acervo mostram rótulo e contagem inteiros, sem reticências', filtros.length === 3 && filtros.every(inteiro));
       S.cigars = umC;
       // Barra parada (2.11.1): com o resumo do diário (há sessão com nota) e a faixa de backup ligada, a barra
       // e as sub-abas da Conta ficam no mesmo lugar em todas as abas.
