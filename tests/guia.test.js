@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const blocks = [...html.matchAll(/\/\* @pure:guia \*\/([\s\S]*?)\/\* @end:guia \*\//g)].map(m => m[1]);
 const sb = {};
 vm.createContext(sb);
-vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined};', sb);
+vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined};', sb);
 const X = sb.__x;
 
 let pass = 0, fail = 0;
@@ -26,36 +26,60 @@ const REGRAS = [
   'Acendimento', 'Chama limpa, toste sem encostar',
   'Ritmo e cinza', 'Uma baforada a cada 30 a 60 segundos',
   'Paladar', 'O retrohale revela as notas; charuto não se traga',
-  'Quando parar', 'Quando o prazer acaba'
+  'Quando parar', 'Quando o prazer acaba',
+  // 2.16.0: tópicos novos, do mesmo livro
+  'Envelhecimento', 'O tempo transforma, não garante',
+  'Umidor e climatização', 'Estabilidade antes de tudo',
+  'Tiragem travada', 'Abra caminho sem forçar',
+  'Regiões produtoras', 'Cada terra, um perfil',
+  'Degustação passo a passo', 'Veja, cheire, prove, compare',
+  'Ritual e atenção plena', 'Sem pressa, sem distração'
 ];
-test('GUIDE tem 7 tópicos com [titulo, html, regra] e as regras da especificação', () => {
+test('GUIDE tem 13 tópicos com [titulo, html, regra] e as regras da especificação', () => {
   assert.ok(Array.isArray(X.GUIDE), 'GUIDE não encontrado no bloco @pure:guia');
-  assert.strictEqual(X.GUIDE.length, 7);
-  for (let i = 0; i < 7; i++) {
+  assert.strictEqual(X.GUIDE.length, 13);
+  for (let i = 0; i < 13; i++) {
     assert.strictEqual(X.GUIDE[i][0], REGRAS[i * 2]);
     assert.ok(/<p>/.test(X.GUIDE[i][1]), 'html do tópico ' + i);
     assert.strictEqual(X.GUIDE[i][2], REGRAS[i * 2 + 1]);
   }
 });
-test('GUIDE_ILLS tem 7 ilustrações SVG decorativas, uma por tópico', () => {
+test('GUIDE_ILLS tem 13 ilustrações SVG decorativas, uma por tópico', () => {
   assert.ok(Array.isArray(X.GUIDE_ILLS), 'GUIDE_ILLS não encontrado no bloco @pure:guia');
-  assert.strictEqual(X.GUIDE_ILLS.length, 7);
+  assert.strictEqual(X.GUIDE_ILLS.length, 13);
   X.GUIDE_ILLS.forEach((s, i) => {
     assert.ok(/^<svg [^>]*class="ill"/.test(s), 'classe ill na ilustração ' + i);
     assert.ok(/^<svg [^>]*viewBox="0 0 64 64"/.test(s), 'viewBox 64 na ilustração ' + i);
     assert.ok(/^<svg [^>]*aria-hidden="true"/.test(s), 'aria-hidden na ilustração ' + i);
     assert.ok(/class="s"/.test(s) && /<\/svg>$/.test(s), 'traço e fechamento na ilustração ' + i);
   });
-  assert.strictEqual(new Set(X.GUIDE_ILLS).size, 7, 'as 7 ilustrações são diferentes');
+  assert.strictEqual(new Set(X.GUIDE_ILLS).size, 13, 'as 13 ilustrações são diferentes');
+});
+test('o detalhe de cada tópico tem conteúdo de verdade (2.16.0): pelo menos 3 parágrafos ou itens', () => {
+  X.GUIDE.forEach(g => assert.ok((g[1].match(/<(p|li)>/g) || []).length >= 3, g[0] + ' tem pouco conteúdo'));
+});
+test('Regiões produtoras traz as 6 origens, com o mesmo texto da ficha do Acervo (TERROIR)', () => {
+  assert.ok(Array.isArray(X.TERROIR) && X.TERROIR.length === 6, 'TERROIR fora do bloco @pure:guia');
+  const g = X.GUIDE.find(t => t[0] === 'Regiões produtoras');
+  assert.ok(g, 'sem o tópico Regiões produtoras');
+  const plano = g[1].replace(/<[^>]+>/g, '');
+  X.TERROIR.forEach(t => assert.ok(plano.indexOf(t.t) >= 0, 'falta: ' + t.t));
+});
+test('nada no guia ensina a tragar, nem cita preço ou link', () => {
+  X.GUIDE.forEach(g => {
+    const t = (g[0] + ' ' + g[1] + ' ' + g[2]).replace(/<[^>]+>/g, ' ');
+    assert.ok(!/pulm|trague|tragada|inspire a fumaça|inale/i.test(t), g[0] + ': fala em levar a fumaça para dentro');
+    assert.ok(!/R\$|https?:\/\/|www\./i.test(t), g[0] + ': preço ou link');
+  });
 });
 test('GUIDE_TOOL liga Conservação, Corte e Ritmo às ferramentas', () => {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(X.GUIDE_TOOL)), { 0: 'umidor', 2: 'corte', 4: 'ritmo' });
 });
-test('guideOfDay usa o dia do ano mod 7', () => {
+test('guideOfDay usa o dia do ano mod 13 (o número de tópicos)', () => {
   assert.strictEqual(typeof X.guideOfDay, 'function', 'guideOfDay não encontrado');
   assert.strictEqual(X.guideOfDay(new Date(2026, 0, 1)), 1);
-  assert.strictEqual(X.guideOfDay(new Date(2026, 0, 7)), 0);
-  assert.strictEqual(X.guideOfDay(new Date(2026, 11, 31)), 365 % 7);
+  assert.strictEqual(X.guideOfDay(new Date(2026, 0, 13)), 0);
+  assert.strictEqual(X.guideOfDay(new Date(2026, 11, 31)), 365 % 13);
 });
 
 // ---- Tarefa 2 ----
@@ -71,6 +95,12 @@ test('humidorStatus aceita vírgula decimal', () => {
 test('humidorStatus: umidade alta é atenção e cita mofo', () => {
   const r = X.humidorStatus('80', '17');
   assert.strictEqual(r.nivel, 'atencao'); assert.ok(/mofo/.test(r.texto), r.texto);
+});
+test('humidorStatus: entre 70% e 75% é a faixa de reidratação; acima de 75%, risco de mofo', () => {
+  const r = X.humidorStatus('72', '17');
+  assert.strictEqual(r.nivel, 'atencao'); assert.ok(/reidrata/.test(r.texto) && /65–70%/.test(r.texto) && !/mofo/.test(r.texto), r.texto);
+  const m = X.humidorStatus('78', '17');
+  assert.strictEqual(m.nivel, 'atencao'); assert.ok(/mofo/.test(m.texto), m.texto);
 });
 test('humidorStatus: umidade baixa é atenção e cita ressecamento', () => {
   const r = X.humidorStatus('60', '17');

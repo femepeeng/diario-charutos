@@ -16,17 +16,17 @@
     qa('[role=tab]').map(function (b) { return b.innerText.trim(); }).join(',') === 'Início,Acervo,Conta');
   check('aba aberta ao carregar é Início', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Início');
   await irInicio();
-  check('a Início mostra 7 cartões do guia', qa('.gcard').length === 7);
+  check('a Início mostra os 13 tópicos do guia (2.16.0)', qa('.gcard').length === 13 && /13 tópicos/.test((q('.ginicio .isec-h') || {}).textContent || ''));
   check('primeiro cartão é a Dica do dia', !!q('.gcard') && q('.gcard').textContent.indexOf('Dica do dia') >= 0);
   check('primeiro cartão é o tópico do dia', !!q('.gcard') && q('.gcard').getAttribute('data-id') === String(window.__t && __t.guideOfDay(new Date())));
   var gc = qa('.gcard');
-  check('a dica do dia vem primeiro e em destaque', gc.length === 7 && gc[0].classList.contains('today') && qa('.gcard.today').length === 1 &&
+  check('a dica do dia vem primeiro e em destaque', gc.length === 13 && gc[0].classList.contains('today') && qa('.gcard.today').length === 1 &&
     gc[0].getBoundingClientRect().width > gc[1].getBoundingClientRect().width * 1.5);
   check('3 cartões têm o selo Ferramenta', qa('.gcard').filter(function (c) { return c.textContent.indexOf('Ferramenta') >= 0; }).length === 3);
   var box = function (i) { return gc[i].getBoundingClientRect(); };
-  check('a grade tem 2 colunas', gc.length === 7 && Math.round(box(1).top) === Math.round(box(2).top) && box(2).left > box(1).left && box(2).right <= innerWidth &&
+  check('a grade tem 2 colunas', gc.length === 13 && Math.round(box(1).top) === Math.round(box(2).top) && box(2).left > box(1).left && box(2).right <= innerWidth &&
     box(3).top > box(1).bottom - 1 && Math.round(box(3).top) === Math.round(box(4).top) && gc.slice(1).every(function (c) { return c.getBoundingClientRect().height >= 150 - 0.5; }));
-  check('cada cartão tem a sua ilustração', gc.length === 7 && gc.every(function (c) { var s = c.querySelector('svg.ill'); return !!s && s.getAttribute('aria-hidden') === 'true'; }) &&
+  check('cada cartão tem a sua ilustração', gc.length === 13 && gc.every(function (c) { var s = c.querySelector('svg.ill'); return !!s && s.getAttribute('aria-hidden') === 'true'; }) &&
     gc[0].querySelector('svg.ill').getBoundingClientRect().width === 76 && gc[1].querySelector('svg.ill').getBoundingClientRect().width === 44);
   check('sem carrossel nem pontos', !q('.gcar') && !q('.gdots'));
   check('página sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
@@ -49,9 +49,9 @@
   click(act('guia-nav', '-1')); await wait(120); click(act('guia-nav', '-1')); await wait(120);
   check('Anterior volta até Viagem e praia', titulo() === 'Viagem e praia');
   click(act('guia-nav', '-1')); await wait(120); click(act('guia-nav', '-1')); await wait(120);
-  check('Anterior em Conservação dá a volta para Quando parar', titulo() === 'Quando parar');
+  check('Anterior em Conservação dá a volta para o último tópico, Ritual e atenção plena', titulo() === 'Ritual e atenção plena');
   click(act('guia-nav', '1')); await wait(120);
-  check('Próximo em Quando parar dá a volta para Conservação', titulo() === 'Conservação');
+  check('Próximo em Ritual e atenção plena dá a volta para Conservação', titulo() === 'Conservação');
   var u = q('[data-gin="umid"]'), t = q('[data-gin="temp"]');
   check('Conservação tem campos de umidade e temperatura decimais', !!u && !!t && u.getAttribute('inputmode') === 'decimal' && t.getAttribute('inputmode') === 'decimal');
   check('sem valores, o resultado pede os dois números', /umidade e a temperatura/i.test((q('#umid-out') || {}).textContent || ''));
@@ -67,7 +67,7 @@
   check('botões de navegação com 44px', qa('[data-act="guia-nav"],[data-act="home"]').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
   check('página do tópico sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
   click(act('home')); await wait(150);
-  check('Voltar retorna à aba Início', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Início' && qa('.gcard').length === 7);
+  check('Voltar retorna à aba Início', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Início' && qa('.gcard').length === 13);
 
   // ---- Tarefa 3 ----
   var rit = window.__t && __t.ritmo;
@@ -96,6 +96,22 @@
   click(act('ritmo-toggle')); await wait(300);
   click(act('home')); await wait(150);
   check('Voltar para o marcador', !!rit && rit.on === false && rit.timer === null);
+
+  // ---- 2.16.0: tópico novo, com seções no detalhe ----
+  await irInicio();
+  click(q('.gcard[data-id="7"]')); await wait(150);
+  check('o tópico novo Envelhecimento abre com seções, lista e a ilustração de 72 px',
+    titulo() === 'Envelhecimento' && qa('.gdtext h3').length >= 1 && qa('.gdtext li').length >= 3 && !!q('.gdhead svg.ill') &&
+    q('.gdhead svg.ill').getBoundingClientRect().width === 72 && document.documentElement.scrollWidth <= innerWidth);
+  // O título do detalhe não pode quebrar no meio da palavra: a palavra mais longa de cada título cabe na largura do h1.
+  var h1 = q('.gdhead h1'), gdh = q('.gdhead'), cabe = !!h1 && !!gdh;
+  var livre = cabe ? gdh.clientWidth - q('.gdhead svg.ill').getBoundingClientRect().width - (parseFloat(getComputedStyle(gdh).columnGap) || 0) : 0;
+  ['Envelhecimento', 'climatização', 'Conservação', 'Acendimento', 'Degustação', 'produtoras'].forEach(function (w) {
+    if (!cabe) return; var cs = getComputedStyle(h1), sp = document.createElement('span');
+    sp.style.font = cs.font; sp.style.letterSpacing = cs.letterSpacing; sp.style.whiteSpace = 'nowrap'; sp.style.position = 'absolute'; sp.textContent = w;
+    document.body.appendChild(sp); if (sp.getBoundingClientRect().width > livre + 0.5) cabe = false; sp.remove(); });
+  check('o título do detalhe não quebra no meio da palavra (cabe a palavra mais longa)', cabe);
+  click(act('home')); await wait(150);
 
   // ---- Revisão final ----
   await irInicio();
@@ -138,7 +154,7 @@
     check('Adicionar primeiro charuto abre o Acervo com o formulário', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Acervo' && !!q('#addForm'));
     check('foco vai para o nome do charuto', document.activeElement === q('#nc-name'));
     S.cigars = [{ id: 'teste-ui', name: 'Teste', status: 'estoque', strength: 2, updatedAt: 1, syncedAt: 1 }]; S.tab = 'inicio'; S.addOpen = false; __t.render(); await wait(120);
-    check('diário com charuto: sem boas-vindas', !q('.gwelcome') && qa('.gcard').length === 7);
+    check('diário com charuto: sem boas-vindas', !q('.gwelcome') && qa('.gcard').length === 13);
     S.cigars = []; S.sessions = [{ id: 'teste-ui', cigarName: 'Teste', status: 'concluida', visibility: 'private', thirds: [], updatedAt: 1, syncedAt: 1 }]; __t.render(); await wait(120);
     check('só com sessões no Histórico: sem boas-vindas', !q('.gwelcome'));
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.addOpen = bk.add; __t.render(); await wait(120);

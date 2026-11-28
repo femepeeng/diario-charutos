@@ -1,6 +1,6 @@
-# 2.16.0: "Fumando agora" (etapa 2, com a fase 3 do SQL) — plano de implementação
+# 2.17.0: "Fumando agora" (etapa 2, com a fase 3 do SQL) — plano de implementação
 
-> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (Nativo) ou superpowers:subagent-driven-development. Passos com caixas (`- [ ]`). Começa depois que a 2.13.0 estiver publicada. A versão passou para 2.16.0: antes saiu a 2.15.0, que consolidou a 2.13.1 e a 2.14.0 (Cesta fora do Acervo, mais bebidas na sessão e o resumo do Acervo em grade).
+> **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:executing-plans (Nativo) ou superpowers:subagent-driven-development. Passos com caixas (`- [ ]`). Começa depois que a 2.13.0 estiver publicada. A versão passou para 2.17.0: antes saíram a 2.15.0, que consolidou a 2.13.1 e a 2.14.0 (Cesta fora do Acervo, mais bebidas na sessão e o resumo do Acervo em grade), e a 2.16.0, com o Guia de bolso enriquecido.
 
 **Objetivo:** membros escolhem, ao iniciar a sessão, se aparecem em "Fumando agora". O clube vê só o charuto, o nome e há quanto tempo, e pode brindar e comentar. Quem fuma vê o que recebe.
 
@@ -19,7 +19,7 @@
 - Nunca expor `thirds`, `comment`, `rating`, `band_photo` nem outro campo da sessão em andamento.
 - Consultas periódicas: no mínimo 60 s na Início e 90 s na sessão, só com a página visível e a tela certa aberta.
 - As regras de sempre do app: ES5, 44 px, de 360 a 390 px, temas claro e escuro, testes que não gravam.
-- Versão final: `APP_VERSION='2.16.0'`, com o `APP_BUILD` conferido.
+- Versão final: `APP_VERSION='2.17.0'`, com o `APP_BUILD` conferido.
 
 ## Foco da revisão
 
@@ -135,9 +135,9 @@
 - [ ] **Passo 4: rodar e ver passar.**
 - [ ] **Passo 5: commit** `feat: Fumando agora na Início`.
 
-### Task 5: versão 2.16.0, documentação e verificação
+### Task 5: versão 2.17.0, documentação e verificação
 
-- [ ] **Passo 1:** `APP_VERSION='2.16.0'`, com o `APP_BUILD` conferido.
+- [ ] **Passo 1:** `APP_VERSION='2.17.0'`, com o `APP_BUILD` conferido.
   - No `CLAUDE.md`:
     - a versão, a fase 3 (o que faz e como aplicar) e a regra de privacidade;
     - `live` e `live_at`, `club_live` e os intervalos das consultas;
@@ -146,7 +146,7 @@
 - [ ] **Passo 2: verificação final.**
   - Em Node: todas as suítes, inclusive `fase2` e `fase3` do SQL, com 0 falhas.
   - No navegador: os seis `ui-*.js` a 360 e 390 px, nos temas escuro e claro, sem FAIL e com o console limpo.
-- [ ] **Passo 3: commit** `feat: 2.16.0 com Fumando agora`.
+- [ ] **Passo 3: commit** `feat: 2.17.0 com Fumando agora`.
 - [ ] **Passo 4 (fora do plano, com OK):**
   - aplicar a fase 3 em produção e conferir colunas, gatilho, função e grants;
   - publicar o app;
