@@ -308,6 +308,13 @@ test('2.19.0: a Cesta não usa a força de varejo', () => {
   assert.strictEqual(ord(it, Q), ord(sem, Q), 'sem sessões, a ordem mudou');
 });
 
+test('2.19.0: Cohiba Short é 83 mm x ring 26 (não ring 65)', () => {
+  const c = X.catalogItems().find(i => i.name === 'Cohiba Short');
+  assert.ok(c && c.p, 'Cohiba Short sem bitola');
+  assert.strictEqual(c.p.len, 83); assert.strictEqual(c.p.ring, 26);
+  assert.strictEqual(c.fmt, 'Cigarrilha / Panetela curta');
+});
+
 // ---- 2.12.1 ----
 test('bloco curadoria sem caracteres combinantes crus (o regex de acento usa escapes)', () => {
   const combinante = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']');
