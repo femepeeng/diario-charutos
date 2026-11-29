@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName'];
+const NOMES = ['escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName','estudoToks'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('catalogo')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -153,6 +153,27 @@ test('estudoItens com o diário: acervo (estoque), degustação e nota', () => {
   assert.strictEqual(l[4].a.degust, 'provado'); assert.strictEqual(l[4].a.nota, null);
   eq(ids(X.estudoFiltra(l, { acervo: ['estoque'], degust: ['provado'] }, '')), ['a-1']);
   eq(ids(X.estudoFiltra(l, { acervo: ['acervo'] }, '')), ['a-0', 'a-1']);
+});
+
+test('busca com o nome de marca como se escreve no Brasil: "romeu e julieta" e "arturo fuente"', () => {
+  need('estudoItens'); need('estudoFiltra');
+  const l = X.estudoItens(X.catalogItems(), [], []);
+  const n = q => X.estudoFiltra(l, {}, q);
+  const marca = (r, b) => r.every(x => x.it.brand === b);
+  ['romeu e julieta', 'Romeu y Julieta', 'romeo e julieta', 'ROMEU E JULIETA'].forEach(q => {
+    const r = n(q); assert.ok(r.length >= 18, q + ': ' + r.length); assert.ok(marca(r, 'Romeo y Julieta'), q + ' só Romeo y Julieta');
+  });
+  assert.strictEqual(n('romeu e julieta').length, n('romeo y julieta').length);
+  const af = n('arturo fuente'); assert.ok(af.length >= 100, 'arturo fuente: ' + af.length); assert.ok(marca(af, 'A. Fuente'));
+  assert.strictEqual(af.length, n('a fuente').length);
+  const hm = n('hemingway'); assert.ok(hm.length > 0 && hm.length < af.length, 'hemingway só a linha: ' + hm.length + ' de ' + af.length);
+  assert.ok(hm.every(x => /hemingway/.test(x.a.chave)), 'hemingway: só itens da linha');
+  assert.ok(n('don carlos').length < af.length && n('opus x').length < af.length);
+  ['romeu e julieta churchill','arturo fuente hemingway','arturo fuente don carlos','romeu e julieta short'].forEach(q => {
+    const o = q.replace('romeu e julieta', 'romeo y julieta').replace('arturo fuente', 'a fuente');
+    assert.ok(n(o).length > 0, o); eq(n(q).map(x => x.it.id), JSON.parse(JSON.stringify(n(o).map(x => x.it.id))), q);
+  });
+  assert.ok(n('romeu e julieta churchill').length < n('romeu e julieta').length && n('romeu e julieta churchill').length > 0);
 });
 
 test('desempenho: estudoItens + filtro + facetas das 12 dimensões sobre os itens reais em menos de 150 ms', () => {

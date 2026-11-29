@@ -1404,7 +1404,18 @@ function estudoItens(itens,cigars,sessions){var byId={},cg={},tr={};
     return {it:it,a:{pais:it.country||'',forca:f.v?String(f.v):'',formato:it.fmt||'',capa:it.wrapper||'',raridade:raridadeDe(it.lineLabel,nome).v,origem:it.seg||'',marca:it.brand||'',
       ring:faixaRing(it.p?it.p.ring:null),comp:faixaComp(it.p?it.p.len:null),forma:it.fig?'figurado':'parejo',acervo:ac,degust:t?'provado':'nunca',
       nota:t&&t.length?cAvg(t):null,chave:chave}};});}
-function estudoToks(q){q=normName(q);return q?q.split(' '):[];}
+/* Reescreve na consulta o apelido que é nome de MARCA pelo nome da marca do catálogo ("romeu e julieta" vira "romeo y julieta"; "arturo fuente", "a fuente").
+   Só entram os apelidos do BRAND_ALIAS que não são nome de linha (LINHA_ALIAS: "hemingway", "opus x", "don carlos"... trariam a marca inteira) e que não já
+   são parte do próprio nome da marca (nesses a busca por trecho do nome já acha). Roda sobre a consulta já normalizada, antes de dividir em termos. */
+var LINHA_ALIAS=['opus x','opusx','hemingway','don carlos','liga privada','undercrown','factory smoke','nica rustica','dunbarton','mi querida','sobremesa','muestra de saka','sin compromiso','antano','cabinetta','flor de las antillas'];
+var ESTUDO_MARCAS=null;
+function estudoMarcas(){if(ESTUDO_MARCAS)return ESTUDO_MARCAS;var r=[];
+  Object.keys(BRAND_ALIAS).forEach(function(br){var nb=normName(br);BRAND_ALIAS[br].forEach(function(al){if(LINHA_ALIAS.indexOf(al)>=0||hasWords(nb,al))return;r.push([al,nb]);});});
+  r.sort(function(x,y){return y[0].length-x[0].length;});return (ESTUDO_MARCAS=r);}
+function estudoQuery(q){q=normName(q);if(!q)return '';var m=estudoMarcas(),i,s=' '+q+' ',k;
+  for(i=0;i<m.length;i++){k=' '+m[i][0]+' ';if(s.indexOf(k)>=0)s=s.split(k).join(' '+m[i][1]+' ');}
+  return s.replace(/\s+/g,' ').trim();}
+function estudoToks(q){q=estudoQuery(q);return q?q.split(' '):[];}
 function estudoCasa(x,filtros,toks,pula){var a=x.a,i,d,sel,v,j,ok;
   for(i=0;i<toks.length;i++)if(a.chave.indexOf(toks[i])<0)return false;
   for(i=0;i<ESTUDO_DIMS.length;i++){d=ESTUDO_DIMS[i].id;sel=filtros&&filtros[d];if(d===pula||!sel||!sel.length)continue;v=a[d];
@@ -2528,7 +2539,7 @@ function estudoFichaHtml(x){var it=x.it,a=x.a,dl='',nome=it.name,pre=[it.brand,i
   if(it.forcaVarejo)dl+='<dt>'+(it.strength?'Força de varejo':'Força')+'</dt><dd>'+esc(FR[it.forcaVarejo])+' <span class="faint">(fonte: varejo, aproximada)</span></dd>';
   if(!it.strength&&!it.forcaVarejo)dl+='<dt>Força</dt><dd>sem referência no catálogo</dd>';
   var r=raridadeDe(it.lineLabel,nome);
-  dl+='<dt>Raridade</dt><dd>'+esc(r.v==='regular'?'Linha regular':RAR_ROT[r.v])+' <span class="faint">('+(r.motivos.length?'pelo nome: '+esc(r.motivos.map(function(m){return '“'+m+'”';}).join(', ')):'o nome não indica edição especial')+')</span></dd>';
+  dl+='<dt>Raridade</dt><dd>'+esc(r.v==='regular'?'Linha regular':RAR_ROT[r.v])+' <span class="faint">('+(r.motivos.length?'pelo nome: '+esc(r.motivos.map(function(m){return '“'+m+'”';}).join(', '))+'; vem do nome, não de tiragem conhecida':'o nome não indica edição especial')+')</span></dd>';
   dl+='<dt>Linha</dt><dd>'+esc(estudoLinhaRot(it.line))+'</dd>';
   var nl=catalogItems().filter(function(i){return i.line===it.line;}).length,no=a.acervo.indexOf('acervo')>=0||a.acervo.indexOf('estoque')>=0;
   return '<div class="efc">'+fichaHtml({name:it.name,vitola:it.bitola,origin:it.country,wrapper:it.wrapper},it.name,{cat:true,dl:dl})+(it.forcaVarejo?'<p class="eaviso">'+esc(ESTUDO_AVISO_VAREJO)+'</p>':'')+
@@ -2605,7 +2616,7 @@ function viewEstudo(){estudoBase=null;var e=estudoGet();
     '<label class="f" for="estudo-ordem">Ordem<select id="estudo-ordem">'+ESTUDO_ORDENS.map(function(o){return '<option value="'+o[0]+'"'+(e.ordem===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>'+
     '<div id="estudo-filtros" class="estudo-fil">'+estudoFiltrosHtml()+'</div>'+
     '<div id="estudo-lista">'+estudoListaHtml()+'</div>'+
-    '<p class="faint" style="font-size:13px">Força de referência: aproximação por linha, de fabricante ou crítica (pontos cheios) ou, sem ela, de varejo (pontos vazados). Sem preços nem lojas.</p>';}
+    '<p class="faint" style="font-size:13px">Força: de fabricante ou crítica, aproximada por linha (pontos cheios); sem ela, de varejo, por item (pontos vazados).</p>';}
 function viewAcervo(){
   var f=state.acvFilter||'todos',h='';if(!ACV_FILTERS.some(function(t){return t[0]===f;}))f=state.acvFilter='todos';
   if(state.cigars.length){
@@ -3182,12 +3193,12 @@ document.addEventListener('click',function(ev){
       if(aT.length)eT.f[dT]=aT;else delete eT.f[dT];eT.n=40;estudoAtualiza();var fT=document.querySelector('#estudo-filtros [data-act="estudo-dim"][data-id="'+dT+'"]');if(fT)fT.focus({preventScroll:true});break;}
     case 'estudo-ficha': {var eF=estudoGet(),oF=eF.ficha;eF.ficha=oF===id?null:id;estudoLinhaTroca(oF);estudoLinhaTroca(eF.ficha);
       var bF=document.querySelector('#estudo-lista [data-act="estudo-ficha"][data-id="'+id+'"]');if(bF)bF.focus({preventScroll:true});break;}
-    case 'estudo-linha': {var eLn=estudoGet(),iLn=catalogItems().filter(function(x){return x.id===id;})[0];if(!iLn)break;eLn.linha=iLn.line;eLn.n=40;estudoAtualiza();window.scrollTo(0,0);
+    case 'estudo-linha': {var eLn=estudoGet(),iLn=catalogItems().filter(function(x){return x.id===id;})[0];if(!iLn)break;eLn.linha=iLn.line;eLn.q='';eLn.n=40;var qLn=document.getElementById('estudo-q');if(qLn)qLn.value='';estudoAtualiza();window.scrollTo(0,0);
       var fLn=document.querySelector('#estudo-filtros [data-act="estudo-linha-tira"]');if(fLn)fLn.focus({preventScroll:true});break;}
     case 'estudo-linha-tira': {var eLt=estudoGet();delete eLt.linha;eLt.n=40;estudoAtualiza();var fLt=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fLt)fLt.focus({preventScroll:true});break;}
     case 'estudo-acervo': {var iAc=catalogItems().filter(function(x){return x.id===id;})[0],cAc=iAc?state.cigars.filter(function(c){return normName(c.name)===normName(iAc.name);})[0]:null;if(!cAc)break;
       state.view='home';state.tab='acervo';state.acvFilter='todos';state.editCigar=null;state.confirm='';render();
-      var sAc=document.querySelector('[data-act="start"][data-id="'+cAc.id+'"]'),kAc=sAc&&sAc.closest('.card'),hAc=kAc&&kAc.querySelector('h3');
+      var sAc=document.querySelector('#app .list [data-act="start"][data-id="'+cAc.id+'"]'),kAc=sAc&&sAc.closest('.card'),hAc=kAc&&kAc.querySelector('h3');
       if(hAc){hAc.tabIndex=-1;hAc.focus({preventScroll:true});kAc.scrollIntoView({block:'center'});}break;}
     case 'estudo-limpar': {var eC=estudoGet();eC.f={};delete eC.linha;eC.n=40;estudoAtualiza();var fC=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fC)fC.focus({preventScroll:true});break;}
     case 'estudo-mais': {var eM=estudoGet(),nM=eM.n||40;eM.n=nM+40;var lM=document.getElementById('estudo-lista');if(lM)lM.innerHTML=estudoListaHtml();

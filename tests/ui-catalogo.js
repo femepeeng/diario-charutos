@@ -256,7 +256,7 @@
     check('tocar numa linha abre a ficha no lugar, com formato e duração, ring, capa, terroir, força com a fonte, raridade com o motivo e corte',
       !!fch && act('estudo-ficha', iFull.id).getAttribute('aria-expanded') === 'true' && tF.indexOf(iFull.fmt) >= 0 && /Duração típica/.test(tF) && /\d+ a \d+ min/.test(tF) &&
       /Bitola (fina|média|grossa)/.test(tF) && /Capa/.test(tF) && /Vuelta Abajo|Estelí|Cibao|Copán|Bahia|Connecticut/.test(tF) &&
-      /Força/.test(tF) && /fabricante/.test(tF) && /Raridade/.test(tF) && (!iRarFull || /pelo nome/.test(tF)) && /Parejo|Figurado/.test(tF) && /Linha/.test(tF));
+      /Força/.test(tF) && /fabricante/.test(tF) && /Raridade/.test(tF) && (!iRarFull || (/pelo nome/.test(tF) && /vem do nome, não de tiragem conhecida/.test(tF))) && /Parejo|Figurado/.test(tF) && /Linha/.test(tF));
     check('a ficha abre dentro da lista, sem trocar de tela', S.view === 'catalogo' && !!fch && !!fch.closest('#estudo-lista') && qa('#estudo-lista .ficha').length === 1);
     var bF = act('estudo-ficha', iFull.id);
     check('o toque na linha tem 44 px e o rótulo diz o nome do charuto', bF.getBoundingClientRect().height >= 44 && bF.textContent.indexOf(iFull.name) >= 0);
@@ -283,13 +283,23 @@
     check('a ficha tem "Ver só esta linha" com 44 px', !!bL && bL.getBoundingClientRect().height >= 44 && /Ver só esta linha/.test(bL.textContent));
     S.estudo.f = { forca: [String(itL.strength), String(itL.strength === 5 ? 4 : itL.strength + 1)] }; __t.render(); await wait(150);
     var nL = cat.filter(function (i) { var fvv = i.strength || i.forcaVarejo; return i.line === itL.line && S.estudo.f.forca.indexOf(String(fvv)) >= 0; }).length;
-    click(q('#estudo-lista [data-act="estudo-linha"]')); await wait(150);
-    digita(q('#estudo-q'), ''); await wait(250);
+    click(q('#estudo-lista [data-act="estudo-linha"]')); await wait(300);
     var tsL = titles(), pre = [itL.brand, itL.lineLabel].filter(Boolean).join(' ');
     check('"Ver só esta linha" filtra pela linha', tsL.length > 0 && tsL.every(function (t) { return t.indexOf(pre) === 0; }) && new RegExp('^' + nL + ' charutos?').test(q('#estudo-lista .catcount').textContent) &&
-      !!q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2);
+      !!q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2 && q('#estudo-q').value === '' && S.estudo.q === '');
     click(q('#estudo-filtros [data-act="estudo-linha-tira"]')); await wait(100);
     check('o chip da linha tira só a linha e mantém os outros filtros', !q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2 && !!q('#estudo-filtros [data-act="estudo-tira"]'));
+    // O caminho comum: a busca leva à ficha, e "Ver só esta linha" não pode manter a busca (o número do botão é o da linha inteira).
+    S.estudo.f = {}; S.estudo.linha = null; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
+    if (provado) {
+      var inpB = q('#estudo-q'); inpB.focus(); digita(inpB, 'behike'); await wait(300);
+      click(act('estudo-ficha', provado.id)); await wait(100);
+      var bB = q('#estudo-lista [data-act="estudo-linha"]'), nB = bB ? +((bB.textContent.match(/\((\d+)\)/) || [0, -1])[1]) : -1;
+      check('a ficha aberta pela busca "behike" oferece "Ver só esta linha (N)" com a linha inteira', !!bB && nB > titles().length && nB === cat.filter(function (i) { return i.line === provado.line; }).length);
+      click(bB); await wait(300);
+      check('"Ver só esta linha" depois da busca limpa a busca (campo vazio) e mostra os N charutos do botão, sem limpar o campo à mão',
+        q('#estudo-q').value === '' && S.estudo.q === '' && new RegExp('^' + nB + ' charutos?').test(q('#estudo-lista .catcount').textContent) && qa('#estudo-lista .erow').length === Math.min(40, nB));
+    } else check('"Ver só esta linha" depois da busca (pula)', true);
     S.estudo.f = {}; S.estudo.linha = null; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
 
     // ---- Adicionar à cesta / Ver no Acervo (sem clicar em Adicionar: grava) ----
@@ -300,6 +310,8 @@
     check('charuto já no Acervo: "Ver no Acervo" no lugar de "Adicionar à cesta"', !!btV && !rP.querySelector('[data-act="catcesta"]') && btV.getBoundingClientRect().height >= 44);
     click(btV); await wait(150);
     check('"Ver no Acervo" leva à aba Acervo, em Todos, com o charuto na tela', S.view === 'home' && S.tab === 'acervo' && S.acvFilter === 'todos' && qa('.card h3').some(function (h) { return h.textContent === provado.name; }));
+    check('o charuto é a sugestão do momento, e o foco vai para o cartão dele na lista do Acervo, não para o da sugestão',
+      !!q('.suggest [data-act="start"][data-id="ui-e1"]') && !!document.activeElement && document.activeElement.tagName === 'H3' && !!document.activeElement.closest('#app .list') && !document.activeElement.closest('.suggest') && document.activeElement.textContent === provado.name);
     S.view = 'catalogo'; S.estudo.ficha = null; __t.render(); await wait(120);
 
     // ---- Charuto entra no Acervo com a ficha aberta ----
@@ -323,12 +335,16 @@
     check('depois de "Mostrar mais", o foco vai para a primeira linha nova', !!document.activeElement && document.activeElement.getAttribute('data-act') === 'estudo-ficha' && !!document.activeElement.closest('#estudo-lista') &&
       qa('#estudo-lista .erow').indexOf(document.activeElement.closest('.erow')) === 40);
     S.estudo.q = iFull.name; S.estudo.ficha = iFull.id; S.estudo.n = 40; __t.render(); await wait(120);
+    check('o rodapé da lista diz de onde vem cada força, sem "Força de referência"', q('#estudo-lista').parentNode.textContent.indexOf('Força: de fabricante ou crítica, aproximada por linha (pontos cheios); sem ela, de varejo, por item (pontos vazados).') >= 0 && q('#app').textContent.indexOf('Força de referência') < 0);
     check('sem rolagem horizontal com a ficha aberta, a ' + innerWidth + ' px', !!q('#estudo-lista .ficha') && document.documentElement.scrollWidth <= innerWidth && qa('#estudo-lista .ficha, #estudo-lista .erow').every(function (e) { return e.getBoundingClientRect().right <= innerWidth + 0.5; }));
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    S.estudo && (S.estudo.dim = null); // fecha a folha antes de restaurar
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv; S.estudo = bk.estudo;
     __t.render(); await wait(80);
+    var fl = document.getElementById('estudo-folha'), ap = document.getElementById('app');
+    if (fl) fl.innerHTML = ''; if (ap) ap.inert = false; document.body.style.overflow = '';
   }
   var falhas = R.filter(function (s) { return s.indexOf('FAIL') === 0; }).length;
   return { ok: falhas === 0, falhas: falhas, resultados: R };
