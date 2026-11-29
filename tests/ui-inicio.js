@@ -229,11 +229,12 @@
       !!m1 && S.proximaMissao === m1 && /Missão da primeira sessão:/.test(txt(q('.diario'))));
     S.cigars = CIG.slice(); S.sessions = [FEITA]; S.proximaMissao = 'madeira'; __t.render(); await wait(80);
     var lr = 0; try { lr = (JSON.parse(localStorage.getItem('diario-licoes') || '[]') || []).length; } catch (e) {}
-    var xp = 10 + 5 * lr, LV = [[0, 'Iniciante'], [40, 'Apreciador'], [120, 'Conhecedor'], [250, 'Aficionado'], [450, 'Mestre']], li = 0;
+    var gl = (window.__t && __t.guiaLidos) ? __t.guiaLidos().length : 0; // 2.20.0: tópicos do Guia de bolso lidos também valem 5
+    var xp = 10 + 5 * lr + 5 * gl, LV = [[0, 'Iniciante'], [40, 'Apreciador'], [120, 'Conhecedor'], [250, 'Aficionado'], [450, 'Mestre']], li = 0;
     for (var k = 0; k < LV.length; k++) if (xp >= LV[k][0]) li = k;
     var sd = q('.diario'), sdt = txt(sd), falta = LV[li + 1] ? 'Faltam ' + (LV[li + 1][0] - xp) + ' pontos.' : 'Nível máximo';
     check('Seu diário: barra, faltam N pontos, conquistas e missão',
-      !!sd && !!sd.querySelector('.xpbar[role="img"]') && sdt.indexOf(falta) >= 0 && /\d+ de 15 conquistas/.test(sdt) &&
+      !!sd && !!sd.querySelector('.xpbar[role="img"]') && sdt.indexOf(falta) >= 0 && /\d+ de 16 conquistas/.test(sdt) &&
       /Missão da próxima sessão: Madeira e fumaça/.test(sdt) && !!sd.querySelector('[data-act="tab"][data-id="paladar"]') &&
       depois('.heroi', '.diario'));
 
