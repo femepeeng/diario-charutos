@@ -111,6 +111,21 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .pedlist .opt{min-height:44px; flex:none}
 .pedlist .faint{white-space:nowrap}
 .catcount{font-size:13px; margin:0 0 8px}
+/* Catálogo de estudo (2.19.0) */
+.estudo-btn{display:flex; align-items:center; gap:12px; width:100%; min-height:56px; padding:10px 14px; border-radius:14px; border:1.5px solid var(--ember); background:var(--surface); color:var(--fg); text-align:left}
+.estudo-btn svg{flex:none; color:var(--ember)}
+.estudo-btn span{display:flex; flex-direction:column; min-width:0}
+.estudo-btn b{font-weight:700}
+.estudo-btn small{font-size:13px; color:var(--muted)}
+.estudo-head{display:flex; align-items:center; gap:12px}
+.estudo-head h1{font-size:28px}
+.estudo-top{position:sticky; top:env(safe-area-inset-top, 0px); z-index:5; background:var(--bg); padding:8px 0; display:grid; grid-template-columns:minmax(0,1fr) 124px; gap:10px; align-items:end}
+.erow h3{font-size:17px}
+.fdots{display:inline-flex; gap:4px; align-items:center}
+.fdots i{width:11px; height:11px; border-radius:50%; border:1.5px solid var(--line); box-sizing:border-box}
+.fdots i.on{background:var(--ember); border-color:var(--ember)}
+.fdots.varejo i.on{background:transparent; border-color:var(--ember)}
+.erow .row{gap:8px}
 .cmpsim .list{gap:10px}
 .gwelcome{display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:14px; background:var(--bg); border:1px solid var(--line)}
 .gwelcome h3,.gwelcome p{margin:0}
@@ -2198,6 +2213,8 @@ function render(){
   if(state.view==='detail'){app.innerHTML=viewDetail();return;}
   if(state.view==='post'){app.innerHTML=viewPost();return;}
   if(state.view==='guia'){app.innerHTML=viewGuia();ritmoPaint();return;}
+  if(state.view==='catalogo'){var ae0=document.activeElement,qf0=ae0&&ae0.id==='estudo-q'?[ae0.selectionStart,ae0.selectionEnd]:null;
+    app.innerHTML=viewEstudo();var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
   /* Campos que sobrevivem ao redesenho (sincronização, atualização do clube): foco, cursor e seleção voltam ao lugar.
      cesta-texto é o texto do pedido selecionado para copiar à mão quando a cópia falha. */
   var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
@@ -2443,11 +2460,40 @@ function heroiVivoHtml(s){if(!s||!s.live||!aoVivoPode())return '';var mv=cloud.m
   return '<div class="hvivo"><span class="eyebrow hlive"><span class="pulse" aria-hidden="true"></span>Aparecendo em Fumando agora</span>'+
     (L.length?'<ul class="avrec" aria-label="Recebidos do clube">'+L.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>':'')+'</div>';}
 function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+guiaInicioHtml()+diarioInicioHtml();}
+/* ===== Catálogo de estudo (2.19.0): entrada no Acervo, tela, busca e lista ===== */
+function milhar(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function estudoGet(){return state.estudo||(state.estudo={q:'',f:{},ordem:'nome',n:40,ficha:null,dim:null,de:{tab:'acervo',acvFilter:'todos',scroll:0}});}
+var estudoBase=null;
+function estudoBaseGet(){return estudoBase||(estudoBase=estudoItens(catalogItems(),state.cigars,state.sessions));}
+function estudoBtnHtml(){return '<button class="estudo-btn" data-act="estudo-abrir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><circle cx="18" cy="18" r="3"></circle></svg><span><b>Catálogo · estude '+milhar(catalogItems().length)+' charutos</b><small>filtre por país, força, bitola e mais</small></span></button>';}
+var ESTUDO_ORDENS=[['nome','Nome'],['forca','Força'],['ring','Ring'],['comp','Comprimento']];
+var RAR_ROT={limitada:'Edição limitada',exclusivo:'Exclusivo',comemorativo:'Comemorativo',safra:'Safra'};
+function estudoForcaHtml(it){var f=forcaRef(it);if(!f.v)return '<span class="meta faint">Força sem referência</span>';
+  var h='<span class="fdots'+(f.fonte==='varejo'?' varejo':'')+'" role="img" aria-label="Força '+f.v+' de 5, fonte '+f.fonte+'">';for(var i=1;i<=5;i++)h+='<i class="'+(i<=f.v?'on':'')+'"></i>';
+  return h+'</span><span class="meta">'+f.fonte+'</span>';}
+function estudoLinhaHtml(x){var it=x.it,a=x.a,meta=[it.country||SEG_LABEL[it.seg],it.fmt,it.bitola].filter(Boolean),sel=[];
+  if(a.raridade!=='regular')sel.push(RAR_ROT[a.raridade]);
+  if(a.acervo.indexOf('estoque')>=0)sel.push('Em estoque');else if(a.acervo.indexOf('acervo')>=0)sel.push('No acervo');
+  if(a.degust==='provado')sel.push('Provado'+(a.nota!=null?' '+fmt1(a.nota):''));
+  return '<div class="card erow"><h3>'+esc(it.name)+'</h3><div class="meta">'+esc(meta.join(' · '))+'</div><div class="row">'+estudoForcaHtml(it)+'</div>'+
+    (sel.length?'<div class="tags">'+sel.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join('')+'</div>':'')+'</div>';}
+function estudoListaHtml(){var e=estudoGet(),L=estudoOrdena(estudoFiltra(estudoBaseGet(),e.f,e.q),e.ordem),n=e.n||40;
+  if(!L.length)return '<div class="empty"><b>Nenhum charuto com essa combinação.</b><span>Tente outra busca.</span></div>';
+  var h='<p class="faint catcount" aria-live="polite">'+milhar(L.length)+(L.length>1?' charutos':' charuto')+(e.q?' para “'+esc(e.q)+'”':'')+'</p><div class="list">'+L.slice(0,n).map(estudoLinhaHtml).join('')+'</div>';
+  if(L.length>n)h+='<button class="btn ghost" data-act="estudo-mais">Mostrar mais '+Math.min(40,L.length-n)+'</button>';
+  return h;}
+function viewEstudo(){estudoBase=null;var e=estudoGet();
+  return '<header class="top"><div class="estudo-head"><button class="btn ghost" data-act="estudo-voltar">Voltar</button><h1>Catálogo</h1></div></header>'+
+    '<div class="estudo-top"><label class="f" for="estudo-q">Buscar por nome<input type="search" id="estudo-q" data-estq value="'+esc(e.q||'')+'" placeholder="ex.: Behike, robusto" autocomplete="off"></label>'+
+    '<label class="f" for="estudo-ordem">Ordem<select id="estudo-ordem">'+ESTUDO_ORDENS.map(function(o){return '<option value="'+o[0]+'"'+(e.ordem===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>'+
+    '<div id="estudo-lista">'+estudoListaHtml()+'</div>'+
+    '<p class="faint" style="font-size:13px">Força de referência: aproximação por linha, de fabricante ou crítica (pontos cheios) ou, sem ela, de varejo (pontos vazados). Sem preços nem lojas.</p>';}
 function viewAcervo(){
   var f=state.acvFilter||'todos',h='';if(!ACV_FILTERS.some(function(t){return t[0]===f;}))f=state.acvFilter='todos';
   if(state.cigars.length){
     h+='<div class="minitabs" role="tablist" aria-label="Filtrar acervo">'+ACV_FILTERS.map(function(t){var n=state.cigars.filter(function(c){return acvMatch(c,t[0]);}).length;
       return '<button role="tab" aria-selected="'+(f===t[0])+'" data-act="acvfilter" data-id="'+t[0]+'">'+t[1]+' <span class="num faint">'+n+'</span></button>';}).join('')+'</div>';}
+  h+=estudoBtnHtml();
   if(f==='todos'&&!state.editCigar)h+=suggestionHtml();
   h+='<div class="list">';
   if(!state.loaded){h+='<div class="empty">Carregando o acervo…</div>';}
@@ -3005,6 +3051,9 @@ document.addEventListener('click',function(ev){
   switch(act){
     case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; render(); window.scrollTo(0,0); break;
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; render(); window.scrollTo(0,0); break;
+    case 'estudo-abrir': {var eA=estudoGet();eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
+    case 'estudo-voltar': {var eV=estudoGet(),dV=eV.de||{};state.view='home';state.tab=dV.tab||'acervo';state.acvFilter=dV.acvFilter||'todos';render();window.scrollTo(0,dV.scroll||0);break;}
+    case 'estudo-mais': {var eM=estudoGet();eM.n=(eM.n||40)+40;var lM=document.getElementById('estudo-lista');if(lM)lM.innerHTML=estudoListaHtml();break;}
     case 'corte': state.corteVit=id; render(); break;
     case 'ritmo-per': ritmo.periodo=parseInt(id,10)||45; if(ritmo.on){ritmo.inicio=Date.now();ritmo.ciclo=0;} render(); break;
     case 'ritmo-toggle': if(ritmo.on)ritmoStop();else ritmoStart(); render(); break;
@@ -3168,6 +3217,13 @@ document.addEventListener('keydown',function(ev){var t=ev.target;
 /* Busca da curadoria: atualiza só a lista, sem render(), para o campo não perder o foco. */
 document.addEventListener('input',function(ev){var el=ev.target;if(!el||!el.hasAttribute||!el.hasAttribute('data-catq'))return;
   state.catQ=el.value;state.catN=12;var o=document.getElementById('cat-list');if(o)o.innerHTML=catListHtml();});
+/* Busca do Catálogo de estudo: o texto fica no estado na hora; a lista é trocada sozinha, com espera de 120 ms. */
+var estudoTimer=null;
+document.addEventListener('input',function(ev){var el=ev.target;if(!el||!el.hasAttribute||!el.hasAttribute('data-estq'))return;
+  var e=estudoGet();e.q=el.value;e.n=40;clearTimeout(estudoTimer);
+  estudoTimer=setTimeout(function(){var o=document.getElementById('estudo-lista');if(o&&state.view==='catalogo')o.innerHTML=estudoListaHtml();},120);});
+document.addEventListener('change',function(ev){var el=ev.target;if(!el||el.id!=='estudo-ordem')return;
+  var e=estudoGet();e.ordem=el.value;e.n=40;var o=document.getElementById('estudo-lista');if(o)o.innerHTML=estudoListaHtml();});
 document.addEventListener('input',function(ev){
   var el=ev.target, k=el.getAttribute('data-input'); if(!k||!draft)return;
   if(k==='thirdText')draft.thirds[state.step].text=el.value;
