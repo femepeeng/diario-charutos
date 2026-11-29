@@ -1310,6 +1310,78 @@ function escalaVarejo(t){if(typeof t!=='string')return null;
   if(g.length!==2||!/^\s*(a|ao|-|\/)?\s*$/.test(sep[0]))return null;
   var lo=Math.min(g[0],g[1]),hi=Math.max(g[0],g[1]);
   return lo===hi?lo:(lo===1&&hi===3)?2:(lo===3&&hi===5)?4:null;}
+/* ===== Catálogo de estudo (2.19.0): dimensões, raridade, faixas, força de referência e filtros cruzados ===== */
+var ESTUDO_DIMS=[
+  {id:'pais',rotulo:'País',explica:'País onde o charuto é feito. Cada terroir dá um caráter: solo, clima e tradição de cultivo. "Sem referência" é o que o catálogo ainda não informa.'},
+  {id:'forca',rotulo:'Força',explica:'Intensidade de 1 (suave) a 5 (forte). Vale a de fabricante ou crítica; sem ela, entra a de varejo, que é a classificação de uma loja e é aproximada. Força não é qualidade: é questão de gosto e de hora.'},
+  {id:'formato',rotulo:'Formato',explica:'O nome do tamanho (Robusto, Toro, Churchill…), deduzido da bitola. Charuto mais comprido e grosso dura mais.'},
+  {id:'capa',rotulo:'Capa',explica:'A folha que reveste o charuto e responde por boa parte do sabor: das claras e suaves (Connecticut) às escuras e doces (Maduro).'},
+  {id:'raridade',rotulo:'Raridade',explica:'Vem do nome do charuto (edição limitada, exclusivo, comemorativo, safra), não de uma tiragem conhecida. Linha regular é o resto.'},
+  {id:'origem',rotulo:'Origem',explica:'O grande grupo do catálogo: Cuba, fora de Cuba ou nacional (Brasil).'},
+  {id:'marca',rotulo:'Marca',explica:'A casa que faz o charuto. Cada marca tem várias linhas, com blends diferentes.'},
+  {id:'ring',rotulo:'Ring',explica:'A grossura, em 64 avos de polegada: fino até 44, médio de 45 a 51, grosso de 52 a 55, muito grosso de 56 em diante. Quanto maior, mais fumaça e mais fresca; quanto menor, mais a capa aparece no sabor.'},
+  {id:'comp',rotulo:'Comprimento',explica:'O comprimento em milímetros: curto até 115, médio de 116 a 150, longo de 151 em diante. Mais comprido, mais tempo de degustação.'},
+  {id:'forma',rotulo:'Forma',explica:'Parejo tem o corpo reto; figurado tem a ponta afunilada (torpedo, pirâmide, belicoso) ou outra forma especial.'},
+  {id:'acervo',rotulo:'Acervo',explica:'Onde o charuto está no seu diário: em estoque, no Acervo com qualquer status, ou fora dele.'},
+  {id:'degust',rotulo:'Degustação',explica:'Se você já provou o charuto (uma sessão concluída) ou nunca provou.'}];
+var RAR_REGRAS=[
+  {v:'limitada',re:/\b(edicao limitada|edicion limitada|edicao especial|special edition|limited|limitada|ltda)\b/g},
+  {v:'exclusivo',re:/\b(lcdh|exclusivo|exclusiva)\b/g},
+  {v:'comemorativo',re:/\b(aniversario|anniversary|year of|ano do|ano da|comemorativa|comemorativo)\b/g},
+  {v:'safra',re:/\b(cosecha|anejados?|reposado|vintage\s+(?:199\d|20\d\d))\b/g}];
+/* Raridade pelo nome, só no rótulo da linha e no item (a marca fica de fora). Prioridade: limitada, exclusivo, comemorativo, safra, regular.
+   motivos: os termos achados, como escritos no nome. */
+function raridadeDe(rotuloLinha,nomeItem){var o=String(rotuloLinha==null?'':rotuloLinha)+' | '+String(nomeItem==null?'':nomeItem),n='',idx=[],i,d;
+  for(i=0;i<o.length;i++){d=o.charAt(i);if(d.normalize)d=d.normalize('NFD');d=d.replace(/[\u0300-\u036f]/g,'').toLowerCase();if(!d)continue;n+=d.charAt(0);idx.push(i);}
+  var v='',motivos=[];
+  RAR_REGRAS.forEach(function(r){var re=new RegExp(r.re.source,'g'),m;
+    while((m=re.exec(n))){if(!v)v=r.v;motivos.push(o.slice(idx[m.index],idx[m.index+m[0].length-1]+1));}});
+  return {v:v||'regular',motivos:motivos};}
+function faixaRing(r){if(typeof r!=='number'||!isFinite(r)||r<=0)return '';return r<=44?'fino':r<=51?'medio':r<=55?'grosso':'muito';}
+function faixaComp(mm){if(typeof mm!=='number'||!isFinite(mm)||mm<=0)return '';return mm<=115?'curto':mm<=150?'medio':'longo';}
+/* Força de referência: fabricante ou crítica primeiro; sem ela, a de varejo (com a fonte dita). */
+function forcaRef(it){it=it||{};if(it.strength)return {v:it.strength,fonte:'fabricante'};if(it.forcaVarejo)return {v:it.forcaVarejo,fonte:'varejo'};return {v:null,fonte:''};}
+function estudoItens(itens,cigars,sessions){var byId={},cg={},tr={};
+  (cigars||[]).forEach(function(c){byId[c.id]=c;var k=normName(c.name);if(!k)return;var g=cg[k]=cg[k]||{est:false};if(String(c.status||'').split(',').indexOf('estoque')>=0)g.est=true;});
+  (sessions||[]).forEach(function(s){if(s.status!=='concluida')return;var c=byId[s.cigarId],k=normName(c?c.name:s.cigarName);if(!k)return;
+    var t=tr[k]=tr[k]||[];if(typeof s.rating==='number')t.push(s.rating);});
+  return (itens||[]).map(function(it){var chave=normName(it.name),pre=[it.brand,it.lineLabel].filter(Boolean).join(' ')+' ',nome=it.name;
+    if(nome.indexOf(pre)===0)nome=nome.slice(pre.length);
+    var f=forcaRef(it),g=cg[chave],ac=g?(g.est?['estoque','acervo']:['acervo']):['fora'],t=tr[chave];
+    return {it:it,a:{pais:it.country||'',forca:f.v?String(f.v):'',formato:it.fmt||'',capa:it.wrapper||'',raridade:raridadeDe(it.lineLabel,nome).v,origem:it.seg||'',marca:it.brand||'',
+      ring:faixaRing(it.p?it.p.ring:null),comp:faixaComp(it.p?it.p.len:null),forma:it.fig?'figurado':'parejo',acervo:ac,degust:t?'provado':'nunca',
+      nota:t&&t.length?cAvg(t):null,chave:chave}};});}
+function estudoToks(q){q=normName(q);return q?q.split(' '):[];}
+function estudoCasa(x,filtros,toks,pula){var a=x.a,i,d,sel,v,j,ok;
+  for(i=0;i<toks.length;i++)if(a.chave.indexOf(toks[i])<0)return false;
+  for(i=0;i<ESTUDO_DIMS.length;i++){d=ESTUDO_DIMS[i].id;sel=filtros&&filtros[d];if(d===pula||!sel||!sel.length)continue;v=a[d];
+    if(typeof v==='string'){if(sel.indexOf(v)<0)return false;}else{ok=false;for(j=0;j<v.length;j++)if(sel.indexOf(v[j])>=0){ok=true;break;}if(!ok)return false;}}
+  return true;}
+function estudoFiltra(lista,filtros,q){var toks=estudoToks(q);return lista.filter(function(x){return estudoCasa(x,filtros,toks,'');});}
+var ESTUDO_ORDEM_V={forca:['1','2','3','4','5'],ring:['fino','medio','grosso','muito'],comp:['curto','medio','longo'],raridade:['regular','limitada','exclusivo','comemorativo','safra'],
+  origem:['c','f','n'],forma:['parejo','figurado'],acervo:['estoque','acervo','fora'],degust:['provado','nunca']};
+/* Contagens de uma dimensão com os outros filtros e a busca aplicados; traz toda opção que existe na lista, inclusive com n = 0. '' é "sem referência". */
+function estudoFacetas(lista,filtros,q,dim){var toks=estudoToks(q),cont={},vals=[];
+  function soma(v){if(!(v in cont)){cont[v]=0;vals.push(v);}}
+  lista.forEach(function(x){var v=x.a[dim],pass=estudoCasa(x,filtros,toks,dim),j;
+    if(typeof v==='string'){soma(v);if(pass)cont[v]++;}else for(j=0;j<v.length;j++){soma(v[j]);if(pass)cont[v[j]]++;}});
+  var ord=ESTUDO_ORDEM_V[dim];
+  vals.sort(function(x,y){if(x===''||y==='')return x===y?0:x===''?1:-1;
+    if(ord){var i=ord.indexOf(x),j=ord.indexOf(y);if(i>=0&&j>=0)return i-j;}
+    return x.localeCompare(y,'pt-BR');});
+  return vals.map(function(v){return {v:v,n:cont[v]};});}
+function estudoOrdena(lista,ordem){var ix=lista.map(function(x,i){return {x:x,i:i};});
+  function num(x){var p=x.it.p;if(ordem==='forca')return x.a.forca?+x.a.forca:null;if(ordem==='ring')return p?p.ring:null;if(ordem==='comp')return p?p.len:null;return null;}
+  ix.sort(function(A,B){if(ordem==='forca'||ordem==='ring'||ordem==='comp'){var m=num(A.x),n=num(B.x);
+      if(m==null||n==null){if(m!=n)return m==null?1:-1;}else if(m!==n)return m-n;}
+    var c=A.x.a.chave<B.x.a.chave?-1:A.x.a.chave>B.x.a.chave?1:0;return c||A.i-B.i;});
+  return ix.map(function(o){return o.x;});}
+/* Para cada valor ativo: quantos charutos sobram se só ele sair do filtro. */
+function estudoSemFiltro(lista,filtros,q){var toks=estudoToks(q),out=[];
+  ESTUDO_DIMS.forEach(function(D){var sel=filtros&&filtros[D.id];if(!sel||!sel.length)return;
+    sel.forEach(function(v){var f={},k;for(k in filtros)f[k]=filtros[k];f[D.id]=sel.filter(function(s){return s!==v;});
+      var n=0;lista.forEach(function(x){if(estudoCasa(x,f,toks,''))n++;});out.push({dim:D.id,v:v,n:n});});});
+  return out;}
 /* @end:catalogo */
 /* ===== Cesta: pedido montado pela afinidade (2.10.0) ===== */
 /* @pure:cesta */

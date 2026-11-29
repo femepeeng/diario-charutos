@@ -1,11 +1,11 @@
-// Testes das funções puras do Catálogo de estudo (2.19.0): hoje, a leitura da "Escala de Força" de varejo.
+// Testes das funções puras do Catálogo de estudo (2.19.0): Escala de Força de varejo, raridade, faixas, força de referência e filtros cruzados.
 // Uso: node tests/catalogo.test.js
 // Avalia, num sandbox vm, os blocos @pure:base, @pure:curadoria e @pure:catalogo de index.html.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['escalaVarejo'];
+const NOMES = ['escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('catalogo')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -16,6 +16,7 @@ function test(name, fn) {
   try { fn(); pass++; console.log('  ok   ' + name); }
   catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); }
 }
+const eq = (a, b, m) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b, m); // objetos do vm são de outro realm
 const need = n => assert.ok(X[n] !== undefined, n + ' não encontrada no bloco @pure:catalogo');
 
 console.log('Catálogo de estudo: funções puras');
@@ -36,6 +37,136 @@ test('escalaVarejo: pontuação final, caixa e as grafias que a loja realmente u
     .forEach(([t, v]) => assert.strictEqual(f(t), v, t));
   // Dois graus que não formam uma faixa de vizinhos, ou que não estão ligados por "a", traço ou barra: sem valor.
   [['Suave a Forte'],['Médio e Forte e Leve'],['Médio e Forte'],[undefined],[42]].forEach(([t]) => assert.strictEqual(f(t), null, String(t)));
+});
+
+test('ESTUDO_DIMS: 12 dimensões na ordem dos botões, cada uma com texto didático', () => {
+  need('ESTUDO_DIMS');
+  eq(X.ESTUDO_DIMS.map(d => d.id), ['pais','forca','formato','capa','raridade','origem','marca','ring','comp','forma','acervo','degust']);
+  X.ESTUDO_DIMS.forEach(d => { assert.ok(d.rotulo && d.explica && d.explica.length < 330, d.id); });
+});
+
+test('raridadeDe: 5 valores pelo nome, na ordem de prioridade, só com rótulo da linha e item', () => {
+  need('raridadeDe');
+  const f = X.raridadeDe;
+  [['Opus X','El Gran Opus Vintage 2020','safra'],['Rare Pink Vintage 1960','Happy Ending','regular'],['','Connossieur B (LCDH)','exclusivo'],
+   ['','Siglo de Oro Year of The Rabbit','comemorativo'],['','Cabildos Edição Limitada 2024','limitada'],['Serie V Melanio','Gran Toro Edição Limitada 2024','limitada'],
+   ['','Edición Limitada San José 13','limitada'],['Serie 2','Reposado 10 Anos','safra'],['','25 Anos','regular'],['','Añejado 1999 Cosecha','safra']]
+    .forEach(([r, n, v]) => assert.strictEqual(f(r, n).v, v, r + ' | ' + n));
+  const m = f('', 'Gran Edição Limitada Year of the Dragon');
+  assert.strictEqual(m.v, 'limitada');
+  eq(m.motivos, ['Edição Limitada', 'Year of']);
+  eq(f('', 'Siglo Edición Limitada').motivos, ['Edición Limitada']);
+});
+
+test('faixaRing e faixaComp: fronteiras da ficha', () => {
+  need('faixaRing'); need('faixaComp');
+  [[44,'fino'],[45,'medio'],[51,'medio'],[52,'grosso'],[55,'grosso'],[56,'muito'],[null,'']].forEach(([r, v]) => assert.strictEqual(X.faixaRing(r), v, String(r)));
+  [[115,'curto'],[116,'medio'],[150,'medio'],[151,'longo'],[null,'']].forEach(([r, v]) => assert.strictEqual(X.faixaComp(r), v, String(r)));
+});
+
+test('forcaRef: fabricante vale primeiro, varejo só sem ele, com a fonte', () => {
+  need('forcaRef');
+  eq(X.forcaRef({ strength: 4, forcaVarejo: 2 }), { v: 4, fonte: 'fabricante' });
+  eq(X.forcaRef({ strength: null, forcaVarejo: 2 }), { v: 2, fonte: 'varejo' });
+  eq(X.forcaRef({ strength: null, forcaVarejo: null }), { v: null, fonte: '' });
+});
+
+// Catálogo de teste: 6 itens
+const mk = (id, name, brand, lineLabel, country, seg, strength, fv, bit, wrapper, fig) => {
+  const p = bit ? X.parseVitola(bit) : null;
+  return { id, name, brand, lineLabel, country, seg, strength, forcaVarejo: fv, bitola: bit || '', wrapper: wrapper || '', fig: !!fig, p, fmt: p ? X.vitolaClass(p)[0] : '' };
+};
+let CAT6 = [];
+const L6 = () => X.estudoItens(CAT6, [], []);
+const ids = l => l.map(x => x.it.id);
+if (X.parseVitola) CAT6 = [
+  mk('a-0', 'Partagás Serie D Nº 4', 'Partagás', 'Serie D', 'Cuba', 'c', 4, null, '124 x 50', 'cubana'),
+  mk('a-1', 'Cohiba Behike 54', 'Cohiba', 'Behike', 'Cuba', 'c', 5, null, '150 x 54', 'cubana'),
+  mk('b-0', 'Padron 1964 Anniversary Exclusivo', 'Padron', '1964 Anniversary', 'Nicarágua', 'f', 5, null, '152 x 54', 'maduro'),
+  mk('b-1', 'Arturo Fuente Hemingway Short Story', 'Arturo Fuente', 'Hemingway', 'República Dominicana', 'f', 3, null, '102 x 48', 'camaroes', true),
+  mk('c-0', 'Davidoff Nicaragua Toro', 'Davidoff', 'Nicaragua', 'Nicarágua', 'f', null, 3, '152 x 52', ''),
+  mk('d-0', 'Alonso Menendez Robusto', 'Alonso Menendez', 'Classico', '', 'n', null, null, '', '')
+];
+
+test('estudoItens: valores por dimensão, "sem referência" como vazio', () => {
+  need('estudoItens');
+  const l = L6(), d = l[4].a, e = l[5].a;
+  assert.strictEqual(d.forca, '3'); assert.strictEqual(d.pais, 'Nicarágua'); assert.strictEqual(d.origem, 'f');
+  assert.strictEqual(d.ring, 'grosso'); assert.strictEqual(d.comp, 'longo'); assert.strictEqual(d.forma, 'parejo');
+  assert.strictEqual(l[2].a.raridade, 'exclusivo'); assert.strictEqual(l[3].a.forma, 'figurado');
+  assert.strictEqual(l[0].a.chave, 'partagas serie d 4');
+  eq([e.pais, e.forca, e.ring, e.comp, e.capa, e.formato], ['', '', '', '', '', '']);
+  eq(d.acervo, ['fora']); assert.strictEqual(d.degust, 'nunca'); assert.strictEqual(d.nota, null);
+});
+
+test('estudoFiltra: soma dentro da dimensão, cruza entre dimensões, busca sem acento', () => {
+  need('estudoFiltra');
+  const l = L6();
+  eq(ids(X.estudoFiltra(l, { pais: ['Cuba', 'Nicarágua'] }, '')), ['a-0', 'a-1', 'b-0', 'c-0']);
+  eq(ids(X.estudoFiltra(l, { pais: ['Cuba'], forca: ['5'] }, '')), ['a-1']);
+  eq(ids(X.estudoFiltra(l, {}, 'partagas')), ['a-0']);
+  eq(ids(X.estudoFiltra(l, {}, 'PARTAGÁS serie')), ['a-0']);
+  eq(ids(X.estudoFiltra(l, { pais: [''] }, '')), ['d-0']);
+  assert.strictEqual(X.estudoFiltra(l, { pais: [], forca: [] }, '').length, 6);
+});
+
+test('estudoFacetas: contagem cruzada, o próprio filtro da dimensão não conta, zeros aparecem', () => {
+  need('estudoFacetas');
+  const l = L6(), F = { pais: ['Cuba'] };
+  const forca = X.estudoFacetas(l, F, '', 'forca');
+  eq(forca, [{ v: '3', n: 0 }, { v: '4', n: 1 }, { v: '5', n: 1 }, { v: '', n: 0 }]);
+  const pais = X.estudoFacetas(l, F, '', 'pais'), get = v => pais.find(o => o.v === v).n;
+  assert.strictEqual(get('Cuba'), 2); assert.strictEqual(get('Nicarágua'), 2); assert.strictEqual(get(''), 1);
+  assert.strictEqual(pais[pais.length - 1].v, '');
+  const ac = X.estudoFacetas(l, {}, '', 'acervo');
+  eq(ac, [{ v: 'fora', n: 6 }]);
+});
+
+test('estudoOrdena: força, ring, comprimento e nome, com "sem dado" no fim', () => {
+  need('estudoOrdena');
+  const l = L6();
+  eq(ids(X.estudoOrdena(l, 'forca')), ['b-1', 'c-0', 'a-0', 'a-1', 'b-0', 'd-0']);
+  assert.strictEqual(ids(X.estudoOrdena(l, 'ring')).pop(), 'd-0');
+  assert.strictEqual(ids(X.estudoOrdena(l, 'comp')).pop(), 'd-0');
+  assert.strictEqual(ids(X.estudoOrdena(l, 'comp'))[0], 'b-1');
+  eq(ids(X.estudoOrdena(l, 'nome')), ['d-0', 'b-1', 'a-1', 'c-0', 'b-0', 'a-0']);
+  eq(ids(l), ['a-0', 'a-1', 'b-0', 'b-1', 'c-0', 'd-0'], 'não muda a lista de entrada');
+});
+
+test('estudoSemFiltro: quantos voltam sem cada valor ativo', () => {
+  need('estudoSemFiltro');
+  const l = L6(), F = { pais: ['Cuba'], forca: ['3'] };
+  assert.strictEqual(X.estudoFiltra(l, F, '').length, 0);
+  eq(X.estudoSemFiltro(l, F, ''), [{ dim: 'pais', v: 'Cuba', n: 2 }, { dim: 'forca', v: '3', n: 2 }]);
+  const F2 = { pais: ['Cuba', 'Nicarágua'] };
+  eq(X.estudoSemFiltro(l, F2, '').map(o => o.n), [2, 2]);
+});
+
+test('estudoItens com o diário: acervo (estoque), degustação e nota', () => {
+  need('estudoItens');
+  const cigars = [{ id: 'k1', name: 'Cohiba Behike 54', status: 'estoque,cesta' }, { id: 'k2', name: 'partagás serie d nº 4', status: '' }];
+  const sessions = [{ cigarId: 'k1', cigarName: 'Cohiba Behike 54', status: 'concluida', rating: 9 }, { cigarId: 'k1', cigarName: 'x', status: 'concluida', rating: 8 },
+    { cigarId: 'k1', cigarName: 'x', status: 'aberta', rating: 2 }, { cigarId: null, cigarName: 'Davidoff Nicaragua Toro', status: 'concluida', rating: null }];
+  const l = X.estudoItens(CAT6, cigars, sessions);
+  eq(l[1].a.acervo, ['estoque', 'acervo']); assert.strictEqual(l[1].a.degust, 'provado'); assert.strictEqual(l[1].a.nota, 8.5);
+  eq(l[0].a.acervo, ['acervo']); assert.strictEqual(l[0].a.degust, 'nunca');
+  assert.strictEqual(l[4].a.degust, 'provado'); assert.strictEqual(l[4].a.nota, null);
+  eq(ids(X.estudoFiltra(l, { acervo: ['estoque'], degust: ['provado'] }, '')), ['a-1']);
+  eq(ids(X.estudoFiltra(l, { acervo: ['acervo'] }, '')), ['a-0', 'a-1']);
+});
+
+test('desempenho: estudoItens + filtro + facetas das 12 dimensões sobre os itens reais em menos de 150 ms', () => {
+  need('estudoItens'); need('estudoFiltra'); need('estudoFacetas');
+  const itens = X.catalogItems();
+  assert.ok(itens.length > 1200, 'catálogo real carregado');
+  const t0 = Date.now();
+  const l = X.estudoItens(itens, [], []);
+  const F = { pais: ['Cuba', 'Nicarágua'], forca: ['4', '5'] };
+  const r = X.estudoFiltra(l, F, 'cohiba');
+  X.ESTUDO_DIMS.forEach(d => X.estudoFacetas(l, F, 'cohiba', d.id));
+  const ms = Date.now() - t0;
+  console.log('       (medido: ' + ms + ' ms, ' + itens.length + ' itens, ' + r.length + ' no filtro)');
+  assert.ok(ms < 150, ms + ' ms');
 });
 
 test('bloco catalogo sem caracteres combinantes crus (o regex de acento usa escapes)', () => {
