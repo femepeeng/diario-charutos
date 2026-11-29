@@ -294,6 +294,24 @@ legend{font-weight:600; font-size:15px; padding:0; margin-bottom:10px}
 /* Começar sessão fica preso ao pé da folha quando a lista é longa. */
 .ifacao{position:sticky; bottom:calc(-20px - env(safe-area-inset-bottom, 0px)); z-index:1; margin:0 -16px calc(-20px - env(safe-area-inset-bottom, 0px));
   padding:12px 16px calc(20px + env(safe-area-inset-bottom, 0px)); background:linear-gradient(to top, var(--surface) 85%, transparent)}
+/* Fumando agora (2.18.0): chave da folha e faixa no topo da sessão. */
+.ifvivo{width:100%; min-height:56px; display:flex; align-items:center; gap:12px; padding:12px; border-radius:14px; border:1.5px solid var(--line); background:var(--bg); text-align:left; color:var(--fg)}
+.ifvivo[aria-checked="true"]{border-color:var(--ember)}
+.ifsw{position:relative; flex:none; width:44px; height:26px; border-radius:13px; background:var(--surface2); border:1.5px solid var(--line)}
+.ifsw::after{content:""; position:absolute; top:2px; left:2px; width:19px; height:19px; border-radius:50%; background:var(--muted); transition:transform .18s ease, background .18s ease}
+.ifvivo[aria-checked="true"] .ifsw{background:var(--ember); border-color:var(--ember)}
+.ifvivo[aria-checked="true"] .ifsw::after{transform:translateX(18px); background:var(--ember-ink)}
+@media (prefers-reduced-motion: reduce){ .ifsw::after{transition:none} }
+.aovivo{margin:0 0 12px; padding:12px 14px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface); display:flex; flex-direction:column; gap:8px; min-width:0}
+.aovivo.on{border-color:var(--ember)}
+.aovivo .btn{min-height:44px; padding:8px 14px; font-size:14px}
+.avtop{display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0}
+.avtop b{flex:1 1 auto; min-width:0}
+.avtop .pulse{flex:none}
+.avtxt{flex:1 1 auto; min-width:0; font-size:14px; color:var(--muted)}
+.avrec{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:14px; color:var(--muted)}
+.avrec li{overflow-wrap:anywhere}
+.avvazio{margin:0; font-size:13px; color:var(--faint)}
 /* Início (2.13.0): herói, Clube e Seu diário. */
 .sr{position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
 .heroi{position:relative; overflow:hidden; border-radius:22px; border:1.5px solid var(--line); padding:20px 18px 18px; min-width:0;
@@ -695,6 +713,11 @@ function resumoDiario(cigars,sessions,agora){var ts=function(x){return Date.pars
 /* Relógio do herói: hh:mm:ss, com as horas sempre em dois dígitos (ou mais). */
 function relogioTexto(ms){var s=Math.max(0,Math.floor((ms||0)/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   function p(n){return (n<10?'0':'')+n;}return p(h)+':'+p(m)+':'+p(x);}
+/* Fumando agora (2.18.0): brindes e comentários recebidos, do mais novo ao mais antigo, em linhas curtas para a faixa e o herói. */
+function recebidosLinhas(mv,n){if(!mv)return [];var L=[],nm=function(x){return String(x&&x.nome||'').trim()||'Membro';};
+  (mv.brindes||[]).forEach(function(b){L.push({em:String(b.em||''),t:nm(b)+' brindou'});});
+  (mv.comentarios||[]).forEach(function(c){var t=String(c.body||'').trim();if(t.length>80)t=t.slice(0,79)+'…';L.push({em:String(c.em||''),t:nm(c)+': '+t});});
+  L.sort(function(a,b){return a.em<b.em?1:a.em>b.em?-1:0;});return L.slice(0,n).map(function(x){return x.t;});}
 /* @end:inicio */
 /* Conhecimento adaptado de "O Guia Definitivo do Charuto" (Johny Oliveira), com trechos contraditórios ou de risco à saúde deixados de fora. */
 /* @pure:guia */
@@ -1686,6 +1709,30 @@ function carregarRecebidos(){
         mv.at=Date.now();});})
     .catch(function(){}).then(function(){mv.busy=false;rerender();});
 }
+/* A chave, a faixa e a seção de Fumando agora: membro ativo, com a fase 3 do SQL. */
+function aoVivoPode(){return isMember()&&!isSuspended()&&!cloud.liveMissing;}
+/* Faixa no topo da sessão aberta: aparecendo (com os brindes e comentários recebidos) ou o botão para aparecer. */
+function faixaAoVivoHtml(s){if(!s||s.status!=='aberta'||!aoVivoPode())return '';
+  if(!s.live)return '<div id="aovivo" class="aovivo"><div class="avtop"><span class="avtxt">O clube não vê esta sessão.</span><button type="button" class="btn" data-act="aovivo-ligar">Aparecer em Fumando agora</button></div></div>';
+  var mv=cloud.meuVivo&&cloud.meuVivo.localId===s.id?cloud.meuVivo:null,L=recebidosLinhas(mv,4);
+  return '<div id="aovivo" class="aovivo on"><div class="avtop"><span class="pulse" aria-hidden="true"></span><b>Aparecendo em Fumando agora</b><button type="button" class="btn ghost" data-act="aovivo-parar">Parar de aparecer</button></div>'+
+    (L.length?'<ul class="avrec" aria-label="Recebidos do clube">'+L.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>':'<p class="avvazio">Os brindes e comentários do clube aparecem aqui.</p>')+'</div>';}
+/* Na sessão o app não redesenha a tela toda (rerender não age): a faixa é trocada sozinha, com o foco de volta ao mesmo botão. */
+function pintaAoVivo(){if(state.view!=='session'||!draft)return;var el=document.getElementById('aovivo');if(!el)return;
+  var ae=document.activeElement,f=ae&&el.contains(ae)?ae.getAttribute('data-act'):null;el.outerHTML=faixaAoVivoHtml(draft);
+  if(f){var nb=document.querySelector('#aovivo [data-act="'+f+'"]');if(nb)nb.focus({preventScroll:true});}}
+/* Consultas de Fumando agora, só com a página visível e a tela certa aberta: na sessão ao vivo, os recebidos a cada 90 s;
+   na Início, a lista a cada 60 s (e os recebidos, para o herói). Uma tentativa que falhou também espera o intervalo. */
+var aoVivoTimer=null;
+function aoVivoTick(){
+  if(document.visibilityState==='hidden'||!aoVivoPode())return;
+  var t=Date.now(),tent=cloud.aoVivoTent||(cloud.aoVivoTent={vivos:0,rec:0}),s=draft&&draft.status==='aberta'?draft:openSession();
+  var naSessao=state.view==='session'&&!!draft,naInicio=state.view==='home'&&state.tab==='inicio';
+  /* Sessão que ainda não chegou ao clube (sem uid): tenta de novo em 15 s, e não em 90. */
+  var mv=cloud.meuVivo,gap=s&&mv&&mv.localId===s.id&&!mv.uid?15000:(naSessao?90000:60000);
+  if((naSessao||naInicio)&&s&&s.live&&t-tent.rec>=gap){tent.rec=t;carregarRecebidos().then(pintaAoVivo);}
+  if(naInicio&&t-tent.vivos>=60000){tent.vivos=t;carregarVivos();}
+}
 /* Busca o estado do clube. Sem force, no máximo uma vez por minuto. Com o Perfil aberto, carrega também a conversa e os avisos. */
 function refreshClub(force){
   if(!isMember())return Promise.resolve();
@@ -1945,7 +1992,7 @@ async function submitAuth(form){
   }catch(e){cloud.authBusy=false;cloud.authMsg=authErr(e);render();}
 }
 function signOut(){
-  cloud.sb.auth.signOut().catch(function(){}).then(function(){cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.likes={};cloud.comments={};cloud.membros=null;cloud.inviteLink='';cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;
+  cloud.sb.auth.signOut().catch(function(){}).then(function(){cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.likes={};cloud.comments={};cloud.membros=null;cloud.inviteLink='';cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;cloud.aoVivoTent=null;
     ls('clube-feed',null);ls('clube-profile',null);cloud.status='idle';state.confirm='';render();toast('Você saiu do clube. O diário continua neste celular.');});
 }
 async function deleteAccount(){
@@ -1957,7 +2004,7 @@ async function deleteAccount(){
     await sb.auth.signOut().catch(function(){});
     ls('clube-owner',null);ls('clube-feed',null);ls('clube-profile',null);ls('clube-last-sync',null);
     await resetSyncFlags();
-    cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.membros=null;cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;cloud.authBusy=false;cloud.status='idle';render();
+    cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.membros=null;cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;cloud.aoVivoTent=null;cloud.authBusy=false;cloud.status='idle';render();
     toast('Conta excluída. Seus dados saíram do clube; o diário continua neste celular.');
   }catch(e){cloud.authBusy=false;render();toast(authErr(e));}
 }
@@ -2013,10 +2060,12 @@ function inicioTick(){var s=openSession(),on=state.tab==='inicio'&&state.view===
 /* Feed do clube pela Início: carrega se tiver mais de 5 min, só para membro, com a página visível; nova tentativa no máximo a cada 5 min. */
 function inicioFeed(){if(!isMember()||isSuspended()||cloud.feedLoading||document.visibilityState==='hidden')return;var t=Date.now();
   if(t-cloud.feedAt<300000||t-(cloud.inicioFeedTry||0)<300000)return;cloud.inicioFeedTry=t;setTimeout(loadFeed,0);}
+/* Pede uma volta das consultas de Fumando agora logo depois do desenho (a própria função vê se está na hora). */
+var aoVivoAg=null;function aoVivoAgenda(){if(!aoVivoAg)aoVivoAg=setTimeout(function(){aoVivoAg=null;aoVivoTick();},0);}
 function render(){
   var app=document.getElementById('app');
   if(ritmo.on&&!(state.view==='guia'&&GUIDE_TOOL[guiaIndex()]==='ritmo'))ritmoStop();
-  inicioTick();
+  inicioTick();aoVivoAgenda();
   if(state.view==='session'&&draft){var fz=rodaFocoAntes();app.innerHTML=viewSession();state.rodaAnim='';rodaFit();rodaFocoDepois(fz);
     /* Fonte ainda carregando: os rótulos da roda são medidos de novo quando ela chegar. */
     if(document.fonts&&document.fonts.status==='loading')document.fonts.ready.then(function(){if(state.view==='session')rodaFit();});
@@ -2152,7 +2201,7 @@ window.__t={guideOfDay:guideOfDay,humidorStatus:humidorStatus,ritmo:ritmo,state:
   sessao:function(d){if(d!==undefined){draft=d;state.bebidaOutra=false;state.view=d?'session':'home';state.step=0;rodaReset();render();}return draft;},
   setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},
   /* Teste da Início: diz se o relógio do herói está correndo (só lê). */
-  inicioTick:function(){return !!heroiTimer;}};
+  inicioTick:function(){return !!heroiTimer;},aoVivoTick:function(){aoVivoTick();}};
 function guiaIndex(){var n=GUIDE.length;return (((state.guiaIdx||0)%n)+n)%n;}
 function guiaTool(tool){
   if(tool==='umidor'){var r=humidorStatus(state.umid,state.temp);
@@ -2604,6 +2653,7 @@ function viewSession(){
   if(editing)h+='<div class="tline"><span class="eyebrow">Editando registro</span><span class="clock num" id="clock" style="margin-left:auto">'+fmtDur(durMin(s))+'</span></div></div>';
   else h+='<div class="tline"><div class="timer"><svg class="ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="track" cx="20" cy="20" r="16"></circle><circle class="prog" id="ring" cx="20" cy="20" r="16" stroke-dasharray="100.53" stroke-dashoffset="100.53"></circle></svg><span class="clock" id="clock">'+fmtClock(elapsed(s))+'</span></div><span class="ritmo">1 baforada a cada 30 a 60 s</span>'+
     '<button class="btn small" data-act="toggle">'+(run?'Pausar':'Retomar')+'</button></div></div>';
+  if(!editing)h+=faixaAoVivoHtml(s);
   if(editing){var dm=durMin(s),hh=Math.floor(dm/60),mm=dm%60;
     h+=cigarField(s);
     h+='<div class="panel"><fieldset><legend>Duração da sessão</legend><div class="durrow">'+
@@ -2724,6 +2774,9 @@ function folhaInicioHtml(){var aba=state.inicioAba||'estoque',nE=inicioCharutos(
     h+='<div class="iflista" id="inicio-lista">'+inicioListaHtml(inicioCharutos(state.cigars,aba,state.inicioBusca),aba)+'</div>';}
   h+='<span class="iflbl">Momento</span><div class="opts">'+MOMENTS.map(function(m){
     return '<button type="button" class="opt" data-act="inicio-momento" data-v="'+esc(m)+'" aria-pressed="'+(state.inicioMomento===m)+'">'+esc(m)+'</button>';}).join('')+'</div>';
+  /* Chave de Fumando agora: só para membro ativo e com a fase 3 do SQL. Lembra a última escolha; da primeira vez, vem desligada. */
+  if(aoVivoPode())h+='<button type="button" class="ifvivo" role="switch" data-act="inicio-aovivo" aria-checked="'+!!state.inicioAoVivo+'"><span class="ifsw" aria-hidden="true"></span>'+
+    '<span class="iftxt"><b>Aparecer em Fumando agora</b><span>O clube vê só o charuto, o seu nome e há quanto tempo você começou. Sabores e nota só aparecem quando você encerrar e compartilhar.</span></span></button>';
   return h+'<div class="ifacao"><button type="button" class="acender" data-act="inicio-comecar"'+(inicioPodeComecar()?'':' disabled')+'>'+CHAMA_ICON+'Começar sessão</button></div></div></div>';}
 /* Redesenha a folha mantendo a rolagem; o foco volta ao botão tocado sem rolar a folha. */
 function desenharFolha(foco){var el=document.getElementById('inicio-folha');if(!el)return;var sh=el.querySelector('.ifsheet'),st=sh?sh.scrollTop:0;el.innerHTML=state.inicioFolha?folhaInicioHtml():'';
@@ -2732,6 +2785,7 @@ function desenharFolha(foco){var el=document.getElementById('inicio-folha');if(!
 /* Abre a folha; com escolha (a sugestão do herói), o charuto já vem marcado. Ao fechar, o foco volta ao botão do herói. */
 function abrirFolha(escolha){var c=escolha&&cigarById(escolha);state.inicioFolha=true;state.inicioEscolha=c?c.id:null;state.inicioDe=c?c.id:'';
   state.inicioAba=c?(temEstoque(c)?'estoque':'acervo'):abaInicial(state.cigars);state.inicioBusca='';state.inicioAvulso='';state.inicioMomento=lastMoment()||'';
+  state.inicioAoVivo=ls('diario-aovivo')==='1';
   desenharFolha('[data-act="inicio-aba"]');}
 /* Ao fechar, o foco volta ao botão que abriu: a sugestão (data-id) ou o Iniciar sessão. */
 function fecharFolha(){state.inicioFolha=false;desenharFolha();
@@ -2813,7 +2867,12 @@ document.addEventListener('click',function(ev){
     case 'inicio-escolher': state.inicioEscolha=id; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
     case 'inicio-momento': {var mv=b.getAttribute('data-v');state.inicioMomento=state.inicioMomento===mv?'':mv;desenharFolha('[data-act="inicio-momento"][data-v="'+mv+'"]');break;}
     case 'inicio-comecar': {if(!inicioPodeComecar())break;var cc=state.inicioAba==='avulso'?{id:'',name:String(state.inicioAvulso).trim()}:cigarById(state.inicioEscolha),mo=state.inicioMomento;
-      state.inicioFolha=false;desenharFolha();iniciarSessao(cc,{moment:mo});break;}
+      state.inicioFolha=false;desenharFolha();iniciarSessao(cc,{moment:mo,live:aoVivoPode()?!!state.inicioAoVivo:undefined});break;}
+    case 'inicio-aovivo': state.inicioAoVivo=!state.inicioAoVivo; ls('diario-aovivo',state.inicioAoVivo?'1':'0'); desenharFolha('[data-act="inicio-aovivo"]'); break;
+    /* Faixa da sessão: liga ou desliga Fumando agora, grava e sincroniza; o foco fica no botão que aparece no lugar. */
+    case 'aovivo-parar': case 'aovivo-ligar': {if(!draft)break;draft.live=act==='aovivo-ligar';if(draft.live&&cloud.aoVivoTent)cloud.aoVivoTent.rec=0;
+      flush().then(function(){if(isMember())sync();});render();
+      var nbv=document.querySelector('#aovivo [data-act="'+(draft.live?'aovivo-parar':'aovivo-ligar')+'"]');if(nbv)nbv.focus({preventScroll:true});break;}
     case 'resume': case 'edit': {var s2=sessionById(id);if(s2){state.confirmDelete=false;enterSession(s2);}break;}
     case 'inicio-encerrar': {var s3=sessionById(id)||openSession();if(s3){state.confirmDelete=false;enterSession(s3);state.step=3;rodaReset();render();window.scrollTo(0,0);}break;}
     /* Atalhos do Clube na Início: abrem o Perfil (o administrador, na seção certa do painel) e rolam até a conversa ou os avisos. */
@@ -2977,7 +3036,7 @@ document.addEventListener('submit',function(ev){
 });
 document.addEventListener('toggle',function(ev){var d=ev.target;if(d&&d.getAttribute&&d.getAttribute('data-lesson')&&d.open){markLesson(d.getAttribute('data-lesson'));var sp=d.querySelector('summary .faint');if(sp)sp.textContent='lida';}},true);
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flush();else{if((state.view==='session'&&draft)||ritmo.on)requestWake();if(isMember()){scheduleSync();refreshClub();}}
-  inicioTick();heroiPinta();});
+  inicioTick();heroiPinta();aoVivoTick();});
 window.addEventListener('online',function(){if(isMember()){refreshClub(true).then(function(){sync();});if(state.tab==='clube'||state.tab==='inicio')loadFeed();}else rerender();});
 window.addEventListener('offline',function(){if(!isMember())rerender();});
 window.addEventListener('offline',function(){if(isMember())setStatus('offline');});
@@ -2985,7 +3044,7 @@ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ins
 window.addEventListener('appinstalled',function(){installPrompt=null;toast('App instalado na tela inicial');});
 
 function init(){
-  render();
+  render();aoVivoTimer=setInterval(aoVivoTick,15000);
   openDB().then(function(d){idb=d;return loadAll();}).catch(function(){state.dbError=true;state.loaded=true;}).then(function(){render();cloudInit();});
   try{if(navigator.storage&&navigator.storage.persisted){navigator.storage.persisted().then(function(p){busy.persisted=p;if(!p&&navigator.storage.persist)return navigator.storage.persist().then(function(v){busy.persisted=v;});}).then(function(){if(state.tab==='conta'&&state.view==='home')render();}).catch(function(){});}}catch(e){}
   if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(function(){});}

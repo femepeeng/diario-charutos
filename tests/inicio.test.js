@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -87,6 +87,18 @@ test('resumoDiario: sessões, última, nota média, favorito e estoque com orige
   assert.strictEqual(r.origens, 1, 'Cuba, " cuba " e Havana são a mesma origem; vazia não conta');
   const v = plain(X.resumoDiario([], [], AGORA));
   assert.deepStrictEqual(v, { sessoes: 0, ultima: '', media: null, comNota: 0, fav: null, estoque: 0, origens: 0 });
+});
+
+// ---- 2.18.0: Fumando agora ----
+test('recebidosLinhas: brindes e comentários juntos, do mais novo ao mais antigo, com o comentário cortado em 80 letras', () => {
+  const f = X.recebidosLinhas;
+  assert.strictEqual(typeof f, 'function', 'recebidosLinhas não encontrada');
+  const mv = { brindes: [{ nome: 'Ana', em: '2026-11-28T20:05:00Z' }, { nome: 'Caio', em: '2026-11-28T20:01:00Z' }],
+    comentarios: [{ nome: 'Bruno', body: 'Boa fumada!', em: '2026-11-28T20:06:00Z' }, { nome: 'Dani', body: 'x'.repeat(100), em: '2026-11-28T20:03:00Z' }] };
+  assert.deepStrictEqual(plain(f(mv, 3)), ['Bruno: Boa fumada!', 'Ana brindou', 'Dani: ' + 'x'.repeat(79) + '…']);
+  assert.strictEqual(f(mv, 10).length, 4);
+  assert.deepStrictEqual(plain(f(null, 3)), []);
+  assert.deepStrictEqual(plain(f({ brindes: null, comentarios: [{ nome: '', body: '  oi  ', em: '' }] }, 3)), ['Membro: oi']);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

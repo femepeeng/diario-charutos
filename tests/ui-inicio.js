@@ -36,14 +36,24 @@
       me: function () { rec('me'); return ok(JSON.parse(JSON.stringify(me()))); },
       thread: function () { rec('thread'); return tarde(opt.thread || []); }, avisos: function () { rec('avisos'); return tarde(opt.avisos || []); },
       members: function () { rec('members'); return ok([]); }, invites: function () { rec('invites'); return ok([]); },
-      markRead: function () { rec('markRead'); return ok(null); }, markAvisosRead: function () { rec('markAvisosRead'); return ok(null); } };
+      markRead: function () { rec('markRead'); return ok(null); }, markAvisosRead: function () { rec('markAvisosRead'); return ok(null); },
+      // Fumando agora (2.18.0): lista, brindes e comentários vêm de opt; offline rejeita como sem internet; liveErr imita a fase 3 ausente.
+      live: function () { rec('live'); if (opt.offline) return Promise.reject(new Error('Failed to fetch'));
+        return opt.liveErr ? Promise.resolve({ data: null, error: opt.liveErr }) : ok(JSON.parse(JSON.stringify(opt.vivos || []))); },
+      reacoes: function (uids) { rec('reacoes'); return ok((opt.reacoes || []).filter(function (x) { return uids.indexOf(x.session_uid) >= 0; })); },
+      comentarios: function (uids) { rec('comentarios'); return ok((opt.comentarios || []).filter(function (x) { return uids.indexOf(x.session_uid) >= 0; })); },
+      comentar: function (uid, body) { rec('comentar'); (opt.comentados = opt.comentados || []).push([uid, body]); return ok(null); },
+      brindar: function (uid, on) { rec('brindar'); (opt.brindados = opt.brindados || []).push([uid, on]); return ok(null); },
+      sessaoUid: function () { rec('sessaoUid'); return ok(opt.uid ? { uid: opt.uid } : null); } };
   }
 
   var S = __t.state, C = __t.cloud, up = Date.now(), nGrav = 0, gravAntes = null, apiAntes = null, visDef = false, onDef = false;
   var lsPerfil = localStorage.getItem('clube-profile');
   var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto, acv: S.acvFilter };
   var bkC = { sb: C.sb, user: C.user, profile: C.profile, checked: C.profileChecked, me: C.me, missing: C.clubMissing, feed: C.feed, likes: C.likes,
-    comments: C.comments, feedAt: C.feedAt, membros: C.membros, configured: C.configured, authMode: C.authMode, mismatch: C.ownerMismatch, club: C.club, feedError: C.feedError };
+    comments: C.comments, feedAt: C.feedAt, membros: C.membros, configured: C.configured, authMode: C.authMode, mismatch: C.ownerMismatch, club: C.club, feedError: C.feedError,
+    liveMissing: C.liveMissing, vivos: C.vivos, vivosBrindes: C.vivosBrindes, vivosAt: C.vivosAt, meuVivo: C.meuVivo, tent: C.aoVivoTent };
+  var lsVivo = localStorage.getItem('diario-aovivo');
   var CIG = [
     { id: 'ui-a', name: 'Partagás Serie D Nº 4', status: 'estoque', order: 2, origin: 'Cuba', strength: 4, vitola: '124 x 50', updatedAt: up, syncedAt: up },
     { id: 'ui-b', name: 'Bolívar Royal Corona', status: 'cesta', order: 1, origin: 'Cuba', strength: 4, updatedAt: up, syncedAt: up },
@@ -393,6 +403,62 @@
     check('o mesmo resumo aparece no Histórico', !!q('.stats.resumo') && q('.stats.resumo').querySelectorAll('.stat').length === 4);
     S.tab = 'inicio'; __t.render(); await wait(60);
 
+    // ---- Fumando agora (2.18.0): chave na folha e faixa na sessão ----
+    localStorage.removeItem('diario-aovivo');
+    membro({ is_admin: false, suspended: false, unread_msgs: 0, aviso: null });
+    C.liveMissing = false; C.vivos = []; C.vivosBrindes = {}; C.vivosAt = Date.now(); C.meuVivo = null; C.aoVivoTent = null;
+    API.opt.vivos = []; API.opt.reacoes = []; API.opt.comentarios = []; API.opt.uid = null;
+    S.cigars = CIG.slice(); S.sessions = [FEITA]; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+    click(q('[data-act="inicio-abrir"]')); await wait(80);
+    var chave = q('#inicio-folha [data-act="inicio-aovivo"]');
+    check('a chave "Aparecer em Fumando agora" aparece para membro, desligada da primeira vez, com o que o clube vê',
+      !!chave && chave.getAttribute('role') === 'switch' && chave.getAttribute('aria-checked') === 'false' && alto(chave) &&
+      /Aparecer em Fumando agora/.test(txt(chave)) && /O clube vê só o charuto, o seu nome e há quanto tempo você começou/.test(txt(chave)));
+    click(chave); await wait(60);
+    chave = q('#inicio-folha [data-act="inicio-aovivo"]');
+    check('a chave liga, guarda a escolha e mantém o foco', !!chave && chave.getAttribute('aria-checked') === 'true' &&
+      localStorage.getItem('diario-aovivo') === '1' && document.activeElement === chave);
+    tecla(document, 'Escape'); await wait(60);
+    click(q('[data-act="inicio-abrir"]')); await wait(80);
+    check('reaberta, a folha traz a chave como ficou', !!q('#inicio-folha [data-act="inicio-aovivo"][aria-checked="true"]'));
+    click(q('[data-act="inicio-escolher"][data-id="ui-c"]')); await wait(40);
+    var gravadas = [], saverFalso = __t.setSessionSaver(function (dd) { gravadas.push(JSON.parse(JSON.stringify(dd))); nGrav++; return Promise.resolve(true); });
+    click(q('[data-act="inicio-comecar"]')); await wait(150);
+    var dv = __t.sessao();
+    check('com a chave ligada, a sessão começa com live', S.view === 'session' && !!dv && dv.live === true && gravadas.length >= 1 && gravadas[0].live === true);
+    var fx = q('#aovivo'), parar = fx && fx.querySelector('[data-act="aovivo-parar"]');
+    check('a faixa da sessão diz "Aparecendo em Fumando agora", com Parar de aparecer', !!fx && /Aparecendo em Fumando agora/.test(txt(fx)) && !!parar && alto(parar));
+    API.opt.uid = null; C.aoVivoTent = null; C.meuVivo = null; API.calls.length = 0; __t.aoVivoTick(); await wait(120);
+    check('sessão que ainda não chegou ao clube: procura o uid e não busca brindes', API.calls.indexOf('sessaoUid') >= 0 && API.calls.indexOf('reacoes') < 0);
+    API.opt.uid = 'ui-uid-viva';
+    API.opt.reacoes = [{ session_uid: 'ui-uid-viva', user_id: 'UI-ANA', created_at: iso(2), profiles: { display_name: 'Ana' } }];
+    API.opt.comentarios = [{ id: 'ui-k1', session_uid: 'ui-uid-viva', user_id: 'UI-BRU', body: 'Boa fumada!', created_at: iso(1), profiles: { display_name: 'Bruno' } }];
+    C.aoVivoTent.rec = Date.now() - 16000; API.calls.length = 0; __t.aoVivoTick(); await wait(150);
+    fx = q('#aovivo');
+    check('sem o uid, tenta de novo em 15 s; achado, os brindes e comentários recebidos aparecem na faixa',
+      API.calls.indexOf('sessaoUid') >= 0 && /Ana brindou/.test(txt(fx)) && /Bruno: Boa fumada!/.test(txt(fx)));
+    API.calls.length = 0; __t.aoVivoTick(); await wait(60);
+    check('antes de 90 s, a sessão não consulta de novo', API.calls.length === 0);
+    C.aoVivoTent = null;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'hidden'; } }); visDef = true;
+    API.calls.length = 0; __t.aoVivoTick(); await wait(60);
+    check('nenhuma consulta com a página escondida', API.calls.length === 0);
+    delete document.visibilityState; visDef = false;
+    var nG = gravadas.length;
+    click(q('#aovivo [data-act="aovivo-parar"]')); await wait(150);
+    fx = q('#aovivo');
+    check('Parar de aparecer desliga live, grava e oferece Aparecer em Fumando agora', __t.sessao().live === false && gravadas.length > nG &&
+      gravadas[gravadas.length - 1].live === false && !!fx && !!fx.querySelector('[data-act="aovivo-ligar"]') && document.activeElement === fx.querySelector('[data-act="aovivo-ligar"]'));
+    click(q('#aovivo [data-act="aovivo-ligar"]')); await wait(150);
+    check('Aparecer em Fumando agora liga de novo', __t.sessao().live === true && !!q('#aovivo [data-act="aovivo-parar"]'));
+    __t.sessao(null); __t.setSessionSaver(saverFalso); S.sessions = [FEITA]; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(60);
+    C.liveMissing = true; click(q('[data-act="inicio-abrir"]')); await wait(60);
+    check('com a fase 3 ausente, a chave some', !!folha() && !q('#inicio-folha [data-act="inicio-aovivo"]'));
+    tecla(document, 'Escape'); await wait(40); C.liveMissing = false;
+    var userAntes = C.user; C.user = null; click(q('[data-act="inicio-abrir"]')); await wait(60);
+    check('sem login, a chave some', !!folha() && !q('#inicio-folha [data-act="inicio-aovivo"]'));
+    tecla(document, 'Escape'); await wait(40); C.user = userAntes;
+
     // ---- Largura ----
     membro({ is_admin: false, suspended: false, unread_msgs: 12, aviso: { id: 'av-ui2', body: 'Aviso com uma palavra longuíssima: Supercalifragilisticexpialidocious-e-mais-um-pouco.', created_at: iso(5) } });
     C.membros = 128; C.feed = FEED.slice(); C.feed[0] = Object.assign({}, FEED[0], { cigar_name: 'Arturo Fuente Opus X Perfecxion Nº 2 Edição Especial de Aniversário', profiles: { display_name: 'Maria Aparecida dos Santos Sobrenome Comprido' } });
@@ -404,6 +470,8 @@
     if (visDef) { try { delete document.visibilityState; } catch (e) {} }
     if (onDef) { try { delete navigator.onLine; } catch (e) {} }
     if (lsPerfil == null) localStorage.removeItem('clube-profile'); else localStorage.setItem('clube-profile', lsPerfil);
+    if (lsVivo == null) localStorage.removeItem('diario-aovivo'); else localStorage.setItem('diario-aovivo', lsVivo);
+    C.liveMissing = bkC.liveMissing; C.vivos = bkC.vivos; C.vivosBrindes = bkC.vivosBrindes; C.vivosAt = bkC.vivosAt; C.meuVivo = bkC.meuVivo; C.aoVivoTent = bkC.tent;
     if (folha()) tecla(document, 'Escape');
     if (__t.sessao && __t.sessao()) __t.sessao(null);
     if (gravAntes && __t.setSessionSaver) __t.setSessionSaver(gravAntes);
