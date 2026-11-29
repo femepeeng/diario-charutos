@@ -317,7 +317,7 @@ legend{font-weight:600; font-size:15px; padding:0; margin-bottom:10px}
 .rsel{display:flex; flex-direction:column; gap:8px}
 .rsel .lbl{font-size:12px; font-family:var(--f-mono); letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}
 .opt .x{font-family:var(--f-mono); color:var(--faint); margin-left:2px}
-.rsel .opt, #sabor-res .opt{min-height:44px}
+.rsel .opt, #sabor-res .opt, .corte .opt{min-height:44px}
 /* Início (2.13.0): botão de acender e folha "Iniciar sessão", que sobe do pé da tela por cima de tudo. */
 .acender{width:100%; min-height:56px; border:0; border-radius:16px; background:var(--ember); color:var(--ember-ink); font-weight:700; font-size:18px; display:flex; align-items:center; justify-content:center; gap:10px}
 .acender:disabled{opacity:.5; cursor:default}
@@ -802,9 +802,22 @@ var TERROIR=[
   {k:/eua|estados unidos|usa|connecticut/i,t:'Estados Unidos: Connecticut, origem da capa Connecticut Shade, clara e suave.'}
 ];
 function terroirOf(c){var o=String((c&&c.origin)||'');for(var i=0;i<TERROIR.length;i++)if(TERROIR[i].k.test(o))return TERROIR[i].t;return '';}
+var FIGURADO_RE=/torpedo|pir[aâá]mide|piramide|belicoso|figurado|perfecto|salom|serie p\b/i; /* "Serie P" (Partagás Serie P Nº 2) é pirâmide, sem a palavra no nome */
 function cutTipOf(c){var t=String(((c&&c.name)||'')+' '+((c&&c.vitola)||''));
-  if(/torpedo|pir[aâá]mide|piramide|belicoso|figurado|perfecto|salom/i.test(t))return 'Figurado: corte diagonal suave, só a ponta, para abrir a tiragem sem desmontar o formato.';
+  if(FIGURADO_RE.test(t))return 'Figurado: corte diagonal suave, só a ponta, para abrir a tiragem sem desmontar o formato.';
   return 'Parejo: corte reto com guilhotina de lâmina dupla, no máximo 2 a 3 mm da cabeça, sem passar da tampa.';}
+/* Tipo de corte da sessão (2.21.0): o valor guardado em s.cut é o rótulo curto; vazio = não informado. */
+var CORTES=['Reto','Diagonal','Em V','Furador','Outro'];
+function corteLabel(v){return v==='Furador'?'Furador (punch)':String(v||'');}
+/* Corte que o Guia recomenda para o charuto (mesma regra do cutTipOf); sem nome e sem bitola, não sugere. */
+function corteSugerido(c){var t=String(((c&&c.name)||'')+' '+((c&&c.vitola)||'')).replace(/^\s+|\s+$/g,'');
+  if(!t)return '';return FIGURADO_RE.test(t)?'Diagonal':'Reto';}
+/* Nota média por corte (Paladar › Corte e nota), na ordem de CORTES: só os cortes com 2 ou mais sessões com nota, e só
+   quando há 2 cortes assim para comparar; senão, lista vazia. */
+function corteNotas(sessoes){var out=[];
+  CORTES.forEach(function(v){var n=0,soma=0;(sessoes||[]).forEach(function(s){if(s&&s.cut===v&&typeof s.rating==='number'){n++;soma+=s.rating;}});
+    if(n>=2)out.push({v:v,avg:soma/n,n:n});});
+  return out.length>=2?out:[];}
 var VITOLAS_CORTE=['Petit Corona','Corona','Robusto','Toro','Churchill','Lancero','Torpedo','Pirâmide','Belicoso','Perfecto'];
 /* Ferramenta do umidor. Faixas do Guia de bolso: 65–70% e 16–18 °C para guardar; 70–75% para reidratar; acima de 75%, mofo; a partir de 24 °C, risco do besouro do tabaco. */
 function humidorStatus(u,t){
@@ -2054,18 +2067,27 @@ function sessionRow(s,u){var r={owner_id:u,local_id:s.id,cigar_local_id:nz(s.cig
   visibility:s.visibility==='private'?'private':'club',started_at:nz(s.createdAt),ended_at:nz(s.endedAt),moment:nz(s.moment),drink:nz(s.drink),thirds:s.thirds||[],
   strength:s.strength||null,burn:nz(s.burn),draw:nz(s.draw),feel:nz(s.feel),rating:typeof s.rating==='number'?s.rating:null,rebuy:nz(s.rebuy),comment:nz(s.comment),
   duration_min:s.durationMin||null,timer:s.timer||null,band_photo:nz(s.bandId),client_updated_at:stamp(s),updated_at:new Date().toISOString()};
-  if(!cloud.liveMissing)r.live=s.live===true&&r.status!=='concluida';return r;}
+  if(!cloud.liveMissing)r.live=s.live===true&&r.status!=='concluida';
+  if(!cloud.cutMissing)r.cut=nz(s.cut); /* fase 4 (2.21.0): idem, a chave vai em toda linha do lote */
+  return r;}
 function rowToSession(r){var t=r.client_updated_at||Date.now();var s={id:r.local_id,cigarId:r.cigar_local_id||'',cigarName:r.cigar_name,status:r.status,visibility:r.visibility,
   createdAt:r.started_at||new Date(t).toISOString(),endedAt:r.ended_at||null,moment:r.moment||'',drink:r.drink||'',
   thirds:(r.thirds&&r.thirds.length)?r.thirds:[{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''}],
   strength:r.strength||0,burn:r.burn||'',draw:r.draw||'',feel:r.feel||'',rating:r.rating==null?null:Number(r.rating),rebuy:r.rebuy||'',comment:r.comment||'',
-  timer:r.timer||{acc:(r.duration_min||0)*60000,running:false,resumedAt:null},durationMin:r.duration_min||0,bandId:r.band_photo||null,updatedAt:t,syncedAt:t};
+  timer:r.timer||{acc:(r.duration_min||0)*60000,running:false,resumedAt:null},durationMin:r.duration_min||0,bandId:r.band_photo||null,updatedAt:t,syncedAt:t,cut:r.cut||''};
   if(typeof r.live==='boolean')s.live=r.live;return s;}
-/* Sobe as sessões. Banco sem a fase 3 (sem a coluna live): marca liveMissing e manda de novo, sem o campo. */
+/* Sobe as sessões. Banco sem uma coluna nova (live, da fase 3, ou cut, da fase 4): a mensagem do erro diz qual; marca
+   liveMissing ou cutMissing e manda de novo sem ela, até 2 vezes (as duas podem faltar). */
 function subirSessoes(sb,ds,u){
   var envia=function(){return sb.from('sessions').upsert(ds.map(function(s){return sessionRow(s,u);}),{onConflict:'owner_id,local_id'});};
-  var semLive=function(e){return e.code==='PGRST204'||e.code==='42703';}; /* coluna que não existe; um NOT NULL (23502) é outro erro */
-  return Promise.resolve(envia()).then(function(r){if(r&&r.error&&!cloud.liveMissing&&semLive(r.error)){cloud.liveMissing=true;return envia();}return r;});}
+  var colunaFalta=function(e){return e.code==='PGRST204'||e.code==='42703';}; /* coluna que não existe; um NOT NULL (23502) é outro erro */
+  var tenta=function(r,vez){
+    if(!(r&&r.error&&vez<2&&colunaFalta(r.error)))return r;
+    var cut=/\bcut\b/.test(String(r.error.message||''));
+    if(cut?cloud.cutMissing:cloud.liveMissing)return r; /* já sem a coluna e ainda falha: outro problema, não repete */
+    if(cut)cloud.cutMissing=true;else cloud.liveMissing=true;
+    return Promise.resolve(envia()).then(function(r2){return tenta(r2,vez+1);});};
+  return Promise.resolve(envia()).then(function(r){return tenta(r,0);});}
 function cigarRow(c,u){return {owner_id:u,local_id:c.id,name:c.name||'Charuto',origin:nz(c.origin),vitola:nz(c.vitola),strength:c.strength||null,status:nz(c.status),
   expected:nz(c.expected),pairing:nz(c.pairing),sort_order:c.order||null,band_photo:nz(c.bandId),wrapper:nz(c.wrapper),client_updated_at:stamp(c),updated_at:new Date().toISOString()};}
 function rowToCigar(r){var t=r.client_updated_at||Date.now();return {id:r.local_id,name:r.name,origin:r.origin||'',vitola:r.vitola||'',strength:r.strength||0,status:r.status||'historico',
@@ -2123,14 +2145,17 @@ function resetSyncFlags(){return Promise.all([getAll('cigars'),getAll('sessions'
   r[2].forEach(function(p){if(!p.foreign){delete p.remote;ops.push(putRec('photos',p));}});return Promise.all(ops).then(function(){return clearStore('tombstones');});}).then(loadAll);}
 
 /* ---- feed ---- */
-var FEED_COLS='uid,owner_id,local_id,cigar_name,started_at,ended_at,moment,drink,thirds,strength,rating,rebuy,comment,duration_min,band_photo,burn,draw,feel,profiles!sessions_owner_id_fkey(display_name)';
+/* O corte (fase 4, 2.21.0) entra enquanto o banco tiver a coluna; sem ela, cutMissing tira da consulta. */
+function feedCols(){return 'uid,owner_id,local_id,cigar_name,started_at,ended_at,moment,drink,'+(cloud.cutMissing?'':'cut,')+'thirds,strength,rating,rebuy,comment,duration_min,band_photo,burn,draw,feel,profiles!sessions_owner_id_fkey(display_name)';}
 function loadFeed(){
   if(!isMember()||cloud.feedLoading||isSuspended())return Promise.resolve();
   cloud.feedLoading=true;rerender();var sb=cloud.sb;
   return (async function(){
     /* Número de membros para a Início, em paralelo com o feed. Se falhar, a linha some; o feed segue. */
     var cnt=Promise.resolve(sb.from('profiles').select('id',{count:'exact',head:true})).then(function(x){return x&&!x.error&&typeof x.count==='number'?x.count:null;},function(){return null;});
-    var r=await sb.from('sessions').select(FEED_COLS).eq('visibility','club').eq('status','concluida').order('ended_at',{ascending:false}).limit(60);
+    var busca=function(){return sb.from('sessions').select(feedCols()).eq('visibility','club').eq('status','concluida').order('ended_at',{ascending:false}).limit(60);};
+    var r=await busca();
+    if(r.error&&!cloud.cutMissing&&(r.error.code==='42703'||r.error.code==='PGRST204')&&/\bcut\b/.test(String(r.error.message||''))){cloud.cutMissing=true;r=await busca();} /* banco sem a fase 4 */
     if(r.error)throw r.error;var items=r.data||[],ids=items.map(function(x){return x.uid;}),likes={},comments={};
     if(ids.length){
       var rr=await sb.from('reactions').select('session_uid,user_id').in('session_uid',ids);if(rr.error)throw rr.error;
@@ -2750,6 +2775,10 @@ function paladarAnalysis(){
   h+='<div class="panel"><h3>Ranking por nota média</h3><div class="hbars">'+a.rank.map(function(r){return hbar(esc(r.name),r.avg,10,fmt1(r.avg)+(r.n>1?' · '+r.n+'x':''));}).join('')+'</div></div>';
   h+='<div class="panel"><h3>Força percebida e nota</h3><p class="muted" style="font-size:14px">Nota média em cada nível de força que você marcou no fechamento.</p><div class="hbars">'+a.str.map(function(x){
     return hbar(x.v+' · '+esc(strengthLabel(x.v))+(x.tont?' · tontura '+x.tont+'x':''),x.avg||0,10,x.n?fmt1(x.avg)+' · '+x.n+(x.n>1?' sessões':' sessão'):'sem sessões',!x.n||x.avg<a.mean);}).join('')+'</div></div>';
+  /* Corte e nota (2.21.0): só com 2 ou mais cortes, cada um com pelo menos 2 sessões com nota. */
+  var cn=corteNotas(a.R);
+  if(cn.length)h+='<div class="panel"><h3>Corte e nota</h3><p class="muted" style="font-size:14px">Nota média das sessões em cada tipo de corte. Só entram cortes usados em pelo menos 2 sessões com nota.</p><div class="hbars">'+cn.map(function(x){
+    return hbar(esc(corteLabel(x.v)),x.avg,10,fmt1(x.avg)+' · '+x.n+' sessões',x.avg<a.mean);}).join('')+'</div></div>';
   if(a.up.length||a.down.length){h+='<div class="panel"><h3>Sabores e sua nota</h3><p class="muted" style="font-size:14px">Comparação da nota média das sessões em que cada sabor apareceu com a sua média geral. Só entram sabores marcados em pelo menos 2 sessões.</p>';
     if(a.up.length)h+='<b style="font-size:14px">Acima da sua média</b><div class="tags">'+a.up.map(function(x){return '<span class="chip up"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
     if(a.down.length)h+='<b style="font-size:14px">Abaixo da sua média</b><div class="tags">'+a.down.map(function(x){return '<span class="chip down"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
@@ -2957,7 +2986,7 @@ function bebidaHtml(v){v=v||'';var outra=!!state.bebidaOutra||(!!v&&DRINKS.index
     BEBIDAS.map(function(g){return '<optgroup label="'+esc(g[0])+'">'+g[1].map(function(o){return '<option value="'+esc(o)+'"'+(!outra&&v===o?' selected':'')+'>'+esc(o)+'</option>';}).join('')+'</optgroup>';}).join('')+
     '<option value="__outra"'+(outra?' selected':'')+'>Outra (digitar)</option></select></label>'+
     '<label class="f" for="s-drink-outra" id="drink-outra-wrap"'+(outra?'':' hidden')+'>Qual bebida?<input type="text" id="s-drink-outra" data-input="drinkText" maxlength="60" autocomplete="off" placeholder="ex.: Jerez" value="'+esc(outra?v:'')+'"></label></div>';}
-function optBtns(field,list,val){return '<div class="opts">'+list.map(function(o){return '<button type="button" class="opt" aria-pressed="'+(val===o)+'" data-act="set" data-field="'+field+'" data-val="'+esc(o)+'">'+esc(o)+'</button>';}).join('')+'</div>';}
+function optBtns(field,list,val,label){return '<div class="opts">'+list.map(function(o){return '<button type="button" class="opt" aria-pressed="'+(val===o)+'" data-act="set" data-field="'+field+'" data-val="'+esc(o)+'">'+esc(label?label(o):o)+'</button>';}).join('')+'</div>';}
 function segBtns(field,max,val,lo,hi){var h='<div class="seg">';for(var i=1;i<=max;i++)h+='<button type="button" aria-pressed="'+(val===i)+'" data-act="setnum" data-field="'+field+'" data-val="'+i+'">'+i+'</button>';return h+'</div><div class="scale"><span>'+lo+'</span><span>'+hi+'</span></div>';}
 function bandSlot(s){
   var h='<fieldset class="bandslot"><legend>Anilha</legend>';
@@ -3004,7 +3033,7 @@ function viewSession(){
       '<label class="f" for="dur-m">Minutos<input type="number" id="dur-m" min="0" max="59" inputmode="numeric" value="'+mm+'" data-input="dur"></label>'+
       '<button type="button" class="btn" data-act="dur" data-val="5" aria-label="Aumentar 5 minutos">+5</button></div>'+
       '<p class="faint" style="font-size:13px">Corrija aqui se o cronômetro ficou ligado ou foi pausado sem querer. Mínimo de 1 minuto.</p></fieldset></div>';}
-  h+='<div class="panel"><fieldset><legend>Momento</legend>'+optBtns('moment',MOMENTS,s.moment)+'</fieldset>'+bebidaHtml(s.drink)+''+bandSlot(s)+'</div>';
+  h+='<div class="panel"><fieldset><legend>Momento</legend>'+optBtns('moment',MOMENTS,s.moment)+'</fieldset><fieldset class="corte"><legend>Corte</legend>'+optBtns('cut',CORTES,s.cut,corteLabel)+'</fieldset>'+bebidaHtml(s.drink)+''+bandSlot(s)+'</div>';
   h+='<div class="tabs" role="tablist">'+steps.map(function(t,i){return '<button role="tab" aria-selected="'+(state.step===i)+'" data-act="step" data-id="'+i+'">'+t+'</button>';}).join('')+'</div>';
   if(state.step<3){
     var t=s.thirds[state.step];
@@ -3046,7 +3075,7 @@ function factsHtml(o){return '<div class="facts"><div class="fact"><span>Força 
 function viewDetail(){
   var s=sessionById(state.detailId);
   if(!s){state.view='home';return viewHome();}
-  var h='<header class="top"><button class="btn small ghost" style="align-self:flex-start" data-act="home">Voltar</button><div class="eyebrow">'+esc(fmtDate(s.createdAt))+'</div><h1 style="font-size:34px">'+esc(s.cigarName)+'</h1><p class="muted">'+esc([s.moment,s.drink,s.durationMin?s.durationMin+' min':''].filter(Boolean).join(' · '))+'</p></header>';
+  var h='<header class="top"><button class="btn small ghost" style="align-self:flex-start" data-act="home">Voltar</button><div class="eyebrow">'+esc(fmtDate(s.createdAt))+'</div><h1 style="font-size:34px">'+esc(s.cigarName)+'</h1><p class="muted">'+esc([s.moment,s.drink,s.cut?'Corte: '+corteLabel(s.cut):'',s.durationMin?s.durationMin+' min':''].filter(Boolean).join(' · '))+'</p></header>';
   if(s.bandId&&photoURL[s.bandId])h+=bandImg(s.bandId,'','Anilha do '+s.cigarName);
   h+='<div class="row" style="justify-content:space-between"><div class="rating"><b class="num">'+(typeof s.rating==='number'?numStr(s.rating):'—')+'</b><span class="muted">de 10</span></div>'+(s.rebuy?'<span class="chip">Recompraria: '+esc(s.rebuy)+'</span>':'')+'</div>';
   if(cloud.configured){var post=null;if(isMember())for(var i=0;i<cloud.feed.length;i++){var it=cloud.feed[i];if(it.owner_id===cloud.user.id&&it.local_id===s.id){post=it;break;}}
@@ -3067,7 +3096,7 @@ function viewPost(){
   if(!it){state.view='home';state.tab='clube';return viewHome();}
   var name=(it.profiles&&it.profiles.display_name)||'Membro',likes=cloud.likes[it.uid]||[],cms=cloud.comments[it.uid]||[],me=cloud.user&&cloud.user.id,mine=likes.indexOf(me)>=0,key=feedPhotoKey(it),own=it.owner_id===me;
   var pd=state.postDe||{},volta=pd.view==='detail'?'Voltar à sessão':(pd.view==='home'&&pd.tab==='inicio'?'Voltar à Início':'Voltar ao clube');
-  var h='<header class="top"><button class="btn small ghost" style="align-self:flex-start" data-act="backclube">'+volta+'</button><div class="phead"><span class="avatar" aria-hidden="true">'+initials(name)+'</span><div class="who"><b>'+esc(name)+'</b><div class="meta">'+esc(fmtDateTime(it.ended_at||it.started_at))+'</div></div></div><h1 style="font-size:34px">'+esc(it.cigar_name)+'</h1><p class="muted">'+esc([it.moment,it.drink,it.duration_min?it.duration_min+' min':''].filter(Boolean).join(' · '))+'</p></header>';
+  var h='<header class="top"><button class="btn small ghost" style="align-self:flex-start" data-act="backclube">'+volta+'</button><div class="phead"><span class="avatar" aria-hidden="true">'+initials(name)+'</span><div class="who"><b>'+esc(name)+'</b><div class="meta">'+esc(fmtDateTime(it.ended_at||it.started_at))+'</div></div></div><h1 style="font-size:34px">'+esc(it.cigar_name)+'</h1><p class="muted">'+esc([it.moment,it.drink,it.cut?'Corte: '+corteLabel(it.cut):'',it.duration_min?it.duration_min+' min':''].filter(Boolean).join(' · '))+'</p></header>';
   if(key&&photoURL[key])h+=bandImg(key,'','Anilha do '+it.cigar_name);
   h+='<div class="row" style="justify-content:space-between"><div class="rating"><b class="num">'+(it.rating!=null?numStr(Number(it.rating)):'—')+'</b><span class="muted">de 10</span></div>'+(it.rebuy?'<span class="chip">Recompraria: '+esc(it.rebuy)+'</span>':'')+'</div>';
   h+='<div class="row"><button class="btn like" aria-pressed="'+mine+'" data-act="like" data-id="'+esc(it.uid)+'">'+CHEERS_ICON+'Brindar · <span class="num">'+likes.length+'</span></button></div>';
@@ -3095,6 +3124,7 @@ function newSession(c){
 function iniciarSessao(c,opts){opts=opts||{};if(!c)return null;
   if(openSession()){toast('Termine ou retome a sessão em andamento primeiro.');return null;}
   var s=newSession(c);if(typeof opts.moment==='string')s.moment=opts.moment;
+  if(typeof opts.cut==='string')s.cut=opts.cut;
   /* Chave "Aparecer em Fumando agora" (só aparece para membro, com a fase 3): ligada, sincroniza logo para a sessão surgir no clube. */
   if(typeof opts.live==='boolean')s.live=opts.live;
   sessionSaver(s);enterSession(s);if(s.live&&isMember())setTimeout(sync,300);return s;}
@@ -3116,6 +3146,10 @@ function folhaInicioHtml(){var aba=state.inicioAba||'estoque',nE=inicioCharutos(
     h+='<div class="iflista" id="inicio-lista">'+inicioListaHtml(inicioCharutos(state.cigars,aba,state.inicioBusca),aba)+'</div>';}
   h+='<span class="iflbl">Momento</span><div class="opts">'+MOMENTS.map(function(m){
     return '<button type="button" class="opt" data-act="inicio-momento" data-v="'+esc(m)+'" aria-pressed="'+(state.inicioMomento===m)+'">'+esc(m)+'</button>';}).join('')+'</div>';
+  /* Corte (2.21.0): vem marcado o que o Guia recomenda para o charuto escolhido; tocar de novo na marcada desmarca. */
+  h+='<fieldset class="ifcorte"><legend class="iflbl">Corte</legend><div class="opts">'+CORTES.map(function(o){
+    return '<button type="button" class="opt" data-act="inicio-corte" data-v="'+esc(o)+'" aria-pressed="'+(state.inicioCorte===o)+'">'+esc(corteLabel(o))+'</button>';}).join('')+'</div>'+
+    (state.inicioCorteSug&&state.inicioCorte?'<span class="faint" style="font-size:13px">Sugerido pela bitola</span>':'')+'</fieldset>';
   /* Chave de Fumando agora: só para membro ativo e com a fase 3 do SQL. Lembra a última escolha; da primeira vez, vem desligada. */
   if(aoVivoPode())h+='<button type="button" class="ifvivo" role="switch" data-act="inicio-aovivo" aria-checked="'+!!state.inicioAoVivo+'"><span class="ifsw" aria-hidden="true"></span>'+
     '<span class="iftxt"><b>Aparecer em Fumando agora</b><span>O clube vê só o charuto, o seu nome e há quanto tempo você começou. Sabores e nota só aparecem quando você encerrar e compartilhar.</span></span></button>';
@@ -3127,6 +3161,7 @@ function desenharFolha(foco){var el=document.getElementById('inicio-folha');if(!
 /* Abre a folha; com escolha (a sugestão do herói), o charuto já vem marcado. Ao fechar, o foco volta ao botão do herói. */
 function abrirFolha(escolha){var c=escolha&&cigarById(escolha);state.inicioFolha=true;state.inicioEscolha=c?c.id:null;state.inicioDe=c?c.id:'';
   state.inicioAba=c?(temEstoque(c)?'estoque':'acervo'):abaInicial(state.cigars);state.inicioBusca='';state.inicioAvulso='';state.inicioMomento=lastMoment()||'';
+  state.inicioCorte=c?corteSugerido(c):'';state.inicioCorteSug=!!state.inicioCorte;
   state.inicioAoVivo=ls('diario-aovivo')==='1';
   desenharFolha('[data-act="inicio-aba"]');}
 /* Ao fechar, o foco volta ao botão que abriu: a sugestão (data-id) ou o Iniciar sessão. */
@@ -3227,11 +3262,12 @@ document.addEventListener('click',function(ev){
     case 'start': {var c=cigarById(id);if(!c)return;iniciarSessao(c);break;}
     case 'inicio-abrir': abrirFolha(id); break;
     case 'inicio-fechar': fecharFolha(); break;
-    case 'inicio-aba': {var ab=b.getAttribute('data-v');if(ab!==state.inicioAba){state.inicioAba=ab;state.inicioEscolha=null;}desenharFolha('[data-act="inicio-aba"][data-v="'+ab+'"]');break;}
-    case 'inicio-escolher': state.inicioEscolha=id; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
+    case 'inicio-aba': {var ab=b.getAttribute('data-v');if(ab!==state.inicioAba){state.inicioAba=ab;state.inicioEscolha=null;state.inicioCorte='';state.inicioCorteSug=false;}desenharFolha('[data-act="inicio-aba"][data-v="'+ab+'"]');break;}
+    case 'inicio-escolher': state.inicioEscolha=id; state.inicioCorte=corteSugerido(cigarById(id)); state.inicioCorteSug=!!state.inicioCorte; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
     case 'inicio-momento': {var mv=b.getAttribute('data-v');state.inicioMomento=state.inicioMomento===mv?'':mv;desenharFolha('[data-act="inicio-momento"][data-v="'+mv+'"]');break;}
+    case 'inicio-corte': {var cv=b.getAttribute('data-v');state.inicioCorte=state.inicioCorte===cv?'':cv;state.inicioCorteSug=false;desenharFolha('[data-act="inicio-corte"][data-v="'+cv+'"]');break;}
     case 'inicio-comecar': {if(!inicioPodeComecar())break;var cc=state.inicioAba==='avulso'?{id:'',name:String(state.inicioAvulso).trim()}:cigarById(state.inicioEscolha),mo=state.inicioMomento;
-      state.inicioFolha=false;desenharFolha();iniciarSessao(cc,{moment:mo,live:aoVivoPode()?!!state.inicioAoVivo:undefined});break;}
+      state.inicioFolha=false;desenharFolha();iniciarSessao(cc,{moment:mo,cut:state.inicioCorte||'',live:aoVivoPode()?!!state.inicioAoVivo:undefined});break;}
     case 'inicio-aovivo': state.inicioAoVivo=!state.inicioAoVivo; ls('diario-aovivo',state.inicioAoVivo?'1':'0'); desenharFolha('[data-act="inicio-aovivo"]'); break;
     /* Faixa da sessão: liga ou desliga Fumando agora, grava e sincroniza; o foco fica no botão que aparece no lugar. */
     case 'aovivo-parar': case 'aovivo-ligar': {if(!draft)break;draft.live=act==='aovivo-ligar';if(draft.live&&cloud.aoVivoTent)cloud.aoVivoTent.rec=0;

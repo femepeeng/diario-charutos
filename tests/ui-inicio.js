@@ -115,6 +115,43 @@
       S.view === 'session' && !!d && d.cigarId === 'ui-c' && d.moment === 'Fim de noite' && nGrav >= 1 && !folha());
     __t.sessao(null); S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
 
+    // ---- 2.21.0: tipo de corte na folha ----
+    var FIG = { id: 'ui-fig', name: 'Torpedo de teste', status: 'estoque', order: 4, origin: 'Cuba', strength: 3, vitola: '152 x 52', updatedAt: up, syncedAt: up };
+    S.cigars = CIG.concat([FIG]); S.sessions = []; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+    function cortes() { return qa('#inicio-folha [data-act="inicio-corte"]'); }
+    function marcado() { var m = cortes().filter(function (b) { return b.getAttribute('aria-pressed') === 'true'; }); return m.length ? m[0].getAttribute('data-v') : ''; }
+    function dica() { return /Sugerido pela bitola/.test(txt(q('#inicio-folha .ifsheet'))); }
+    click(q('[data-act="inicio-abrir"]')); await wait(80);
+    var fsC = qa('#inicio-folha fieldset').filter(function (f) { var l = f.querySelector('legend'); return !!l && txt(l) === 'Corte'; })[0];
+    check('a folha tem o fieldset "Corte" com 5 opções de 44 px, e sem marcação de início',
+      !!fsC && cortes().length === 5 && cortes().every(function (b) { return alto(b); }) && marcado() === '' && !dica() &&
+      cortes().map(function (b) { return txt(b); }).join('|') === 'Reto|Diagonal|Em V|Furador (punch)|Outro' &&
+      depois('#inicio-folha [data-act="inicio-momento"]', '#inicio-folha [data-act="inicio-corte"]'));
+    click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
+    check('escolher um charuto figurado marca Diagonal e mostra "Sugerido pela bitola"', marcado() === 'Diagonal' && dica());
+    click(q('[data-act="inicio-escolher"][data-id="ui-a"]')); await wait(60);
+    check('escolher um parejo marca Reto', marcado() === 'Reto' && dica());
+    click(q('#inicio-folha [data-act="inicio-corte"][data-v="Reto"]')); await wait(60);
+    check('tocar na opção marcada desmarca (e some a dica)', marcado() === '' && !dica());
+    click(q('#inicio-folha [data-act="inicio-corte"][data-v="Em V"]')); await wait(60);
+    check('escolher outra opção troca a marca e some a dica', marcado() === 'Em V' && !dica());
+    click(q('[data-act="inicio-aba"][data-v="avulso"]')); await wait(60);
+    digitar(q('#inicio-avulso'), 'Robusto da casa'); await wait(40);
+    check('o Avulso vem sem marcação', marcado() === '' && !dica());
+    click(q('[data-act="inicio-aba"][data-v="estoque"]')); await wait(60);
+    click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
+    click(q('#inicio-folha [data-act="inicio-corte"][data-v="Furador"]')); await wait(60);
+    nGrav = 0; click(q('[data-act="inicio-comecar"]')); await wait(150);
+    var dC = __t.sessao();
+    check('Começar sessão passa o corte escolhido (Furador) para a sessão, pelo gravador falso',
+      S.view === 'session' && !!dC && dC.cigarId === 'ui-fig' && dC.cut === 'Furador' && nGrav >= 1);
+    __t.sessao(null); S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+    click(q('[data-act="inicio-abrir"]')); await wait(80);
+    click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(40);
+    click(q('[data-act="inicio-comecar"]')); await wait(150);
+    check('sem mexer no corte, vai o sugerido pela bitola (Diagonal)', !!__t.sessao() && __t.sessao().cut === 'Diagonal');
+    __t.sessao(null); S.cigars = CIG.slice(); S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+
     // Com sessão aberta o herói não tem "Iniciar sessão": o caso real é a sessão aberta chegar (de outro aparelho,
     // pela sincronização) com a folha já aberta.
     click(q('[data-act="inicio-abrir"]')); await wait(80);

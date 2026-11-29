@@ -29,6 +29,24 @@
 
     check('a roda fechada mostra 11 famílias', fams().length === 11);
 
+    /* 2.21.0: tipo de corte na tela da sessão, ao lado do Momento. Tocar na marcada desmarca; o gravador falso conta a gravação. */
+    var fsCorte = qa('fieldset').filter(function (f) { var l = f.querySelector('legend'); return !!l && l.textContent.trim() === 'Corte'; })[0];
+    function cortes() { return qa('[data-act="set"][data-field="cut"]'); }
+    check('a tela da sessão tem o fieldset "Corte" ao lado do Momento, com 5 opções de 44 px',
+      !!fsCorte && cortes().length === 5 && cortes().map(function (b) { return b.textContent.trim(); }).join('|') === 'Reto|Diagonal|Em V|Furador (punch)|Outro' &&
+      cortes().every(function (b) { return b.getBoundingClientRect().height >= 43.5; }) &&
+      !!q('[data-act="set"][data-field="moment"]') && fsCorte.parentNode === q('[data-act="set"][data-field="moment"]').closest('fieldset').parentNode);
+    var gravC = nGrav;
+    tap(cortes()[2]); await wait(80);
+    check('tocar em "Em V" grava draft.cut e marca o botão', __t.sessao().cut === 'Em V' && cortes()[2].getAttribute('aria-pressed') === 'true');
+    await wait(900);
+    check('o corte vai ao gravador da sessão (falso)', nGrav > gravC);
+    tap(cortes()[2]); await wait(80);
+    check('tocar de novo na opção marcada desmarca', !__t.sessao().cut && cortes()[2].getAttribute('aria-pressed') === 'false');
+    tap(cortes()[3]); await wait(60);
+    check('Furador grava o valor curto, sem o "(punch)"', __t.sessao().cut === 'Furador');
+    tap(cortes()[3]); await wait(60);
+
     /* Toque de verdade no anel de fora (raio 156, no meio de Especiarias): o elemento achado no ponto precisa abrir a família. */
     q('#roda').scrollIntoView({ block: 'center' }); await wait(30);
     var svg0 = q('#roda svg'), ang = (3 * 360 / 11 - 90) * Math.PI / 180, pt0 = svg0.createSVGPoint();
@@ -146,9 +164,24 @@
     __t.sessao(null); S.tab = 'paladar'; S.view = 'home'; __t.render(); await wait(80);
     var lic = q('details[data-lesson="paladar"]');
     check('a lição Treinando o paladar fala da roda', !!lic && lic.innerHTML.indexOf('a roda de sabores ajuda') >= 0);
+
+    /* 2.21.0: painel "Corte e nota" no Paladar, com sessões concluídas só na memória (syncedAt = updatedAt: nunca sobem). */
+    var sessAntes = S.sessions, upC = Date.now();
+    function feita(i, cut, nota) { return { id: 'ui-cn' + i, cigarName: 'Teste ' + i, status: 'concluida', visibility: 'private', cut: cut, rating: nota,
+      createdAt: new Date(upC - i * 86400000).toISOString(), endedAt: new Date(upC - i * 86400000).toISOString(), thirds: [], timer: { acc: 0, running: false }, updatedAt: upC, syncedAt: upC }; }
+    S.sessions = [feita(1, 'Reto', 8), feita(2, 'Reto', 9), feita(3, 'Diagonal', 7), feita(4, 'Diagonal', 7.5), feita(5, 'Em V', 10)];
+    __t.render(); await wait(80);
+    var pc = qa('#app .panel').filter(function (p) { var h = p.querySelector('h3'); return !!h && h.textContent.trim() === 'Corte e nota'; })[0];
+    check('Paladar: "Corte e nota" mostra Reto (8,5) e Diagonal, e deixa de fora o Em V (1 sessão)',
+      !!pc && /Reto/.test(pc.textContent) && /8,5/.test(pc.textContent) && /Diagonal/.test(pc.textContent) && !/Em V/.test(pc.textContent) && pc.querySelectorAll('.hbars > *').length === 2);
+    S.sessions = [feita(1, 'Reto', 8), feita(2, 'Reto', 9), feita(3, 'Diagonal', 7)]; __t.render(); await wait(80);
+    check('Paladar: com só 1 corte com 2+ sessões, o painel não aparece',
+      !qa('#app .panel h3').some(function (h) { return h.textContent.trim() === 'Corte e nota'; }));
+    S.sessions = sessAntes; __t.render(); await wait(40);
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    if (typeof sessAntes !== 'undefined') S.sessions = sessAntes;
     if (__t.sessao) __t.sessao(null);
     if (gravAntes && __t.setSessionSaver) __t.setSessionSaver(gravAntes);
     S.tab = bk.tab; S.view = bk.view; S.step = bk.step; S.contaSec = bk.sec;

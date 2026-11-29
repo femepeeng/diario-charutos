@@ -299,6 +299,63 @@ test('subirSessoes: outro erro volta como erro, sem repetir', async () => {
   assert.strictEqual(n, 1);
   assert.ok(!sb.cloud.liveMissing);
 });
+// ---- 2.21.0: tipo de corte ----
+const COL_CUT = { code: 'PGRST204', message: "Could not find the 'cut' column of 'sessions' in the schema cache" };
+const COL_LIVE = { code: 'PGRST204', message: "Could not find the 'live' column of 'sessions' in the schema cache" };
+test('sessionRow envia cut; sem cut no registro vai null; com cutMissing a chave some', async () => {
+  const sb = app(() => Promise.resolve());
+  const r1 = sb.sessionRow(Object.assign({}, SESS, { cut: 'Em V' }), 'u2');
+  assert.strictEqual(r1.cut, 'Em V');
+  assert.ok(!sb.cloud.cutMissing);
+  assert.strictEqual(sb.sessionRow(SESS, 'u2').cut, null, 'sessão sem cut: a chave precisa ir (lote com as mesmas chaves)');
+  sb.cloud.cutMissing = true;
+  assert.ok(!('cut' in sb.sessionRow(Object.assign({}, SESS, { cut: 'Em V' }), 'u2')), 'com a fase 4 ausente, cut não vai');
+});
+test('rowToSession lê cut; sem a coluna vira vazio', async () => {
+  const sb = app(() => Promise.resolve());
+  const r = { local_id: 's1', cigar_name: 'X', status: 'aberta', visibility: 'club', client_updated_at: 5 };
+  assert.strictEqual(sb.rowToSession(r).cut, '');
+  assert.strictEqual(sb.rowToSession(Object.assign({}, r, { cut: 'Reto' })).cut, 'Reto');
+  assert.strictEqual(sb.rowToSession(Object.assign({}, r, { cut: null })).cut, '');
+});
+test('subirSessoes: banco sem a coluna cut marca cutMissing (não liveMissing) e manda de novo sem cut e com live', async () => {
+  const sb = app(() => Promise.resolve());
+  const envios = [], fake = { from: () => ({ upsert: rows => { envios.push(plain(rows));
+    return Promise.resolve(envios.length === 1 ? { error: COL_CUT } : { error: null }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true, cut: 'Reto' })], 'u2');
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(envios.length, 2);
+  assert.strictEqual(envios[0][0].cut, 'Reto');
+  assert.ok(!('cut' in envios[1][0]), 'a segunda tentativa ainda levou cut');
+  assert.strictEqual(envios[1][0].live, true, 'a segunda tentativa perdeu live');
+  assert.strictEqual(sb.cloud.cutMissing, true);
+  assert.ok(!sb.cloud.liveMissing, 'marcou live como ausente');
+});
+test('subirSessoes: falta live e depois cut: 3 envios e as duas marcas ligadas', async () => {
+  const sb = app(() => Promise.resolve());
+  const envios = [], fake = { from: () => ({ upsert: rows => { envios.push(plain(rows));
+    return Promise.resolve(envios.length === 1 ? { error: COL_LIVE } : envios.length === 2 ? { error: COL_CUT } : { error: null }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true, cut: 'Reto' })], 'u2');
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(envios.length, 3);
+  assert.ok(!('live' in envios[2][0]) && !('cut' in envios[2][0]));
+  assert.strictEqual(sb.cloud.liveMissing, true);
+  assert.strictEqual(sb.cloud.cutMissing, true);
+});
+test('subirSessoes: erro de coluna que se repete não entra em laço (no máximo 3 envios)', async () => {
+  const sb = app(() => Promise.resolve());
+  let n = 0; const fake = { from: () => ({ upsert: () => { n++; return Promise.resolve({ error: COL_CUT }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { cut: 'Reto' })], 'u2');
+  assert.ok(r.error);
+  assert.ok(n <= 3, 'enviou ' + n + ' vezes');
+});
+test('iniciarSessao com cut grava s.cut; sem cut (ou não texto) não cria o campo', async () => {
+  const sb = app(() => Promise.resolve()); sb.sessionSaver = () => Promise.resolve(true);
+  assert.strictEqual(sb.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, { cut: 'Diagonal' }).cut, 'Diagonal');
+  const sb2 = app(() => Promise.resolve()); sb2.sessionSaver = () => Promise.resolve(true);
+  const s2 = sb2.iniciarSessao({ id: 'k1', name: 'X' }, {});
+  assert.ok(!s2.cut, 'cut apareceu sem ser pedido');
+});
 test('iniciarSessao com live grava live:true e, sendo membro, sincroniza logo', async () => {
   const sb = app(() => Promise.resolve()); sb.sessionSaver = () => Promise.resolve(true); sb.T.member = true;
   const s = sb.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, { live: true });

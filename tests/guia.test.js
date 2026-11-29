@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const blocks = [...html.matchAll(/\/\* @pure:guia \*\/([\s\S]*?)\/\* @end:guia \*\//g)].map(m => m[1]);
 const sb = {};
 vm.createContext(sb);
-vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,guiaLidosValidos:typeof guiaLidosValidos!=="undefined"?guiaLidosValidos:undefined};', sb);
+vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,guiaLidosValidos:typeof guiaLidosValidos!=="undefined"?guiaLidosValidos:undefined,CORTES:typeof CORTES!=="undefined"?CORTES:undefined,corteLabel:typeof corteLabel!=="undefined"?corteLabel:undefined,corteSugerido:typeof corteSugerido!=="undefined"?corteSugerido:undefined,corteNotas:typeof corteNotas!=="undefined"?corteNotas:undefined};', sb);
 const X = sb.__x;
 
 let pass = 0, fail = 0;
@@ -151,6 +151,36 @@ test('guiaLidosValidos: entrada que não é lista vira vazia', () => {
   assert.deepStrictEqual(Array.from(X.guiaLidosValidos(null)), []);
   assert.deepStrictEqual(Array.from(X.guiaLidosValidos('corte')), []);
   assert.deepStrictEqual(Array.from(X.guiaLidosValidos({})), []);
+});
+
+// ---- 2.21.0: tipo de corte ----
+test('CORTES: as 5 opções, na ordem', () => {
+  assert.deepStrictEqual(Array.from(X.CORTES || []), ['Reto', 'Diagonal', 'Em V', 'Furador', 'Outro']);
+});
+test('corteSugerido: figurado Diagonal, parejo Reto, sem dados vazio', () => {
+  assert.strictEqual(typeof X.corteSugerido, 'function', 'corteSugerido fora do bloco @pure:guia');
+  assert.strictEqual(X.corteSugerido({ name: 'Partagás Serie P Nº 2', vitola: '156 x 52' }), 'Diagonal');
+  assert.strictEqual(X.corteSugerido({ name: 'Robusto', vitola: '124 x 50' }), 'Reto');
+  assert.strictEqual(X.corteSugerido({}), '');
+  assert.strictEqual(X.corteSugerido(null), '');
+  assert.strictEqual(X.corteSugerido({ name: '  ', vitola: '' }), '');
+});
+test('corteLabel: Furador (punch); vazio continua vazio; os outros iguais', () => {
+  assert.strictEqual(typeof X.corteLabel, 'function', 'corteLabel fora do bloco @pure:guia');
+  assert.strictEqual(X.corteLabel('Furador'), 'Furador (punch)');
+  assert.strictEqual(X.corteLabel(''), '');
+  assert.strictEqual(X.corteLabel('Em V'), 'Em V');
+  assert.strictEqual(X.corteLabel('Reto'), 'Reto');
+});
+
+test('corteNotas: nota média por corte, só cortes com 2+ sessões com nota, e só se houver 2+ cortes assim', () => {
+  assert.strictEqual(typeof X.corteNotas, 'function', 'corteNotas fora do bloco @pure:guia');
+  const S = (cut, r) => ({ cut, rating: r });
+  const r = X.corteNotas([S('Reto', 8), S('Reto', 9), S('Diagonal', 7), S('Diagonal', 8), S('Em V', 10), S('', 9), S(undefined, 3)]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(r)), [{ v: 'Reto', avg: 8.5, n: 2 }, { v: 'Diagonal', avg: 7.5, n: 2 }]);
+  assert.deepStrictEqual(Array.from(X.corteNotas([S('Reto', 8), S('Reto', 9), S('Diagonal', 7)])), [], 'um corte só com 2 sessões não basta');
+  assert.deepStrictEqual(Array.from(X.corteNotas([S('Reto', 8), S('Reto', 9)])), []);
+  assert.deepStrictEqual(Array.from(X.corteNotas([])), []);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
