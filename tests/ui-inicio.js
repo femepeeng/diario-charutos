@@ -459,6 +459,60 @@
     check('sem login, a chave some', !!folha() && !q('#inicio-folha [data-act="inicio-aovivo"]'));
     tecla(document, 'Escape'); await wait(40); C.user = userAntes;
 
+    // ---- Fumando agora na Início (2.18.0) ----
+    membro({ is_admin: false, suspended: false, unread_msgs: 0, aviso: null });
+    C.liveMissing = false; C.meuVivo = null; C.aoVivoTent = { vivos: Date.now(), rec: Date.now() }; // sem consulta automática no meio do teste
+    C.vivos = [
+      { uid: 'ui-v1', owner_id: 'UI-ANA', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: iso(25), live_at: iso(1) },
+      { uid: 'ui-v2', owner_id: 'UI-BRU', display_name: 'Bruno', cigar_name: 'Partagás Serie D Nº 4', started_at: iso(5), live_at: iso(2) }];
+    C.vivosBrindes = { 'ui-v1': ['UI-BRU'] }; C.vivosAt = Date.now(); API.opt.brindados = []; API.opt.comentados = [];
+    S.cigars = CIG.slice(); S.sessions = [FEITA]; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+    var sv = q('.ivivos'), vc = sv ? sv.querySelectorAll('.vcard') : [];
+    check('Fumando agora fica entre o herói e o Clube e lista as sessões com nome, charuto e há N min',
+      !!sv && depois('.heroi', '.ivivos') && depois('.ivivos', '.iclube') && vc.length === 2 && /Bruno/.test(txt(vc[0])) &&
+      /Partagás Serie D Nº 4/.test(txt(vc[0])) && /há 5 min/.test(txt(vc[0])) && /Ana/.test(txt(vc[1])) && /há 25 min/.test(txt(vc[1])));
+    var bv = q('.ivivos [data-act="vivo-brindar"][data-id="ui-v1"]');
+    check('Brindar mostra a contagem, com o rótulo "Brindar (N)"', !!bv && bv.getAttribute('aria-pressed') === 'false' && bv.getAttribute('aria-label') === 'Brindar (1)');
+    API.calls.length = 0; if (bv) bv.focus(); click(bv); await wait(100);
+    bv = q('.ivivos [data-act="vivo-brindar"][data-id="ui-v1"]');
+    check('Brindar marca, conta, manda pelo clubApi e mantém o foco', !!bv && bv.getAttribute('aria-pressed') === 'true' && bv.getAttribute('aria-label') === 'Brindar (2)' &&
+      JSON.stringify(API.opt.brindados.slice(-1)) === JSON.stringify([['ui-v1', true]]) && document.activeElement === bv);
+    click(bv); await wait(100); bv = q('.ivivos [data-act="vivo-brindar"][data-id="ui-v1"]');
+    check('Brindar de novo desfaz', !!bv && bv.getAttribute('aria-pressed') === 'false' && bv.getAttribute('aria-label') === 'Brindar (1)' &&
+      JSON.stringify(API.opt.brindados.slice(-1)) === JSON.stringify([['ui-v1', false]]));
+    click(q('.ivivos [data-act="vivo-comentar"][data-id="ui-v2"]')); await wait(80);
+    var cin = q('#vivo-c');
+    check('Comentar abre um campo de 1 linha, com até 140 letras e o foco nele', !!cin && cin.tagName === 'INPUT' && cin.maxLength === 140 && document.activeElement === cin);
+    digitar(cin, 'Boa escolha!'); __t.rerender(); await wait(100);
+    cin = q('#vivo-c');
+    check('o texto do comentário sobrevive ao redesenho', !!cin && cin.value === 'Boa escolha!' && document.activeElement === cin);
+    click(q('.ivivos [data-act="vivo-enviar"]')); await wait(120);
+    check('Comentar envia pelo clubApi e fecha o campo', JSON.stringify(API.opt.comentados.slice(-1)) === JSON.stringify([['ui-v2', 'Boa escolha!']]) && !q('#vivo-c') &&
+      document.activeElement === q('.ivivos [data-act="vivo-comentar"][data-id="ui-v2"]'));
+    S.sessions = [FEITA, Object.assign({}, VIVA, { live: true })];
+    C.meuVivo = { localId: 'ui-viva', uid: 'ui-uid-viva', brindes: [{ nome: 'Ana', em: iso(1) }], comentarios: [{ nome: 'Bruno', body: 'Saúde!', em: iso(0.5) }], at: Date.now() };
+    __t.render(); await wait(80);
+    vc = qa('.ivivos .vcard');
+    check('a sua sessão ao vivo aparece primeiro, como Você, com os brindes recebidos e sem botões',
+      vc.length === 3 && /Você/.test(txt(vc[0])) && !vc[0].querySelector('button') && /1 brinde/.test(txt(vc[0])));
+    var hr = q('.heroi');
+    check('o herói ao vivo mostra o selo e os recebidos', !!hr && /Aparecendo em Fumando agora/.test(txt(hr)) && /Bruno: Saúde!/.test(txt(hr)) && /Ana brindou/.test(txt(hr)));
+    check('alvos de 44 px em Fumando agora', qa('.ivivos button').length > 0 && qa('.ivivos button').every(function (b) { return alto(b); }));
+    C.vivos = C.vivos.concat([{ uid: 'ui-v3', owner_id: 'UI-CAR', display_name: 'Maria Aparecida dos Santos Sobrenome Comprido', cigar_name: 'Arturo Fuente Opus X Perfecxion Nº 2 Edição Especial de Aniversário', started_at: iso(130), live_at: iso(3) }]);
+    __t.render(); await wait(80);
+    check('Fumando agora sem rolagem horizontal da página a ' + innerWidth + ' px', document.documentElement.scrollWidth <= innerWidth && /há 2 h 10 min/.test(txt(q('.ivivos'))));
+    S.sessions = [FEITA]; C.vivos = []; C.vivosBrindes = {}; __t.render(); await wait(60);
+    check('sem ninguém: a mensagem de vazio', /Ninguém do clube está fumando agora/.test(txt(q('.ivivos'))));
+    C.vivos = [{ uid: 'ui-v1', owner_id: 'UI-ANA', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: iso(25), live_at: iso(1) }];
+    C.vivosBrindes = {}; __t.render(); await wait(40);
+    C.aoVivoTent = null; API.opt.offline = true; API.calls.length = 0; __t.aoVivoTick(); await wait(150);
+    check('sem internet: sem erro, com o último resultado', API.calls.indexOf('live') >= 0 && qa('.ivivos .vcard').length === 1 && !/erro/i.test(txt(q('.ivivos'))));
+    API.opt.offline = false;
+    API.opt.liveErr = { code: 'PGRST202', message: 'Could not find the function public.club_live without parameters' };
+    C.aoVivoTent = null; __t.aoVivoTick(); await wait(150);
+    check('fase 3 ausente: a seção some e o resto da Início continua', C.liveMissing === true && !q('.ivivos') && !!q('.heroi') && !!q('.iclube'));
+    API.opt.liveErr = null; C.liveMissing = false; C.vivos = []; C.meuVivo = null;
+
     // ---- Largura ----
     membro({ is_admin: false, suspended: false, unread_msgs: 12, aviso: { id: 'av-ui2', body: 'Aviso com uma palavra longuíssima: Supercalifragilisticexpialidocious-e-mais-um-pouco.', created_at: iso(5) } });
     C.membros = 128; C.feed = FEED.slice(); C.feed[0] = Object.assign({}, FEED[0], { cigar_name: 'Arturo Fuente Opus X Perfecxion Nº 2 Edição Especial de Aniversário', profiles: { display_name: 'Maria Aparecida dos Santos Sobrenome Comprido' } });

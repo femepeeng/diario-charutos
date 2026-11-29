@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -99,6 +99,30 @@ test('recebidosLinhas: brindes e comentários juntos, do mais novo ao mais antig
   assert.strictEqual(f(mv, 10).length, 4);
   assert.deepStrictEqual(plain(f(null, 3)), []);
   assert.deepStrictEqual(plain(f({ brindes: null, comentarios: [{ nome: '', body: '  oi  ', em: '' }] }, 3)), ['Membro: oi']);
+});
+test('haMin: agora, há N min e há N h M min; início no futuro (relógio do celular) ou data inválida vira "agora"', () => {
+  const f = X.haMin, ag = Date.parse('2026-11-28T21:00:00Z');
+  assert.strictEqual(typeof f, 'function', 'haMin não encontrada');
+  assert.strictEqual(f('2026-11-28T20:59:40Z', ag), 'agora');
+  assert.strictEqual(f('2026-11-28T20:48:00Z', ag), 'há 12 min');
+  assert.strictEqual(f('2026-11-28T19:55:00Z', ag), 'há 1 h 5 min');
+  assert.strictEqual(f('2026-11-28T19:00:00Z', ag), 'há 2 h');
+  assert.strictEqual(f('2026-11-28T21:10:00Z', ag), 'agora');
+  assert.strictEqual(f('', ag), 'agora');
+  assert.strictEqual(f(null, ag), 'agora');
+});
+test('vivosOrdem: quem começou por último vem primeiro, sem repetir nem item sem uid, com nome, charuto e "há N min"', () => {
+  const f = X.vivosOrdem, ag = Date.parse('2026-11-28T21:00:00Z');
+  assert.strictEqual(typeof f, 'function', 'vivosOrdem não encontrada');
+  const L = [
+    { uid: 'a', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: '2026-11-28T20:30:00Z' },
+    { uid: 'b', display_name: '', cigar_name: '', started_at: '2026-11-28T20:50:00Z' },
+    { uid: 'a', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: '2026-11-28T20:30:00Z' },
+    { display_name: 'Sem uid', started_at: '2026-11-28T20:55:00Z' }];
+  assert.deepStrictEqual(plain(f(L, ag)), [
+    { uid: 'b', nome: 'Membro', charuto: 'Charuto', ha: 'há 10 min' },
+    { uid: 'a', nome: 'Ana', charuto: 'Montecristo Nº 4', ha: 'há 30 min' }]);
+  assert.deepStrictEqual(plain(f(null, ag)), []);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
