@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
 const NOMES = ['FAMILIES', 'NOTA_INFO', 'LEGACY_MISSAO', 'MISSION_FAMS', 'normSabor', 'famOf', 'famById', 'sessNotes', 'missionHit', 'missionDone', 'buscaSabores',
-  'RODA', 'rodaPt', 'rodaArc', 'rodaLinhas', 'rodaRot', 'rodaSvg', 'rodaCartao', 'rodaChips', 'rodaBuscaHtml', 'missaoCartao', 'notaIdx'];
+  'RODA', 'rodaPt', 'rodaArc', 'rodaLinhas', 'rodaRot', 'rodaSvg', 'rodaCartao', 'rodaChips', 'rodaBuscaHtml', 'missaoCartao', 'notaIdx', 'perfilGustativo', 'mandalaSvg'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -243,6 +243,99 @@ test('bloco sabores sem caracteres combinantes crus (o regex de acento usa escap
   assert.ok(!combinante.test(pick('sabores').join('')), 'há caractere combinante cru no bloco @pure:sabores');
   assert.strictEqual(X.normSabor('Açúcar'), 'acucar', 'normSabor deixou de tirar acentos');
 });
+
+// ---- Mandala do perfil gustativo (2.21.0) ----
+console.log('\nMandala do perfil gustativo');
+const cs = (t1, t2, t3, rating, extra) => Object.assign({ status: 'concluida', rating: rating, createdAt: '2026-11-01T20:00:00Z', thirds: [{ notes: t1 || [] }, { notes: t2 || [] }, { notes: t3 || [] }] }, extra || {});
+const tres = () => [cs(['Cedro', 'Cacau', 'Couro'], [], [], 8), cs(['Cedro', 'Cacau'], [], [], 7), cs(['Cedro'], [], [], 9)];
+test('perfil: Cedro em 3, n=3, soma das famílias 100', () => {
+  const p = plain(X.perfilGustativo(tres(), {}));
+  assert.strictEqual(p.n, 3);
+  assert.strictEqual(p.top[0].n, 'Cedro'); assert.strictEqual(p.top[0].c, 3);
+  assert.strictEqual(p.top[1].n, 'Cacau'); assert.strictEqual(p.top[1].c, 2);
+  const soma = p.fams.reduce((a, f) => a + f.pct, 0);
+  assert.ok(Math.abs(soma - 100) <= 1, 'soma ' + soma);
+  assert.strictEqual(p.top[0].avg, 8);
+});
+test('perfil: N limita o top (8 de 20; 5 de 5)', () => {
+  const vinte = todas().slice(0, 20);
+  assert.strictEqual(X.perfilGustativo([cs(vinte, [], [], 5)], { n: 8 }).top.length, 8);
+  assert.strictEqual(X.perfilGustativo([cs(vinte.slice(0, 5), [], [], 5)], { n: 12 }).top.length, 5);
+});
+test('perfil: nota fora do NOTA_INFO é ignorada, sem exceção (inclusive nomes de Object.prototype)', () => {
+  const p = plain(X.perfilGustativo([cs(['xyz', 'constructor', '__proto__', 'Cedro'], [], [], 5)], {}));
+  assert.strictEqual(p.top.length, 1); assert.strictEqual(p.top[0].n, 'Cedro');
+});
+test('perfil: sessão aberta e concluída sem notas não contam', () => {
+  const p = plain(X.perfilGustativo([cs(['Cedro'], [], [], 5, { status: 'aberta' }), cs([], [], [], 5), cs(['Cedro'], [], [], 5)], {}));
+  assert.strictEqual(p.n, 1); assert.strictEqual(p.top[0].c, 1);
+});
+test('perfil: sem sessões devolve estrutura vazia', () => {
+  const p = plain(X.perfilGustativo([], {}));
+  assert.strictEqual(p.n, 0); assert.deepStrictEqual(p.top, []); assert.strictEqual(p.terco, null); assert.deepStrictEqual(p.insights, []);
+});
+test('perfil: tipos aroma e gosto 50/50', () => {
+  const p = plain(X.perfilGustativo([cs(['Doce', 'Cedro'], [], [], 5)], {}));
+  assert.strictEqual(p.tipos.aroma, 50); assert.strictEqual(p.tipos.gosto, 50); assert.strictEqual(p.tipos.sensacao, 0);
+});
+test('perfil: empate no top resolve pela sessão mais recente e depois pelo nome', () => {
+  const p = plain(X.perfilGustativo([cs(['Cedro'], [], [], 5, { createdAt: '2026-11-01' }), cs(['Cacau'], [], [], 5, { createdAt: '2026-11-09' })], {}));
+  assert.strictEqual(p.top[0].n, 'Cacau');
+  const q = plain(X.perfilGustativo([cs(['Cedro', 'Cacau'], [], [], 5)], {}));
+  assert.strictEqual(q.top[0].n, 'Cacau');
+});
+test('perfil: terço, a família que mais cresce do 1º para o 3º', () => {
+  const mad = ['Cedro'], esp = ['Canela'];
+  const p = plain(X.perfilGustativo([cs(mad, [], esp, 7), cs(mad, [], esp, 7), cs(mad, [], esp, 7)], {}));
+  assert.ok(p.terco, 'sem terco');
+  assert.strictEqual(p.terco.fam, 'especiaria');
+  assert.ok(p.terco.para - p.terco.de >= 10);
+  assert.strictEqual(X.perfilGustativo([cs(mad, [], esp, 7), cs(mad, [], esp, 7)], {}).terco, null);
+});
+test('perfil: terço exige 1º e 3º marcados nas 3 sessões', () => {
+  const p = X.perfilGustativo([cs(['Cedro'], [], ['Canela'], 7), cs(['Cedro'], [], ['Canela'], 7), cs(['Cedro'], [], [], 7)], {});
+  assert.strictEqual(p.terco, null);
+});
+test('perfil: nunca lista as famílias de aroma sem marcação', () => {
+  const p = plain(X.perfilGustativo(tres(), {}));
+  assert.ok(p.nunca.indexOf('flor') >= 0 && p.nunca.indexOf('madeira') < 0 && p.nunca.indexOf('cacau') < 0 && p.nunca.indexOf('gosto') < 0);
+  p.nunca.forEach(id => assert.ok(X.MISSION_FAMS.indexOf(id) >= 0, id));
+});
+test('perfil: leituras (até 5), a primeira cita as 2 famílias e um percentual, sem "trag"', () => {
+  const p = plain(X.perfilGustativo(tres(), {}));
+  assert.ok(p.insights.length >= 1 && p.insights.length <= 5);
+  assert.ok(/Madeira/.test(p.insights[0]) && /Cacau/.test(p.insights[0]) && /\d+%/.test(p.insights[0]), p.insights[0]);
+  p.insights.forEach(t => assert.ok(t.toLowerCase().indexOf('trag') < 0, t));
+  const q = plain(X.perfilGustativo([cs(['Cedro', 'Doce'], [], ['Canela'], 9), cs(['Cedro', 'Doce'], [], ['Canela'], 9), cs(['Couro', 'Cacau'], [], ['Canela'], 4)], { n: 12 }));
+  assert.ok(q.insights.length <= 5);
+  q.insights.forEach(t => assert.ok(t.toLowerCase().indexOf('trag') < 0, t));
+});
+test('perfil: a nota das melhores sessões (média 0,5 acima, 2 sessões ou mais)', () => {
+  const p = plain(X.perfilGustativo([cs(['Cedro'], [], [], 9), cs(['Cedro'], [], [], 9), cs(['Mel'], [], [], 5), cs(['Couro'], [], [], 5)], {}));
+  assert.ok(p.insights.some(t => /Cedro/.test(t) && /média/.test(t)), p.insights.join('|'));
+});
+test('mandalaSvg: svg com viewBox, uma pétala por item, aria-label', () => {
+  const p = X.perfilGustativo(tres(), {}), s = X.mandalaSvg(p, {});
+  assert.ok(s.indexOf('<svg') === 0 && s.indexOf('viewBox') > 0);
+  const m = s.match(/data-act="mandala-nota"/g) || [];
+  assert.strictEqual(m.length, p.top.length);
+  const rot = s.match(/data-act="mandala-nota"[^>]*aria-label="[^"]+"/g) || [];
+  assert.strictEqual(rot.length, p.top.length);
+  assert.ok(/aria-label="Cedro: 3 sessões/.test(s), s.slice(0, 600));
+});
+test('mandalaSvg: sel marca a pétala com a classe on', () => {
+  const p = X.perfilGustativo(tres(), {}), s = X.mandalaSvg(p, { sel: 'Cacau' });
+  const ons = s.match(/<g class="[^"]*\bon\b[^"]*"[^>]*data-act="mandala-nota"[^>]*>/g) || [];
+  assert.strictEqual(ons.length, 1);
+  assert.ok(ons[0].indexOf('data-v="Cacau"') > 0);
+});
+test('mandalaSvg: nome com < sai escapado; perfil vazio não quebra', () => {
+  const p = { n: 3, top: [{ n: 'A<b>"x', c: 2, fam: 'madeira', avg: 5 }], fams: [{ id: 'madeira', label: 'Madeira', color: '#fff', c: 2, pct: 100 }], tipos: {}, terco: null, nunca: [], insights: [] };
+  const s = X.mandalaSvg(p, {});
+  assert.ok(s.indexOf('A<b>') < 0 && s.indexOf('A&lt;b&gt;') >= 0, 'sem escape');
+  assert.ok(X.mandalaSvg(X.perfilGustativo([], {}), {}).indexOf('<svg') === 0);
+});
+
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
 process.exit(fail ? 1 : 0);
