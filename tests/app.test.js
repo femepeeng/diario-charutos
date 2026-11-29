@@ -244,15 +244,33 @@ test('Apagar os registros do aparelho também zera a Cesta', async () => {
 
 // ---- 2.18.0: Fumando agora ----
 const SESS = { id: 's1', cigarName: 'Cohiba Siglo II', status: 'aberta', createdAt: '2026-11-28T20:00:00.000Z', updatedAt: 5 };
-test('sessionRow envia live só com a sessão aberta, e só quando a sessão tem o campo', async () => {
+test('sessionRow envia live em toda sessão (false sem o campo e na concluída); com a fase 3 ausente, não envia', async () => {
   const sb = app(() => Promise.resolve());
   assert.strictEqual(typeof sb.sessionRow, 'function', 'sessionRow não encontrada');
   assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: true }), 'u2').live, true);
   assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: true, status: 'concluida' }), 'u2').live, false, 'concluída foi com live');
   assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: false }), 'u2').live, false);
-  assert.ok(!('live' in sb.sessionRow(SESS, 'u2')), 'sessão sem o campo mandou live (o banco sem a fase 3 recusaria a linha)');
+  assert.strictEqual(sb.sessionRow(SESS, 'u2').live, false, 'sessão sem o campo: todas as linhas de um lote precisam das mesmas chaves');
   sb.cloud.liveMissing = true;
   assert.ok(!('live' in sb.sessionRow(Object.assign({}, SESS, { live: true }), 'u2')), 'com a fase 3 ausente, live não vai');
+});
+test('subirSessoes: lote com sessão nova (com live) e antiga (sem o campo) sobe de uma vez, sem marcar a fase 3 ausente', async () => {
+  // PostgREST usa a união das chaves do lote: chave ausente numa linha vira NULL, e o NOT NULL de live recusa o lote (23502).
+  const sb = app(() => Promise.resolve());
+  let n = 0; const fake = { from: () => ({ upsert: rows => { n++; const ks = rows.map(r => Object.keys(r).sort().join(','));
+    return Promise.resolve(ks.every(k => k === ks[0]) ? { error: null } : { error: { code: '23502', message: 'null value in column "live" of relation "sessions" violates not-null constraint' } }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true }), Object.assign({}, SESS, { id: 's0' })], 'u2');
+  assert.strictEqual(r.error, null, 'o lote misto foi recusado');
+  assert.strictEqual(n, 1);
+  assert.ok(!sb.cloud.liveMissing, 'marcou a fase 3 como ausente');
+});
+test('subirSessoes: erro de NOT NULL não é confundido com a fase 3 ausente', async () => {
+  const sb = app(() => Promise.resolve());
+  let n = 0; const fake = { from: () => ({ upsert: () => { n++; return Promise.resolve({ error: { code: '23502', message: 'null value in column "live" of relation "sessions" violates not-null constraint' } }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true })], 'u2');
+  assert.ok(r.error && r.error.code === '23502', 'o erro não voltou');
+  assert.strictEqual(n, 1, 'repetiu o envio');
+  assert.ok(!sb.cloud.liveMissing, 'marcou a fase 3 como ausente');
 });
 test('rowToSession lê live; a linha sem a coluna não cria o campo', async () => {
   const sb = app(() => Promise.resolve());
@@ -331,6 +349,13 @@ test('carregarVivos: lista e brindes do clubApi; fase 3 ausente marca liveMissin
   sb2.clubApi = { live: () => { chamou++; return Promise.resolve({ data: [], error: null }); } };
   await sb2.carregarVivos();
   assert.strictEqual(chamou, 0, 'consultou sem ser membro');
+});
+test('carregarRecebidos conta as buscas que não acham o uid (a sessão ainda não chegou ao clube)', async () => {
+  const sb = app(() => Promise.resolve()); sb.T.member = true;
+  sb.clubApi = { sessaoUid: () => Promise.resolve({ data: null, error: null }) };
+  sb.draft = { id: 's1', status: 'aberta', live: true, thirds: [] };
+  await sb.carregarRecebidos(); await sb.carregarRecebidos();
+  assert.strictEqual(sb.cloud.meuVivo && sb.cloud.meuVivo.semUid, 2);
 });
 test('carregarRecebidos: busca o uid da sessão ao vivo uma vez e traz brindes e comentários com o nome', async () => {
   const sb = app(() => Promise.resolve()); sb.T.member = true;

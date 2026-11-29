@@ -1721,7 +1721,7 @@ function carregarRecebidos(){
   if(mv.busy)return Promise.resolve();mv.busy=true;
   var nome=function(x){return (x.profiles&&x.profiles.display_name)||'Membro';};
   return Promise.resolve().then(function(){if(mv.uid)return mv.uid;
-      return clubApi.sessaoUid(s.id).then(function(r){if(r&&!r.error&&r.data&&r.data.uid)mv.uid=r.data.uid;return mv.uid;});})
+      return clubApi.sessaoUid(s.id).then(function(r){if(r&&!r.error&&r.data&&r.data.uid)mv.uid=r.data.uid;else mv.semUid=(mv.semUid||0)+1;return mv.uid;});})
     .then(function(uid){if(!uid)return;
       return Promise.all([clubApi.reacoes([uid]),clubApi.comentarios([uid])]).then(function(rs){
         if(!rs[0].error)mv.brindes=(rs[0].data||[]).map(function(x){return {nome:nome(x),em:x.created_at||''};});
@@ -1729,8 +1729,9 @@ function carregarRecebidos(){
         mv.at=Date.now();});})
     .catch(function(){}).then(function(){mv.busy=false;rerender();});
 }
-/* A chave, a faixa e a seção de Fumando agora: membro ativo, com a fase 3 do SQL. */
-function aoVivoPode(){return isMember()&&!isSuspended()&&!cloud.liveMissing;}
+/* A chave, a faixa e a seção de Fumando agora: membro ativo, com a fase 3 do SQL e a sincronização liberada (com registros de outra
+   conta neste aparelho, a sessão nunca chegaria ao clube). */
+function aoVivoPode(){return isMember()&&!isSuspended()&&!cloud.liveMissing&&!cloud.ownerMismatch;}
 /* Faixa no topo da sessão aberta: aparecendo (com os brindes e comentários recebidos) ou o botão para aparecer. */
 function faixaAoVivoHtml(s){if(!s||s.status!=='aberta'||!aoVivoPode())return '';
   if(!s.live)return '<div id="aovivo" class="aovivo"><div class="avtop"><span class="avtxt">O clube não vê esta sessão.</span><button type="button" class="btn" data-act="aovivo-ligar">Aparecer em Fumando agora</button></div></div>';
@@ -1748,8 +1749,8 @@ function aoVivoTick(){
   if(document.visibilityState==='hidden'||!aoVivoPode())return;
   var t=Date.now(),tent=cloud.aoVivoTent||(cloud.aoVivoTent={vivos:0,rec:0}),s=draft&&draft.status==='aberta'?draft:openSession();
   var naSessao=state.view==='session'&&!!draft,naInicio=state.view==='home'&&state.tab==='inicio';
-  /* Sessão que ainda não chegou ao clube (sem uid): tenta de novo em 15 s, e não em 90. */
-  var mv=cloud.meuVivo,gap=s&&mv&&mv.localId===s.id&&!mv.uid?15000:(naSessao?90000:60000);
+  /* Sessão que ainda não chegou ao clube (sem uid): as 4 primeiras buscas saem a cada 15 s; depois, no intervalo normal. */
+  var mv=cloud.meuVivo,gap=s&&mv&&mv.localId===s.id&&!mv.uid&&(mv.semUid||0)<4?15000:(naSessao?90000:60000);
   if((naSessao||naInicio)&&s&&s.live&&t-tent.rec>=gap){tent.rec=t;carregarRecebidos().then(pintaAoVivo);}
   if(naInicio&&t-tent.vivos>=60000){tent.vivos=t;carregarVivos();}
 }
@@ -1866,13 +1867,13 @@ function memberMsgsPanel(){var me=cloud.me,c=cloud.club;if(cloud.clubMissing||!m
 /* ---- mapeamento local <-> nuvem ---- */
 function nz(v){return (v===''||v===undefined)?null:v;}
 function stamp(r){return r.updatedAt||Date.parse(r.createdAt||'')||Date.now();}
-/* "live" (Fumando agora, 2.18.0) só vai quando a sessão tem o campo e o banco tem a fase 3: sessão de antes, ou começada sem a chave,
-   continua subindo num banco sem a coluna. Concluída vai sempre com live:false. */
+/* "live" (Fumando agora, 2.18.0) vai em toda linha enquanto o banco tiver a fase 3 (false sem o campo e na concluída): num lote, o
+   PostgREST usa a união das chaves, e a linha sem a chave viraria NULL. Banco sem a coluna: subirSessoes manda de novo, sem ela. */
 function sessionRow(s,u){var r={owner_id:u,local_id:s.id,cigar_local_id:nz(s.cigarId),cigar_name:s.cigarName||'Charuto',status:s.status==='concluida'?'concluida':'aberta',
   visibility:s.visibility==='private'?'private':'club',started_at:nz(s.createdAt),ended_at:nz(s.endedAt),moment:nz(s.moment),drink:nz(s.drink),thirds:s.thirds||[],
   strength:s.strength||null,burn:nz(s.burn),draw:nz(s.draw),feel:nz(s.feel),rating:typeof s.rating==='number'?s.rating:null,rebuy:nz(s.rebuy),comment:nz(s.comment),
   duration_min:s.durationMin||null,timer:s.timer||null,band_photo:nz(s.bandId),client_updated_at:stamp(s),updated_at:new Date().toISOString()};
-  if(typeof s.live==='boolean'&&!cloud.liveMissing)r.live=s.live&&r.status!=='concluida';return r;}
+  if(!cloud.liveMissing)r.live=s.live===true&&r.status!=='concluida';return r;}
 function rowToSession(r){var t=r.client_updated_at||Date.now();var s={id:r.local_id,cigarId:r.cigar_local_id||'',cigarName:r.cigar_name,status:r.status,visibility:r.visibility,
   createdAt:r.started_at||new Date(t).toISOString(),endedAt:r.ended_at||null,moment:r.moment||'',drink:r.drink||'',
   thirds:(r.thirds&&r.thirds.length)?r.thirds:[{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''}],
@@ -1882,7 +1883,7 @@ function rowToSession(r){var t=r.client_updated_at||Date.now();var s={id:r.local
 /* Sobe as sessões. Banco sem a fase 3 (sem a coluna live): marca liveMissing e manda de novo, sem o campo. */
 function subirSessoes(sb,ds,u){
   var envia=function(){return sb.from('sessions').upsert(ds.map(function(s){return sessionRow(s,u);}),{onConflict:'owner_id,local_id'});};
-  var semLive=function(e){var m=String(e.message||'');return e.code==='PGRST204'||(/\blive\b/.test(m)&&/column/i.test(m));};
+  var semLive=function(e){return e.code==='PGRST204'||e.code==='42703';}; /* coluna que não existe; um NOT NULL (23502) é outro erro */
   return Promise.resolve(envia()).then(function(r){if(r&&r.error&&!cloud.liveMissing&&semLive(r.error)){cloud.liveMissing=true;return envia();}return r;});}
 function cigarRow(c,u){return {owner_id:u,local_id:c.id,name:c.name||'Charuto',origin:nz(c.origin),vitola:nz(c.vitola),strength:c.strength||null,status:nz(c.status),
   expected:nz(c.expected),pairing:nz(c.pairing),sort_order:c.order||null,band_photo:nz(c.bandId),wrapper:nz(c.wrapper),client_updated_at:stamp(c),updated_at:new Date().toISOString()};}

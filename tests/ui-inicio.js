@@ -404,8 +404,11 @@
     S.tab = 'inicio'; __t.render(); await wait(60);
 
     // ---- Fumando agora (2.18.0): chave na folha e faixa na sessão ----
+    // "Registros de outra conta" (ownerMismatch) esconde a chave; aqui a sincronização fica pausada pela falta de internet simulada.
     localStorage.removeItem('diario-aovivo');
     membro({ is_admin: false, suspended: false, unread_msgs: 0, aviso: null });
+    var semRede = function () { C.ownerMismatch = false; Object.defineProperty(navigator, 'onLine', { configurable: true, get: function () { return false; } }); onDef = true; };
+    semRede();
     C.liveMissing = false; C.vivos = []; C.vivosBrindes = {}; C.vivosAt = Date.now(); C.meuVivo = null; C.aoVivoTent = null;
     API.opt.vivos = []; API.opt.reacoes = []; API.opt.comentarios = []; API.opt.uid = null;
     S.cigars = CIG.slice(); S.sessions = [FEITA]; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
@@ -430,6 +433,10 @@
     check('a faixa da sessão diz "Aparecendo em Fumando agora", com Parar de aparecer', !!fx && /Aparecendo em Fumando agora/.test(txt(fx)) && !!parar && alto(parar));
     API.opt.uid = null; C.aoVivoTent = null; C.meuVivo = null; API.calls.length = 0; __t.aoVivoTick(); await wait(120);
     check('sessão que ainda não chegou ao clube: procura o uid e não busca brindes', API.calls.indexOf('sessaoUid') >= 0 && API.calls.indexOf('reacoes') < 0);
+    check('com a sincronização pausada, o app não sincroniza', __t.canSync() === false);
+    C.meuVivo.semUid = 4; C.aoVivoTent.rec = Date.now() - 16000; API.calls.length = 0; __t.aoVivoTick(); await wait(80);
+    check('depois de 4 buscas sem uid, a próxima espera o intervalo normal', API.calls.length === 0);
+    C.meuVivo.semUid = 0;
     API.opt.uid = 'ui-uid-viva';
     API.opt.reacoes = [{ session_uid: 'ui-uid-viva', user_id: 'UI-ANA', created_at: iso(2), profiles: { display_name: 'Ana' } }];
     API.opt.comentarios = [{ id: 'ui-k1', session_uid: 'ui-uid-viva', user_id: 'UI-BRU', body: 'Boa fumada!', created_at: iso(1), profiles: { display_name: 'Bruno' } }];
@@ -458,9 +465,13 @@
     var userAntes = C.user; C.user = null; click(q('[data-act="inicio-abrir"]')); await wait(60);
     check('sem login, a chave some', !!folha() && !q('#inicio-folha [data-act="inicio-aovivo"]'));
     tecla(document, 'Escape'); await wait(40); C.user = userAntes;
+    C.ownerMismatch = true; click(q('[data-act="inicio-abrir"]')); await wait(60);
+    check('com a sincronização pausada (registros de outra conta), a chave some', !!folha() && !q('#inicio-folha [data-act="inicio-aovivo"]'));
+    tecla(document, 'Escape'); await wait(40); C.ownerMismatch = false;
 
     // ---- Fumando agora na Início (2.18.0) ----
     membro({ is_admin: false, suspended: false, unread_msgs: 0, aviso: null });
+    semRede();
     C.liveMissing = false; C.meuVivo = null; C.aoVivoTent = { vivos: Date.now(), rec: Date.now() }; // sem consulta automática no meio do teste
     C.vivos = [
       { uid: 'ui-v1', owner_id: 'UI-ANA', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: iso(25), live_at: iso(1) },
@@ -512,6 +523,7 @@
     C.aoVivoTent = null; __t.aoVivoTick(); await wait(150);
     check('fase 3 ausente: a seção some e o resto da Início continua', C.liveMissing === true && !q('.ivivos') && !!q('.heroi') && !!q('.iclube'));
     API.opt.liveErr = null; C.liveMissing = false; C.vivos = []; C.meuVivo = null;
+    delete navigator.onLine; onDef = false; C.ownerMismatch = true;
 
     // ---- Largura ----
     membro({ is_admin: false, suspended: false, unread_msgs: 12, aviso: { id: 'av-ui2', body: 'Aviso com uma palavra longuíssima: Supercalifragilisticexpialidocious-e-mais-um-pouco.', created_at: iso(5) } });
