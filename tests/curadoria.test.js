@@ -35,13 +35,9 @@ test('CAT_LINES: [marca, linha, país, capa, força, segmento] com valores váli
     assert.ok(['c', 'f', 'n'].includes(L[5]), id + ' segmento inválido');
   });
 });
-test('catalogItems: 22 cubanos, 9 nacionais, mais de 280 no total, nomes únicos', () => {
+test('catalogItems: nomes únicos e itens completos (as contagens estão no teste da 2.17.0)', () => {
   need('catalogItems');
   const it = X.catalogItems();
-  const c = it.filter(i => i.seg === 'c').length, n = it.filter(i => i.seg === 'n').length;
-  assert.strictEqual(c, 22, 'cubanos: ' + c);
-  assert.strictEqual(n, 9, 'nacionais: ' + n);
-  assert.ok(it.length >= 280, 'total: ' + it.length);
   const nomes = it.map(i => i.name);
   const dup = nomes.filter((x, k) => nomes.indexOf(x) !== k);
   assert.deepStrictEqual(Array.from(dup), [], 'nomes repetidos');
@@ -165,7 +161,10 @@ test('curate: filtro por segmento e busca sem acento; a busca mostra também o j
   const P = X.tasteProfile(CIG, SES), it = X.catalogItems();
   const C = X.curate(it, P, { seg: 'c' });
   assert.ok(C.every(r => r.it.seg === 'c'));
-  assert.strictEqual(C.length, 19, 'cubanos não provados: ' + C.length);
+  // Os cubanos do catálogo menos os 3 provados no diário de teste (eram 19 de 22 até a 2.16.0).
+  const nc = it.filter(i => i.seg === 'c').length;
+  assert.ok(nc > 22, 'cubanos no catálogo: ' + nc);
+  assert.strictEqual(C.length, nc - 3, 'cubanos não provados: ' + C.length);
   const Q = X.curate(it, P, { q: 'partagas' });
   assert.ok(Q.length >= 4 && Q.every(r => r.it.brand === 'Partagás'), Q.map(r => r.it.name).join(', '));
   const d4 = Q.find(r => r.it.name === 'Partagás Serie D Nº 4');
@@ -227,6 +226,52 @@ test('com notas, a marca bem avaliada continua à frente do reforço', () => {
   assert.strictEqual(R[0].it.brand, 'Montecristo', 'primeiro: ' + R[0].it.name);
   const ol = R.filter(r => r.it.brand === 'Oliva' && !r.owned);
   assert.ok(ol.length && ol.some(r => r.why.some(w => /Parecido com o que você tem no Acervo/.test(w))), 'nenhum Oliva traz o motivo do Acervo');
+});
+
+// ---- 2.17.0: catálogo ampliado com a listagem pública de uma loja on-line (28/11/2026) ----
+test('2.17.0: os itens de antes mantêm id e nome (o catálogo só cresce no fim de cada linha)', () => {
+  const byId = {}; X.catalogItems().forEach(i => { byId[i.id] = i.name; });
+  [['mon-0', 'Montecristo Nº 4'], ['par-1', 'Partagás Serie D Nº 4'], ['coh-4', 'Cohiba Siglo VI'], ['jam-5', 'JAMM Robusto Premium'],
+    ['vf2-6', 'Vegafina Serie 2 Toro'], ['dfl-1', 'Dona Flor Seleção'], ['afgr-14', 'A. Fuente Gran Reserva Spanish Lonsdale Natural']]
+    .forEach(([id, n]) => assert.strictEqual(byId[id], n, id));
+});
+test('2.17.0: Cuba, nacionais e fora de Cuba ganharam itens', () => {
+  const it = X.catalogItems();
+  const c = it.filter(i => i.seg === 'c').length, n = it.filter(i => i.seg === 'n').length;
+  assert.ok(c >= 100, 'cubanos: ' + c);
+  assert.ok(n >= 200, 'nacionais: ' + n);
+  assert.ok(it.length >= 1200, 'total: ' + it.length);
+});
+test('2.17.0: nome sem embalagem nem kit; bitola vazia ou legível', () => {
+  X.catalogItems().forEach(i => {
+    assert.ok(!/\b(unidade|caixa|ma[cç]o|petaca|lata|display|tonel|jarra|humidor|kit|sampler|amostrador|cinzeiro|gift)\b/i.test(i.name), 'embalagem no nome: ' + i.name);
+    assert.ok(!i.bitola || X.parseVitola(i.bitola), 'bitola ilegível: ' + i.name + ' [' + i.bitola + ']');
+  });
+});
+test('2.17.0: o mesmo charuto não entra duas vezes com o nome do site', () => {
+  const nomes = X.catalogItems().map(i => i.name);
+  assert.ok(!nomes.some(n => /^(Arturo Fuente|Romeu e Julieta|Partagas|Bolivar)\b/.test(n)), 'marca com o nome do site em vez do catálogo');
+  ['Vegafina Year of the Dragon', 'Vegafina 1998 VF52', 'Buena Vista DFK Robusto', 'A. Fuente Rosado Magnum R52', 'Nub SunGrown 460']
+    .forEach(n => assert.ok(!nomes.includes(n), 'duplicado: ' + n));
+  ['Vegafina Classic Ano do Dragão', 'Vegafina 1998 52', 'Buena Vista Dark Fire Kentucky Robusto', 'A. Fuente Magnum R52 Sun Grown', 'Nub Sun Grown 460']
+    .forEach(n => assert.ok(nomes.includes(n), 'sumiu: ' + n));
+  assert.ok(nomes.includes('Montecristo Wide Edmundo') && nomes.includes('Montecristo Edmundo'), 'Wide Edmundo é outro charuto');
+});
+test('2.17.0: itens novos de cada segmento, com origem e capa', () => {
+  const it = X.catalogItems(), f = n => it.find(i => i.name === n);
+  const b = f('Cohiba Behike 52'); assert.ok(b && b.seg === 'c' && b.country === 'Cuba' && b.strength === 4, 'Cohiba Behike 52: ' + JSON.stringify(b));
+  const r = f('Romeo y Julieta Nº 1 Tubos'); assert.ok(r && r.seg === 'c', 'Romeo y Julieta Nº 1 Tubos');
+  const d = f('Partagás Serie D Nº 5'); assert.ok(d && d.fmt, 'Partagás Serie D Nº 5: ' + JSON.stringify(d));
+  const l = f('Leite & Alves Robusto Besuki Wrapper'); assert.ok(l && l.seg === 'n' && l.country === 'Brasil', 'Leite & Alves Robusto Besuki Wrapper');
+  const m = f('Dannemann Robusto Mata Fina'); assert.ok(m && m.wrapper === 'matafina', 'Dannemann Robusto Mata Fina: ' + JSON.stringify(m));
+  const p = f('Rocky Patel Decade Toro'); assert.ok(p && p.seg === 'f', 'Rocky Patel Decade Toro');
+  const u = f('Drew Estate Undercrown Shade Gran Toro'); assert.ok(u && u.wrapper === 'connecticut' && u.country === 'Nicarágua', 'Undercrown Shade Gran Toro: ' + JSON.stringify(u));
+});
+test('2.17.0: marca escrita como no Brasil ou como no site é reconhecida no diário', () => {
+  const a = X.matchLine('Romeu e Julieta Churchill'); assert.ok(a && a.brand === 'Romeo y Julieta', JSON.stringify(a));
+  const b = X.matchLine("Isaura by Bucanero's Diva"); assert.ok(b && b.brand === 'Isaura', JSON.stringify(b));
+  const c = X.matchLine('Compay Cigars Robusto'); assert.ok(c && c.brand === 'Compay', JSON.stringify(c));
+  const d = X.matchLine('Leite & Alves Junior'); assert.ok(d && d.brand === 'Leite & Alves' && d.country === 'Brasil', JSON.stringify(d));
 });
 
 // ---- 2.12.1 ----

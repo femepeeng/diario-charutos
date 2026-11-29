@@ -156,9 +156,10 @@ test('sobra: charutos da cesta além do tamanho', () => {
   assert.strictEqual(p.sobra, 1);
 });
 test('faltam: filtro sem candidatos suficientes', () => {
+  // Troca todos os nacionais menos 2: a cesta de 8 fica sem candidatos (o catálogo cresceu na 2.17.0, a conta não depende do tamanho).
   const nac = ITEMS.filter(i => i.seg === 'n').map(i => N(i.name));
-  assert.strictEqual(nac.length, 9);
-  const p = plan({ size: 8, seg: 'n', fora: nac.slice(0, 7) });
+  assert.ok(nac.length >= 9, 'nacionais: ' + nac.length);
+  const p = plan({ size: 8, seg: 'n', fora: nac.slice(0, nac.length - 2) });
   assert.strictEqual(p.faltam, 8 - p.list.length);
   assert.ok(p.faltam > 0, 'faltam ' + p.faltam);
 });

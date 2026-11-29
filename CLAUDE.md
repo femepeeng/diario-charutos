@@ -4,7 +4,7 @@ PWA para registrar sessões de degustação de charutos por terço, com cronôme
 
 - **Dono:** Felipe (usuário GitHub `femepeeng`). Responde em português do Brasil.
 - **Produção:** https://femepeeng.github.io/diario-charutos/ (GitHub Pages, branch `main`, raiz).
-- **Versão atual:** 2.16.0 (28/11/2026), com o Guia de bolso enriquecido. A 2.15.0 consolidou duas versões que não chegaram a ser publicadas (2.13.1 e 2.14.0). Constantes `APP_VERSION` e `APP_BUILD` no topo do script de `index.html`, exibidas no rodapé da home.
+- **Versão atual:** 2.17.0 (28/11/2026), com o catálogo da curadoria ampliado (1287 charutos). A 2.16.0 enriqueceu o Guia de bolso. A 2.15.0 consolidou duas versões que não chegaram a ser publicadas (2.13.1 e 2.14.0). Constantes `APP_VERSION` e `APP_BUILD` no topo do script de `index.html`, exibidas no rodapé da home.
 - **Repositório local:** `C:\Users\femep\Documents\ClaudeDesing\repo-diario` (clone de `femepeeng/diario-charutos`). O Claude faz commit e `git push` direto para a `main`, com o OK do Felipe; o GitHub Pages publica em 1 a 2 minutos.
 
 ## Arquivos
@@ -96,7 +96,7 @@ PWA para registrar sessões de degustação de charutos por terço, com cronôme
     - "Guardar no estoque" (`chegadaPlan`, pura) usa os dados do envio: tira Cesta e põe Estoque no que já está no Acervo, cria o que falta e deixa na Cesta o que não chegou.
     - O pedido só sai depois que todas as gravações confirmam (`put` devolve `true` ou `false`). Se uma falha, o estado volta ao que está gravado (`loadAll`; se nem a leitura funcionar, ao que era antes do toque), o pedido fica e o aviso pede para tentar de novo. Um toque por vez (`state.pedGuardando`): enquanto grava, o botão daquele pedido mostra "Guardando…" e fica desativado.
     - Há também "Reenviar" (se o compartilhamento falhar, copia o texto e avisa) e "Descartar", com confirmação. Cada "Chegou" diz o nome do charuto ao leitor de tela.
-  - **Catálogo** (ex-Para provar): catálogo de referência (`CAT_LINES`/`CAT_ITEMS`, 475 charutos), ordenado pelo perfil de paladar (`tasteProfile` → `curate`), com busca e "Adicionar à cesta" (cria o charuto no Acervo com status `cesta`, que entra na cesta montada).
+  - **Catálogo** (ex-Para provar): catálogo de referência (`CAT_LINES`/`CAT_ITEMS`, 1287 charutos de 105 marcas desde a 2.17.0), ordenado pelo perfil de paladar (`tasteProfile` → `curate`), com busca e "Adicionar à cesta" (cria o charuto no Acervo com status `cesta`, que entra na cesta montada).
     - O que já foi provado sai da lista, mas aparece na busca com a nota.
     - Com menos de 3 sessões com nota, a ordem segue a força de referência, de suave a média.
     - Os selos "Na cesta" e "Pedido enviado" marcam o que já está na montagem ou a caminho.
@@ -109,10 +109,15 @@ PWA para registrar sessões de degustação de charutos por terço, com cronôme
 
 ### Catálogo da curadoria
 
-- Vem das listas de compra que o Felipe consulta (cubanos, fora de Cuba e nacionais, de 19/11/2026). Entram **só nome, bitola e origem**: preço, loja, código e contato ficam de fora (Lei 9.294/1996, art. 3-A). Caixas, latas, petacas e amostradores viram um item só, ou saem quando não são charutos (purera, umidor).
+- Vem das listas de compra que o Felipe consulta (cubanos, fora de Cuba e nacionais, de 19/11/2026) e, desde a 2.17.0, da listagem pública de charutos de uma loja on-line (28/11/2026). Entram **só nome, bitola e origem**: preço, loja, código e contato ficam de fora (Lei 9.294/1996, art. 3-A). Caixas, latas, petacas e amostradores viram um item só, ou saem quando não são charutos (purera, umidor).
+- **Ampliação da 2.17.0:** 2.462 anúncios viraram 1.203 charutos distintos (unidade, caixa, maço, petaca, tubo e "Cabinet" do mesmo charuto juntos). Kits, amostradores, coleções de charutos diferentes, presentes com objeto e calendários ficaram de fora. O que já estava no catálogo não entrou de novo, mesmo com outro nome no site (DFK = Dark Fire Kentucky, Fortaleza 2 = Serie 2, VF52 = 52, "Year of the Dragon" = "Ano do Dragão", Rosado Magnum R52 = Magnum R52 Sun Grown); ficaram 812 itens novos, 74 linhas novas, e 14 itens antigos ganharam a bitola que faltava.
+  - Nome: a marca do catálogo vem na frente (Romeu e Julieta → Romeo y Julieta, Arturo Fuente → A. Fuente); "No. 3", "N° 3" e "#3" viram "Nº 3"; "Ed. Ltda" vira "Edição Limitada"; tubo, cristal e embalagem saem do nome. Os apelidos novos de marca ficam no `BRAND_ALIAS` (Romeu e Julieta, AJF, Compay Cigars, Isaura by Bucanero's, José L. Piedra, San Cristóbal de La Habana, Dom Emmanuel).
+  - Bitola: a da página do produto ("Bitola: 124mm x 19,84mm"). O diâmetro com casas decimais vem de uma conta exata e vira ring (19,84 mm = 50); o inteiro é arredondado ou truncado pela loja (23,8 vira "23mm") e fica em mm, como "165 x 22 mm", que o `parseVitola` lê. O "(Ring 52)" escrito no nome vale mais que esse diâmetro quando cabe na faixa dele. A bitola fica vazia quando não combina com o formato do nome (um Robusto de ring 40, um Churchill de ring 43), com um número de ring solto no nome ("Magnum 54" de ring 45, "Quai d'Orsay Nº 52" de ring 50) ou é absurda: a descrição da loja às vezes é copiada de outro charuto. O número solto só serve para recusar, nunca para corrigir (o "60" de "Sixty 60" é o aniversário da marca).
+  - Origem: Cubanos = Cuba, Nacionais = Brasil (as categorias da loja). Fora de Cuba, o país da linha nova só quando as descrições dizem onde o charuto é feito, sem conflito; linha nova de marca que já existia herda o país único da marca. Senão, vazio.
+  - Força: a "Escala de Força" da loja **não** entra (é classificação do varejo, não do fabricante nem da crítica). Item novo de linha que já existia herda a força e a capa da linha; o resto fica `null`.
 - `CAT_LINES`: `[marca, linha, país, capa, força, segmento]`. A força é uma referência aproximada por linha, de classificações públicas de fabricantes e da crítica. Sem consenso seguro, fica `null`, e o mesmo vale para país e capa (vazios). Não preencha por palpite.
 - `CAT_ITEMS`: `[nome, bitola, força do item, capa do item ('-' = nenhuma)]`. Bitola vazia onde a lista não traz o dado ou traz um valor incoerente.
-- Para atualizar com uma lista nova: acrescente linhas e itens, rode `node tests/curadoria.test.js` (ele barra preço, loja e códigos) e `node tests/cesta.test.js`, e suba a versão. Os ids de item (`linha-índice`) mudam quando se insere um item no meio da lista; por isso os pedidos enviados guardam os dados de cada charuto, e não o id.
+- Para atualizar com uma lista nova: acrescente linhas e itens, sempre no fim de cada linha, rode `node tests/curadoria.test.js` (ele barra preço, loja, códigos e embalagem no nome, e confere que os ids de antes não mudaram) e `node tests/cesta.test.js`, e suba a versão. Os ids de item (`linha-índice`) mudam quando se insere um item no meio da lista; por isso os pedidos enviados guardam os dados de cada charuto, e não o id.
 
 ## Regras e restrições
 
@@ -142,6 +147,6 @@ PWA para registrar sessões de degustação de charutos por terço, com cronôme
 1. Recuperação de senha depende de SMTP próprio (por exemplo Brevo ou Resend); hoje o administrador apaga o usuário e reconvida.
 2. Erros HTTP 400 no console com o clube logado, provavelmente downloads de fotos de anilha ausentes no Storage: investigar.
 3. Home em formato de blog: artigos tirados do guia. A lista de "charutos para provar" já existe, no Catálogo de Conta › Cesta (2.10.0).
-4. Catálogo da curadoria: 272 dos 475 itens estão sem força de referência e 96 sem país. Preencher só com fonte verificável (site do fabricante ou review publicada), nunca por palpite.
+4. Catálogo da curadoria: 971 dos 1287 itens estão sem força de referência, 398 sem país e 84 sem bitola (2.17.0). Preencher só com fonte verificável (site do fabricante ou review publicada), nunca por palpite.
 5. Clube: mensagens chegam quando o app abre (sem tempo real nem notificação push; push exigiria servidor e, no iPhone, app instalado).
 6. Ideias em aberto: quantidade em estoque com baixa automática ao encerrar sessão, perfil do membro no clube com conquistas, quiz do guia valendo pontos, canal beta com IndexedDB separado.

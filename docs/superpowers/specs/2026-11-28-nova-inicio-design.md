@@ -1,4 +1,4 @@
-# Nova Início e "Fumando agora" (v2.13.0 e v2.17.0)
+# Nova Início e "Fumando agora" (v2.13.0 e v2.18.0)
 
 ## Intenção
 
@@ -14,14 +14,14 @@ Hoje a Início tem o cabeçalho, as abas, a faixa de backup e o carrossel do gui
 
 ## Objetivos
 
-- **Herói no topo da Início.** Um botão "Iniciar sessão" grande abre uma folha de escolha. Na folha estão os charutos do estoque, do acervo ou um avulso, o momento e, na 2.17.0, a chave "Aparecer em Fumando agora". Junto do botão ficam a sugestão do estoque e a última sessão. Com sessão aberta, o herói vira o cartão da sessão em andamento, com o relógio correndo.
+- **Herói no topo da Início.** Um botão "Iniciar sessão" grande abre uma folha de escolha. Na folha estão os charutos do estoque, do acervo ou um avulso, o momento e, na 2.18.0, a chave "Aparecer em Fumando agora". Junto do botão ficam a sugestão do estoque e a última sessão. Com sessão aberta, o herói vira o cartão da sessão em andamento, com o relógio correndo.
 - **Clube na abertura.**
   - Para membros: mensagens não lidas, aviso, número de membros e as 2 últimas degustações compartilhadas, com Brindar e comentários.
   - Para quem não é do clube: um convite que explica o clube.
 - **Guia de bolso ilustrado.** A dica do dia fica em destaque, e os outros 6 tópicos aparecem em grade de 2 colunas. Cada tópico ganha uma ilustração própria (64 × 64), no lugar do ícone pequeno. O detalhe do tópico, com as ferramentas, continua como está.
 - **Seu diário.** Mostra o nível, os pontos que faltam para o próximo, as conquistas e a missão da próxima sessão.
 - **Curtir vira Brindar** em todo o app, com ícone de taças. Os dados são os mesmos, na tabela `reactions`.
-- **"Fumando agora" (2.17.0).** Mostra os membros com sessão aberta que escolheram aparecer. Dá para brindar e comentar a sessão deles, e quem fuma vê os brindes e comentários que recebe.
+- **"Fumando agora" (2.18.0).** Mostra os membros com sessão aberta que escolheram aparecer. Dá para brindar e comentar a sessão deles, e quem fuma vê os brindes e comentários que recebe.
 
 ## Fora do escopo
 
@@ -47,9 +47,9 @@ As do `CLAUDE.md`:
 - SQL aplicado antes do app, com o OK do Felipe, pelo SQL Editor e conferido depois;
 - o app tolera o SQL ausente e esconde o que depende dele.
 
-Versões: 2.13.0 (Início, sem SQL) e 2.17.0 ("fumando agora", com a fase 3 do SQL). A 2.12.1, pronta e não publicada, vai junto com a 2.13.0.
+Versões: 2.13.0 (Início, sem SQL) e 2.18.0 ("fumando agora", com a fase 3 do SQL). A 2.12.1, pronta e não publicada, vai junto com a 2.13.0.
 
-Atualização de 28/11/2026: o "Fumando agora" era a 2.14.0. Entre as duas etapas saiu a 2.15.0, que consolidou a 2.13.1 e a 2.14.0, nunca publicadas: Cesta fora dos filtros do Acervo, mais bebidas na sessão e o resumo do Acervo em grade. Depois saiu a 2.16.0, com o Guia de bolso enriquecido. Por isso o "Fumando agora" passou a ser a 2.17.0.
+Atualização de 28/11/2026: o "Fumando agora" era a 2.14.0. Entre as duas etapas saiu a 2.15.0, que consolidou a 2.13.1 e a 2.14.0, nunca publicadas: Cesta fora dos filtros do Acervo, mais bebidas na sessão e o resumo do Acervo em grade. Depois saíram a 2.16.0, com o Guia de bolso enriquecido, e a 2.17.0, com o catálogo da curadoria ampliado. Por isso o "Fumando agora" passou a ser a 2.18.0.
 
 ## Abordagens
 
@@ -65,7 +65,7 @@ Para o "fumando agora", a decisão foi uma RPC com colunas limitadas, e não abr
 
 ### Ordem da página
 
-A ordem fica: cabeçalho (sem mudança), barra de abas, faixa de backup (agora em uma linha), herói, Fumando agora (só na 2.17.0), Clube, Guia de bolso, Seu diário e rodapé.
+A ordem fica: cabeçalho (sem mudança), barra de abas, faixa de backup (agora em uma linha), herói, Fumando agora (só na 2.18.0), Clube, Guia de bolso, Seu diário e rodapé.
 
 O aviso do clube deixa de ser uma faixa no topo (`avisoBanner`) e vai para dentro da seção Clube.
 
@@ -161,7 +161,7 @@ O link "Paladar" abre Conta › Paladar.
 
 O texto e o botão são os mesmos, numa linha só (`.banner` compacta), com o botão que não quebra.
 
-## Etapa 2 — 2.17.0: "Fumando agora" (SQL fase 3)
+## Etapa 2 — 2.18.0: "Fumando agora" (SQL fase 3)
 
 ### SQL: `supabase/supabase-clube-fase3.sql`
 
@@ -245,7 +245,7 @@ Aplica depois das fases 1 e 2 e pode rodar de novo sem erro. Se a fase 1 ou a 2 
   - Clube como membro, sem login e suspenso, com o cliente falso do `ui-clube`;
   - guia com dica do dia e grade de 6;
   - Seu diário;
-  - na 2.17.0, Fumando agora com o `clubApi` falso: cartões, Brindar, Comentar, "Você" e SQL ausente.
+  - na 2.18.0, Fumando agora com o `clubApi` falso: cartões, Brindar, Comentar, "Você" e SQL ausente.
 - **Ajustes:** o `ui-guia.js` deixa as verificações do carrossel e passa a conferir a grade. O `ui-clube.js` passa de Curtir para Brindar. Todos continuam sem gravar e restaurando o estado.
 
 ## O que fica com quem implementar

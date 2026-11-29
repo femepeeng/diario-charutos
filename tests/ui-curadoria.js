@@ -70,10 +70,14 @@
 
     click(act('catseg', 'c')); await wait(120);
     check('filtro Cubanos: só cartões de Cuba', qa('.catc').length > 0 && qa('.catc .head .meta').every(function (m) { return /^Cuba/.test(m.textContent); }));
-    check('filtro Cubanos: 19 não provados', /19 charutos/.test((q('#cat-list') || {}).textContent || ''));
+    // Os cubanos do catálogo menos os 3 já provados no diário de teste (o catálogo cresceu na 2.17.0; eram 19 de 22).
+    var naoProv = __t.catalogItems().filter(function (i) { return i.seg === 'c'; }).length - 3;
+    check('filtro Cubanos: ' + naoProv + ' não provados', naoProv > 19 && new RegExp('\\b' + naoProv + ' charutos').test((q('#cat-list') || {}).textContent || ''));
     check('Partagás (nota baixa, força acima) não aparece entre os 12 primeiros', titles().every(function (t) { return !/^Partagás/.test(t); }));
-    click(act('catmore')); await wait(120);
-    var par = qa('.catc').filter(function (c) { return /^Partagás/.test(c.querySelector('h3').textContent); })[0];
+    // Com o catálogo da 2.17.0, o primeiro Partagás fica mais para o fim: "Mostrar mais" até ele aparecer.
+    var acharPar = function () { return qa('.catc').filter(function (c) { return /^Partagás/.test(c.querySelector('h3').textContent); })[0]; };
+    for (var mm = 0; mm < 15 && !acharPar() && act('catmore'); mm++) { click(act('catmore')); await wait(120); }
+    var par = acharPar();
     check('Partagás traz aviso de força acima da faixa', !!par && /acima da sua faixa/.test(par.textContent));
     click(act('catseg', 'todos')); await wait(120);
 
