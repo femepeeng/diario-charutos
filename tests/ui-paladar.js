@@ -81,6 +81,29 @@
     check('Enter numa pétala com o foco abre o cartão', /Cacau/.test((q('#mandala-card') || {}).textContent || ''));
     check('o foco continua na pétala depois do Enter', document.activeElement === q('#mandala [data-act="mandala-nota"][data-v="Cacau"]'));
 
+    // ---- Lista de chips (alvo de 44 px equivalente às pétalas) ----
+    var chipsN = qa('#mandala-lista [data-act="mandala-nota"]');
+    var nomesP = petalas().map(function (e) { return e.getAttribute('data-v'); });
+    check('cada pétala tem um chip com o mesmo nome', chipsN.length === nomesP.length && nomesP.every(function (n) { return qa('#mandala-lista [data-act="mandala-nota"][data-v="' + n + '"]').length === 1; }));
+    check('todos os chips da lista têm 44 px de altura ou mais', chipsN.length > 0 && chipsN.every(function (c) { return c.getBoundingClientRect().height >= 43.5; }));
+    var cc = q('#mandala-lista [data-act="mandala-nota"][data-v="Couro"]');
+    click(cc); await wait(100);
+    check('tocar no chip abre o cartão da nota', /Couro/.test((q('#mandala-card') || {}).textContent || '') && /Lembra:/.test((q('#mandala-card') || {}).textContent || ''));
+    var cc2 = q('#mandala-lista [data-act="mandala-nota"][data-v="Couro"]');
+    check('o chip fica com aria-pressed e o foco volta a ele', !!cc2 && cc2.getAttribute('aria-pressed') === 'true' && document.activeElement === cc2);
+    click(cc2); await wait(100);
+    check('tocar de novo no chip fecha o cartão', !(q('#mandala-card') || {}).textContent);
+
+    // ---- Rótulos das pétalas legíveis ----
+    var sv = q('#mandala svg'), esc = sv.getScreenCTM().a, rots = qa('#mandala .mand-lab');
+    check('rótulos das pétalas com 11 px reais ou mais (' + (rots.length ? (parseFloat(getComputedStyle(rots[0]).fontSize) * esc).toFixed(1) : '?') + ' px)',
+      rots.length > 0 && rots.every(function (l) { return parseFloat(getComputedStyle(l).fontSize) * esc >= 10.95; }));
+    click(q('[data-act="mandala-n"][data-id="16"]')); await wait(100);
+    var rs = q('#mandala svg').getBoundingClientRect();
+    var fora16 = qa('#mandala .mand-lab').filter(function (t) { var b = t.getBoundingClientRect(); return b.left < rs.left - 0.5 || b.right > rs.right + 0.5 || b.top < rs.top - 0.5 || b.bottom > rs.bottom + 0.5; });
+    check('com 16 pétalas nenhum rótulo sai do SVG e não há rolagem horizontal', fora16.length === 0 && document.documentElement.scrollWidth <= innerWidth);
+    click(q('[data-act="mandala-n"][data-id="12"]')); await wait(100);
+
     // ---- Leituras ----
     var lis = qa('.mandala-ins li');
     check('leituras: de 1 a 5', lis.length >= 1 && lis.length <= 5);

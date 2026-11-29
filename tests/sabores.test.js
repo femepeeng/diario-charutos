@@ -314,6 +314,14 @@ test('perfil: a nota das melhores sessões (média 0,5 acima, 2 sessões ou mais
   const p = plain(X.perfilGustativo([cs(['Cedro'], [], [], 9), cs(['Cedro'], [], [], 9), cs(['Mel'], [], [], 5), cs(['Couro'], [], [], 5)], {}));
   assert.ok(p.insights.some(t => /Cedro/.test(t) && /média/.test(t)), p.insights.join('|'));
 });
+test('perfil: a nota das melhores sessões sai só do top (nota fora do top com média maior não é escolhida)', () => {
+  const ss = [cs(['Cacau', 'Mel'], [], [], 10), cs(['Cacau', 'Mel'], [], [], 10), cs(['Cacau'], [], [], 2), cs(['Couro'], [], [], 1)];
+  const p = plain(X.perfilGustativo(ss, { n: 1 }));
+  assert.strictEqual(p.top.length, 1); assert.strictEqual(p.top[0].n, 'Cacau');
+  const ins = p.insights.filter(t => /acompanha as suas melhores/.test(t));
+  assert.ok(ins.length === 1 && /Cacau/.test(ins[0]) && !/Mel/.test(ins[0]), ins.join('|'));
+  assert.ok(!p.insights.some(t => /Mel/.test(t) && /acompanha/.test(t)));
+});
 test('mandalaSvg: svg com viewBox, uma pétala por item, aria-label', () => {
   const p = X.perfilGustativo(tres(), {}), s = X.mandalaSvg(p, {});
   assert.ok(s.indexOf('<svg') === 0 && s.indexOf('viewBox') > 0);

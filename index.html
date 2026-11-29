@@ -318,9 +318,11 @@ legend{font-weight:600; font-size:15px; padding:0; margin-bottom:10px}
 .mandala-svg .on .pet{stroke:var(--fg); stroke-width:2.5}
 .mandala-svg g:focus-visible .pet{stroke:var(--ember); stroke-width:3}
 .mandala-svg g:focus-visible .hit{stroke:var(--ember); stroke-width:1.5; stroke-opacity:.5}
-.mandala-svg .mand-lab{fill:var(--fg); font-family:var(--f-body); font-size:10.5px; font-weight:500; pointer-events:none}
+.mandala-svg .mand-lab{fill:var(--fg); font-family:var(--f-body); font-size:14.6px; font-weight:500; pointer-events:none}
 .mandala-svg .on .mand-lab{font-weight:700}
 .mandala-svg .mand-hub{font-family:var(--f-display); font-weight:700; font-size:9px; fill:var(--fg); pointer-events:none}
+.mandala-lista .opt{min-height:44px}
+.mandala-lista .opt[aria-pressed="true"] .faint{color:inherit}
 .mandala-ins{margin:0}
 #mandala-card:empty{display:none}
 .rcard{border-radius:12px; background:var(--surface2); padding:14px 16px; display:flex; flex-direction:column; gap:8px}
@@ -794,7 +796,7 @@ function perfilGustativo(sessions,opt){
   if(total){if(tipos.aroma>=60)ins.push(tipos.aroma+'% do que você registra é aroma, sentido pelo nariz: o retrohale é o que mais revela o seu charuto.');
     else if(tipos.gosto+tipos.sensacao>=50)ins.push((tipos.gosto+tipos.sensacao)+'% do que você registra é gosto ou sensação na boca, mais do que aroma.');}
   if(terco)ins.push('No último terço aparecem mais notas de '+famById(terco.fam).short+' (+'+(terco.para-terco.de)+' pontos em relação ao primeiro).');
-  var bom=null;todas.forEach(function(x){if(x.c>=2&&x.avg!=null&&mean!=null&&x.avg>=mean+0.5&&(!bom||x.avg>bom.avg))bom=x;});
+  var bom=null;top.forEach(function(x){if(x.c>=2&&x.avg!=null&&mean!=null&&x.avg>=mean+0.5&&(!bom||x.avg>bom.avg))bom=x;});
   if(bom)ins.push('A nota '+bom.n+' acompanha as suas melhores sessões: média '+mandalaNum(bom.avg)+' em '+bom.c+' sessões, contra '+mandalaNum(mean)+' no geral.');
   if(n&&nunca.length){var nl=nunca.slice(0,3).map(function(id){return famById(id).short;});
     ins.push('Você ainda não marcou nada de '+mandalaLista(nl)+(nunca.length>3?' e outras':'')+': boas famílias para treinar nas próximas missões.');}
@@ -802,6 +804,8 @@ function perfilGustativo(sessions,opt){
 /* Mandala: uma pétala por nota (comprimento = quantas sessões), anel das famílias em volta do centro e rótulos por fora.
    viewBox mais largo que alto (rótulos horizontais precisam de espaço dos lados); o raio da pétala vai até 104 e os rótulos ficam em 108. */
 var MANDALA={r0:44,len:60,rot:108,anel0:32,anel1:40,hub:30,hit0:40,hit1:124};
+/* Rótulo da pétala: 8 letras com "…" (a fonte é grande para dar 11 px reais a 360 px; o nome inteiro está na lista de chips). */
+function mandalaRotulo(t){t=String(t);return t.length>8?t.slice(0,7)+'…':t;}
 function mandalaCurto(t){t=String(t);return t.length>12?t.slice(0,11)+'…':t;}
 function mandalaSvg(p,o){o=o||{};var top=(p&&p.top)||[],N=top.length,h='<svg class="roda-svg mandala-svg" viewBox="-190 -125 380 250" role="group" aria-label="Mandala de sabores: as notas que você mais marca">';
   var cmax=0,i;top.forEach(function(x){if(x.c>cmax)cmax=x.c;});
@@ -821,7 +825,7 @@ function mandalaSvg(p,o){o=o||{};var top=(p&&p.top)||[],N=top.length,h='<svg cla
     h+='<g'+(on?' class="on"':'')+' role="button" tabindex="0" data-act="mandala-nota" data-v="'+esc(x.n)+'" aria-pressed="'+on+'" aria-label="'+esc(x.n)+': '+x.c+(x.c===1?' sessão':' sessões')+'">';
     h+='<path class="hit" d="'+rodaArc(MANDALA.hit0,MANDALA.hit1,ang-step/2,ang+step/2)+'" fill="currentColor" fill-opacity="0"/>';
     h+='<path class="pet" transform="rotate('+rodaR2(ang-90)+')" d="M'+MANDALA.r0+' 0C'+rodaR2(rm)+' '+rodaR2(-w)+' '+rodaR2(rn)+' '+rodaR2(-w)+' '+rodaR2(r1)+' 0C'+rodaR2(rn)+' '+rodaR2(w)+' '+rodaR2(rm)+' '+rodaR2(w)+' '+MANDALA.r0+' 0Z" fill="'+esc(cor)+'" fill-opacity="'+(on?1:0.82)+'"/>';
-    h+='<text class="mand-lab" text-anchor="'+anc+'" x="'+rodaR2(pos[0]+dx)+'" y="'+rodaR2(pos[1])+'" dominant-baseline="central">'+esc(mandalaCurto(x.n))+'</text></g>';});
+    h+='<text class="mand-lab" text-anchor="'+anc+'" x="'+rodaR2(pos[0]+dx)+'" y="'+rodaR2(pos[1])+'" dominant-baseline="central">'+esc(mandalaRotulo(x.n))+'</text></g>';});
   return h+'</svg>';}
 /* @end:sabores */
 /* @pure:inicio */
@@ -2391,7 +2395,7 @@ function render(){
   var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
   /* Botão com foco que o redesenho recria (Brindar, filtros, abas): o foco volta ao mesmo data-act e data-id, na mesma posição entre os iguais. */
   /* Pétala da mandala (SVG, não é <button>): o foco volta à pétala da mesma nota. */
-  var pfoco=!fid&&ae&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
+  var pfoco=!fid&&ae&&ae.tagName!=='BUTTON'&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
   var fsel=null,fidx=0;if(!fid&&ae&&ae.tagName==='BUTTON'&&app.contains(ae)&&ae.getAttribute('data-act')){fsel='button[data-act="'+CSS.escape(ae.getAttribute('data-act'))+'"]'+(ae.hasAttribute('data-id')?'[data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':'');fidx=Array.prototype.indexOf.call(app.querySelectorAll(fsel),ae);}
   app.innerHTML=viewHome()+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
   var cq=fid?document.getElementById(fid):null;if(cq){cq.focus({preventScroll:true});try{cq.setSelectionRange(qf[0],qf[1]);}catch(e){}}
@@ -2860,6 +2864,8 @@ function mandalaHtml(){
   var h='<div class="panel" id="mandala-painel"><h2>Sua mandala de sabores</h2><p class="muted" style="font-size:14px">Cada pétala é uma nota; quanto maior, em mais sessões ela apareceu. A cor é a da família. Toque numa pétala para ver o que ela lembra.</p>'+
     '<div class="mandala-n" role="group" aria-label="Quantas notas mostrar"><span class="faint">Notas</span>'+[8,12,16].map(function(v){return '<button type="button" class="opt" data-act="mandala-n" data-id="'+v+'" aria-pressed="'+(v===N)+'">'+v+'</button>';}).join('')+'</div>'+
     '<div class="mandala" id="mandala">'+mandalaSvg(p,{sel:sel?sel.n:''})+'</div>'+
+    '<div class="mandala-lista opts" id="mandala-lista" role="group" aria-label="Notas da mandala">'+p.top.map(function(x){var f=famOf(x.n);
+      return '<button type="button" class="opt" data-act="mandala-nota" data-v="'+esc(x.n)+'" aria-pressed="'+(sel===x)+'"><span class="dot" style="background:'+(f?f.color:'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+x.c+'</span></button>';}).join('')+'</div>'+
     '<div class="rcard" id="mandala-card" aria-live="polite">'+(sel?mandalaCartao(sel):'')+'</div>';
   if(p.insights.length)h+='<ul class="insights mandala-ins">'+p.insights.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>';
   return h+'<p class="faint" style="font-size:13px">Calculado só com as suas sessões. Com poucas sessões, trate como pista, não como regra.</p></div>';
