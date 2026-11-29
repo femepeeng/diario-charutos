@@ -1644,10 +1644,48 @@ var clubApi={
   avisos:function(){return cloud.sb.from('announcements').select('id,body,created_at,author_id').order('created_at',{ascending:false}).limit(50);},
   postAviso:function(body){return cloud.sb.from('announcements').insert({body:body,author_id:cloud.user.id});},
   deleteAviso:function(id){return cloud.sb.from('announcements').delete().eq('id',id);},
-  markAvisosRead:function(){return cloud.sb.rpc('mark_avisos_read');}
+  markAvisosRead:function(){return cloud.sb.rpc('mark_avisos_read');},
+  /* Fumando agora (fase 3 do SQL): a lista vem da RPC, com colunas limitadas; brindes e comentários pelas tabelas, pelo uid da sessão. */
+  live:function(){return cloud.sb.rpc('club_live');},
+  reacoes:function(uids){return cloud.sb.from('reactions').select('session_uid,user_id,created_at,profiles(display_name)').in('session_uid',uids);},
+  comentarios:function(uids){return cloud.sb.from('comments').select('id,session_uid,user_id,body,created_at,profiles(display_name)').in('session_uid',uids).order('created_at',{ascending:false}).limit(50);},
+  comentar:function(uid,body){return cloud.sb.from('comments').insert({session_uid:uid,user_id:cloud.user.id,body:body});},
+  brindar:function(uid,on){return on?cloud.sb.from('reactions').insert({session_uid:uid,user_id:cloud.user.id}):cloud.sb.from('reactions').delete().eq('session_uid',uid).eq('user_id',cloud.user.id);},
+  sessaoUid:function(localId){return cloud.sb.from('sessions').select('uid').eq('owner_id',cloud.user.id).eq('local_id',localId).maybeSingle();}
 };
 function newClub(){return {thread:[],avisos:[],members:[],invites:[],sec:'inscritos',open:null,at:0,sending:false,drafts:{}};}
 cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();
+cloud.liveMissing=false;cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;
+/* Fumando agora: as sessões ao vivo dos outros membros (club_live) e os brindes delas. Sem internet, fica o último resultado;
+   sem a fase 3 do SQL, marca liveMissing, e a seção e a chave somem. */
+function carregarVivos(){
+  if(!isMember()||cloud.liveMissing||cloud.vivosBusy)return Promise.resolve();
+  cloud.vivosBusy=true;
+  return Promise.resolve().then(function(){return clubApi.live();}).then(function(r){
+    if(r.error){if(missingSql(r.error))cloud.liveMissing=true;return;}
+    var lista=r.data||[],uids=lista.map(function(x){return x.uid;});
+    if(!uids.length){cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=Date.now();return;}
+    return clubApi.reacoes(uids).then(function(rr){var b={};
+      if(rr.error)b=cloud.vivosBrindes||{};else(rr.data||[]).forEach(function(x){(b[x.session_uid]=b[x.session_uid]||[]).push(x.user_id);});
+      cloud.vivos=lista;cloud.vivosBrindes=b;cloud.vivosAt=Date.now();});
+  }).catch(function(){}).then(function(){cloud.vivosBusy=false;rerender();});
+}
+/* Brindes e comentários recebidos na própria sessão ao vivo. O uid da sessão no banco é buscado uma vez, pelo local_id. */
+function carregarRecebidos(){
+  var s=draft&&draft.status==='aberta'?draft:openSession();
+  if(!isMember()||cloud.liveMissing||!s||!s.live)return Promise.resolve();
+  var mv=cloud.meuVivo;if(!mv||mv.localId!==s.id)mv=cloud.meuVivo={localId:s.id,uid:null,brindes:[],comentarios:[],at:0};
+  if(mv.busy)return Promise.resolve();mv.busy=true;
+  var nome=function(x){return (x.profiles&&x.profiles.display_name)||'Membro';};
+  return Promise.resolve().then(function(){if(mv.uid)return mv.uid;
+      return clubApi.sessaoUid(s.id).then(function(r){if(r&&!r.error&&r.data&&r.data.uid)mv.uid=r.data.uid;return mv.uid;});})
+    .then(function(uid){if(!uid)return;
+      return Promise.all([clubApi.reacoes([uid]),clubApi.comentarios([uid])]).then(function(rs){
+        if(!rs[0].error)mv.brindes=(rs[0].data||[]).map(function(x){return {nome:nome(x),em:x.created_at||''};});
+        if(!rs[1].error)mv.comentarios=(rs[1].data||[]).map(function(x){return {nome:nome(x),body:x.body,em:x.created_at||''};});
+        mv.at=Date.now();});})
+    .catch(function(){}).then(function(){mv.busy=false;rerender();});
+}
 /* Busca o estado do clube. Sem force, no máximo uma vez por minuto. Com o Perfil aberto, carrega também a conversa e os avisos. */
 function refreshClub(force){
   if(!isMember())return Promise.resolve();
@@ -1761,15 +1799,24 @@ function memberMsgsPanel(){var me=cloud.me,c=cloud.club;if(cloud.clubMissing||!m
 /* ---- mapeamento local <-> nuvem ---- */
 function nz(v){return (v===''||v===undefined)?null:v;}
 function stamp(r){return r.updatedAt||Date.parse(r.createdAt||'')||Date.now();}
-function sessionRow(s,u){return {owner_id:u,local_id:s.id,cigar_local_id:nz(s.cigarId),cigar_name:s.cigarName||'Charuto',status:s.status==='concluida'?'concluida':'aberta',
+/* "live" (Fumando agora, 2.18.0) só vai quando a sessão tem o campo e o banco tem a fase 3: sessão de antes, ou começada sem a chave,
+   continua subindo num banco sem a coluna. Concluída vai sempre com live:false. */
+function sessionRow(s,u){var r={owner_id:u,local_id:s.id,cigar_local_id:nz(s.cigarId),cigar_name:s.cigarName||'Charuto',status:s.status==='concluida'?'concluida':'aberta',
   visibility:s.visibility==='private'?'private':'club',started_at:nz(s.createdAt),ended_at:nz(s.endedAt),moment:nz(s.moment),drink:nz(s.drink),thirds:s.thirds||[],
   strength:s.strength||null,burn:nz(s.burn),draw:nz(s.draw),feel:nz(s.feel),rating:typeof s.rating==='number'?s.rating:null,rebuy:nz(s.rebuy),comment:nz(s.comment),
-  duration_min:s.durationMin||null,timer:s.timer||null,band_photo:nz(s.bandId),client_updated_at:stamp(s),updated_at:new Date().toISOString()};}
-function rowToSession(r){var t=r.client_updated_at||Date.now();return {id:r.local_id,cigarId:r.cigar_local_id||'',cigarName:r.cigar_name,status:r.status,visibility:r.visibility,
+  duration_min:s.durationMin||null,timer:s.timer||null,band_photo:nz(s.bandId),client_updated_at:stamp(s),updated_at:new Date().toISOString()};
+  if(typeof s.live==='boolean'&&!cloud.liveMissing)r.live=s.live&&r.status!=='concluida';return r;}
+function rowToSession(r){var t=r.client_updated_at||Date.now();var s={id:r.local_id,cigarId:r.cigar_local_id||'',cigarName:r.cigar_name,status:r.status,visibility:r.visibility,
   createdAt:r.started_at||new Date(t).toISOString(),endedAt:r.ended_at||null,moment:r.moment||'',drink:r.drink||'',
   thirds:(r.thirds&&r.thirds.length)?r.thirds:[{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''},{notes:[],intensity:0,text:''}],
   strength:r.strength||0,burn:r.burn||'',draw:r.draw||'',feel:r.feel||'',rating:r.rating==null?null:Number(r.rating),rebuy:r.rebuy||'',comment:r.comment||'',
-  timer:r.timer||{acc:(r.duration_min||0)*60000,running:false,resumedAt:null},durationMin:r.duration_min||0,bandId:r.band_photo||null,updatedAt:t,syncedAt:t};}
+  timer:r.timer||{acc:(r.duration_min||0)*60000,running:false,resumedAt:null},durationMin:r.duration_min||0,bandId:r.band_photo||null,updatedAt:t,syncedAt:t};
+  if(typeof r.live==='boolean')s.live=r.live;return s;}
+/* Sobe as sessões. Banco sem a fase 3 (sem a coluna live): marca liveMissing e manda de novo, sem o campo. */
+function subirSessoes(sb,ds,u){
+  var envia=function(){return sb.from('sessions').upsert(ds.map(function(s){return sessionRow(s,u);}),{onConflict:'owner_id,local_id'});};
+  var semLive=function(e){var m=String(e.message||'');return e.code==='PGRST204'||(/\blive\b/.test(m)&&/column/i.test(m));};
+  return Promise.resolve(envia()).then(function(r){if(r&&r.error&&!cloud.liveMissing&&semLive(r.error)){cloud.liveMissing=true;return envia();}return r;});}
 function cigarRow(c,u){return {owner_id:u,local_id:c.id,name:c.name||'Charuto',origin:nz(c.origin),vitola:nz(c.vitola),strength:c.strength||null,status:nz(c.status),
   expected:nz(c.expected),pairing:nz(c.pairing),sort_order:c.order||null,band_photo:nz(c.bandId),wrapper:nz(c.wrapper),client_updated_at:stamp(c),updated_at:new Date().toISOString()};}
 function rowToCigar(r){var t=r.client_updated_at||Date.now();return {id:r.local_id,name:r.name,origin:r.origin||'',vitola:r.vitola||'',strength:r.strength||0,status:r.status||'historico',
@@ -1796,7 +1843,7 @@ function sync(){
       await delRec('tombstones',t.id);}
     var dc=state.cigars.filter(isDirty),ds=state.sessions.filter(isDirty);
     if(dc.length){var rc=await sb.from('cigars').upsert(dc.map(function(c){return cigarRow(c,u);}),{onConflict:'owner_id,local_id'});if(rc.error)throw rc.error;}
-    if(ds.length){var rs=await sb.from('sessions').upsert(ds.map(function(s){return sessionRow(s,u);}),{onConflict:'owner_id,local_id'});if(rs.error)throw rs.error;}
+    if(ds.length){var rs=await subirSessoes(sb,ds,u);if(rs.error)throw rs.error;}
     for(var a=0;a<dc.length;a++){var cur=await getRec('cigars',dc[a].id);if(cur&&cur.updatedAt===dc[a].updatedAt){cur.syncedAt=stamp(cur);await putRec('cigars',cur);}}
     for(var b=0;b<ds.length;b++){var cs=await getRec('sessions',ds[b].id);if(cs&&cs.updatedAt===ds[b].updatedAt){cs.syncedAt=stamp(cs);await putRec('sessions',cs);}}
     await loadAll();
@@ -1898,7 +1945,7 @@ async function submitAuth(form){
   }catch(e){cloud.authBusy=false;cloud.authMsg=authErr(e);render();}
 }
 function signOut(){
-  cloud.sb.auth.signOut().catch(function(){}).then(function(){cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.likes={};cloud.comments={};cloud.membros=null;cloud.inviteLink='';cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();
+  cloud.sb.auth.signOut().catch(function(){}).then(function(){cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.likes={};cloud.comments={};cloud.membros=null;cloud.inviteLink='';cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;
     ls('clube-feed',null);ls('clube-profile',null);cloud.status='idle';state.confirm='';render();toast('Você saiu do clube. O diário continua neste celular.');});
 }
 async function deleteAccount(){
@@ -1910,7 +1957,7 @@ async function deleteAccount(){
     await sb.auth.signOut().catch(function(){});
     ls('clube-owner',null);ls('clube-feed',null);ls('clube-profile',null);ls('clube-last-sync',null);
     await resetSyncFlags();
-    cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.membros=null;cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.authBusy=false;cloud.status='idle';render();
+    cloud.user=null;cloud.profile=null;cloud._loginFor=null;cloud.feed=[];cloud.membros=null;cloud.me=null;cloud.clubMissing=false;cloud.club=newClub();cloud.vivos=[];cloud.vivosBrindes={};cloud.vivosAt=0;cloud.meuVivo=null;cloud.authBusy=false;cloud.status='idle';render();
     toast('Conta excluída. Seus dados saíram do clube; o diário continua neste celular.');
   }catch(e){cloud.authBusy=false;render();toast(authErr(e));}
 }
@@ -2655,7 +2702,10 @@ function newSession(c){
 /* Começa a sessão (folha da Início e cartão do Acervo). A gravação inicial passa pelo sessionSaver, que o teste de interface troca. */
 function iniciarSessao(c,opts){opts=opts||{};if(!c)return null;
   if(openSession()){toast('Termine ou retome a sessão em andamento primeiro.');return null;}
-  var s=newSession(c);if(typeof opts.moment==='string')s.moment=opts.moment;sessionSaver(s);enterSession(s);return s;}
+  var s=newSession(c);if(typeof opts.moment==='string')s.moment=opts.moment;
+  /* Chave "Aparecer em Fumando agora" (só aparece para membro, com a fase 3): ligada, sincroniza logo para a sessão surgir no clube. */
+  if(typeof opts.live==='boolean')s.live=opts.live;
+  sessionSaver(s);enterSession(s);if(s.live&&isMember())setTimeout(sync,300);return s;}
 /* ---------- Início: folha "Iniciar sessão" (2.13.0), desenhada em #inicio-folha, fora do #app ---------- */
 var CHAMA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-5.5-4-9-2 1.5-3 3.5-3 5.5-1-.5-1.6-1.5-1.8-2.5C7.5 10.5 6 12.5 6 15a6 6 0 0 0 6 6z"></path></svg>';
 var FECHAR_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>';
@@ -2694,7 +2744,7 @@ var sessionSaver=function(d){return put('sessions',d);};
 function flush(){clearTimeout(saveTimer);if(!draft)return Promise.resolve();return sessionSaver(draft);}
 /* Fim da sessão: "salva" e o anúncio de nível ou conquista (jBefore, só na primeira vez) só depois que a gravação confirma.
    Se falhar, fica o aviso do saveErr, sem ser coberto. A jornada de depois é calculada logo após o flush, como antes. */
-function finishSaved(wasDone,jBefore){var p=flush(),jAfter=jBefore&&!wasDone?journey():null;
+function finishSaved(wasDone,jBefore){if(draft&&typeof draft.live==='boolean')draft.live=false;var p=flush(),jAfter=jBefore&&!wasDone?journey():null;
   return p.then(function(ok){if(ok!==false){toast(wasDone?'Alterações salvas':'Sessão salva no diário');if(jAfter)announce(jBefore,jAfter);}return ok;});}
 /* Roda de sabores na tela do terço: estado só na memória, zerado ao entrar na sessão e ao trocar de terço. */
 function rodaReset(){state.rodaFam=null;state.rodaFoco=null;state.saborQ='';state.rodaAnim='';state.rodaAbertaEm=0;}

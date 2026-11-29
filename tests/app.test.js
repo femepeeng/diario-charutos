@@ -24,7 +24,8 @@ function fonte(nome) {
 }
 /* Função que ainda não existe vira um comentário: o teste dela falha sozinho, sem derrubar o arquivo. */
 const APP = ['put', 'saveErr', 'pedById', 'pedGuardar', 'wipeLocalForAccount', 'clone', 'cigarById', 'upsertState', 'sortAll', 'uid',
-  'enviadosHtml', 'flush', 'finishSaved', 'newSession', 'iniciarSessao', 'openSession', 'topNotes'].map(n => { try { return fonte(n); } catch (e) { return '/* ' + n + ' ausente */'; } }).join('\n');
+  'enviadosHtml', 'flush', 'finishSaved', 'newSession', 'iniciarSessao', 'openSession', 'topNotes',
+  'nz', 'stamp', 'sessionRow', 'rowToSession', 'subirSessoes', 'missingSql', 'carregarVivos', 'carregarRecebidos'].map(n => { try { return fonte(n); } catch (e) { return '/* ' + n + ' ausente */'; } }).join('\n');
 const DUBLES = `
 var T = { toasts: [], renders: 0, persisted: 0, loads: 0, writes: [], lsMap: {} };
 var state = { cigars: [], sessions: [], confirm: '', pedOpen: null };
@@ -34,7 +35,12 @@ function toast(m) { T.toasts.push(m); }
 function render() { T.renders++; }
 function cestaPersist() { T.persisted++; }
 function scheduleSync() {}
-function sync() {}
+function sync() { T.syncs = (T.syncs || 0) + 1; }
+T.timeouts = [];
+function setTimeout(f, ms) { T.timeouts.push(ms); f(); return 1; }
+function isMember() { return !!T.member; }
+function rerender() { T.rerenders = (T.rerenders || 0) + 1; }
+var clubApi = null;
 function ls(k, v) { if (v === undefined) return k in T.lsMap ? T.lsMap[k] : null; if (v === null) { delete T.lsMap[k]; return null; } T.lsMap[k] = String(v); }
 function putRec(col, o) { T.writes.push(o); return OPT.putRec(o); }
 function clearStore() { return Promise.resolve(); }
@@ -234,6 +240,117 @@ test('Apagar os registros do aparelho também zera a Cesta', async () => {
   assert.deepStrictEqual(plain(sb.cesta), { v: 1, size: 5, seg: 'todos', fora: [], enviados: [] });
   assert.ok(!('diario-cesta' in sb.T.lsMap), 'diario-cesta continuou no localStorage');
   assert.strictEqual(sb.T.lsMap['clube-owner'], 'u2');
+});
+
+// ---- 2.18.0: Fumando agora ----
+const SESS = { id: 's1', cigarName: 'Cohiba Siglo II', status: 'aberta', createdAt: '2026-11-28T20:00:00.000Z', updatedAt: 5 };
+test('sessionRow envia live só com a sessão aberta, e só quando a sessão tem o campo', async () => {
+  const sb = app(() => Promise.resolve());
+  assert.strictEqual(typeof sb.sessionRow, 'function', 'sessionRow não encontrada');
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: true }), 'u2').live, true);
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: true, status: 'concluida' }), 'u2').live, false, 'concluída foi com live');
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { live: false }), 'u2').live, false);
+  assert.ok(!('live' in sb.sessionRow(SESS, 'u2')), 'sessão sem o campo mandou live (o banco sem a fase 3 recusaria a linha)');
+  sb.cloud.liveMissing = true;
+  assert.ok(!('live' in sb.sessionRow(Object.assign({}, SESS, { live: true }), 'u2')), 'com a fase 3 ausente, live não vai');
+});
+test('rowToSession lê live; a linha sem a coluna não cria o campo', async () => {
+  const sb = app(() => Promise.resolve());
+  const r = { local_id: 's1', cigar_name: 'X', status: 'aberta', visibility: 'club', client_updated_at: 5 };
+  assert.strictEqual(sb.rowToSession(Object.assign({}, r, { live: true })).live, true);
+  assert.strictEqual(sb.rowToSession(Object.assign({}, r, { live: false })).live, false);
+  assert.ok(!('live' in sb.rowToSession(r)));
+});
+test('subirSessoes: banco sem a coluna live marca liveMissing e manda de novo, sem ela', async () => {
+  const sb = app(() => Promise.resolve());
+  assert.strictEqual(typeof sb.subirSessoes, 'function', 'subirSessoes não encontrada');
+  const envios = [], fake = { from: () => ({ upsert: rows => { envios.push(plain(rows));
+    return Promise.resolve(envios.length === 1 ? { error: { code: 'PGRST204', message: "Could not find the 'live' column of 'sessions' in the schema cache" } } : { error: null }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true })], 'u2');
+  assert.strictEqual(r.error, null);
+  assert.strictEqual(envios.length, 2);
+  assert.strictEqual(envios[0][0].live, true);
+  assert.ok(!('live' in envios[1][0]), 'a segunda tentativa ainda levou live');
+  assert.strictEqual(sb.cloud.liveMissing, true);
+});
+test('subirSessoes: outro erro volta como erro, sem repetir', async () => {
+  const sb = app(() => Promise.resolve());
+  let n = 0; const fake = { from: () => ({ upsert: () => { n++; return Promise.resolve({ error: { code: '42501', message: 'permission denied' } }); } }) };
+  const r = await sb.subirSessoes(fake, [Object.assign({}, SESS, { live: true })], 'u2');
+  assert.ok(r.error && r.error.code === '42501');
+  assert.strictEqual(n, 1);
+  assert.ok(!sb.cloud.liveMissing);
+});
+test('iniciarSessao com live grava live:true e, sendo membro, sincroniza logo', async () => {
+  const sb = app(() => Promise.resolve()); sb.sessionSaver = () => Promise.resolve(true); sb.T.member = true;
+  const s = sb.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, { live: true });
+  assert.strictEqual(s.live, true);
+  assert.strictEqual(sb.T.syncs, 1, 'não sincronizou');
+  assert.deepStrictEqual(plain(sb.T.timeouts), [300]);
+  const sb2 = app(() => Promise.resolve()); sb2.sessionSaver = () => Promise.resolve(true); sb2.T.member = true;
+  const s2 = sb2.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, { live: false });
+  assert.strictEqual(s2.live, false); assert.ok(!sb2.T.syncs, 'sincronizou sem live');
+  const sb3 = app(() => Promise.resolve()); sb3.sessionSaver = () => Promise.resolve(true);
+  const s3 = sb3.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, {});
+  assert.ok(!('live' in s3), 'sem a chave (sem login ou sem a fase 3), a sessão ganhou o campo live');
+  const sb4 = app(() => Promise.resolve()); sb4.sessionSaver = () => Promise.resolve(true);
+  const s4 = sb4.iniciarSessao({ id: 'k1', name: 'Cohiba Siglo II' }, { live: true });
+  assert.strictEqual(s4.live, true); assert.ok(!sb4.T.syncs, 'sincronizou sem ser membro');
+});
+test('encerrar grava a sessão com live:false', async () => {
+  const gravadas = [], sb = app(o => { gravadas.push(plain(o)); return Promise.resolve(); });
+  sb.draft = { id: 's1', status: 'concluida', live: true, thirds: [] };
+  await sb.finishSaved(false); await flush();
+  assert.ok(gravadas.length && gravadas[0].live === false, 'gravou com live: ' + JSON.stringify(gravadas));
+  const g2 = [], sb2 = app(o => { g2.push(plain(o)); return Promise.resolve(); });
+  sb2.draft = { id: 's2', status: 'concluida', thirds: [] };
+  await sb2.finishSaved(false); await flush();
+  assert.ok(g2.length && !('live' in g2[0]), 'a sessão sem o campo ganhou live');
+});
+test('carregarVivos: lista e brindes do clubApi; fase 3 ausente marca liveMissing; sem internet mantém o último resultado', async () => {
+  const sb = app(() => Promise.resolve()); sb.T.member = true;
+  assert.strictEqual(typeof sb.carregarVivos, 'function', 'carregarVivos não encontrada');
+  const lista = [{ uid: 'v1', owner_id: 'u9', display_name: 'Ana', cigar_name: 'Montecristo Nº 4', started_at: '2026-11-28T20:00:00Z', live_at: '2026-11-28T20:10:00Z' }];
+  let falhar = null;
+  sb.clubApi = {
+    live: () => falhar ? Promise.reject(new Error(falhar)) : Promise.resolve({ data: lista, error: null }),
+    reacoes: uids => Promise.resolve({ data: [{ session_uid: 'v1', user_id: 'u2' }, { session_uid: 'v1', user_id: 'u7' }], error: null })
+  };
+  await sb.carregarVivos();
+  assert.deepStrictEqual(plain(sb.cloud.vivos).map(x => x.uid), ['v1']);
+  assert.deepStrictEqual(plain(sb.cloud.vivosBrindes), { v1: ['u2', 'u7'] });
+  assert.ok(sb.cloud.vivosAt > 0);
+  falhar = 'Failed to fetch';
+  await sb.carregarVivos();
+  assert.deepStrictEqual(plain(sb.cloud.vivos).map(x => x.uid), ['v1'], 'sem internet apagou a lista');
+  assert.ok(!sb.cloud.liveMissing);
+  sb.clubApi.live = () => Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.club_live' } });
+  await sb.carregarVivos();
+  assert.strictEqual(sb.cloud.liveMissing, true);
+  const sb2 = app(() => Promise.resolve()); let chamou = 0;
+  sb2.clubApi = { live: () => { chamou++; return Promise.resolve({ data: [], error: null }); } };
+  await sb2.carregarVivos();
+  assert.strictEqual(chamou, 0, 'consultou sem ser membro');
+});
+test('carregarRecebidos: busca o uid da sessão ao vivo uma vez e traz brindes e comentários com o nome', async () => {
+  const sb = app(() => Promise.resolve()); sb.T.member = true;
+  assert.strictEqual(typeof sb.carregarRecebidos, 'function', 'carregarRecebidos não encontrada');
+  let pedidosUid = 0;
+  sb.clubApi = {
+    sessaoUid: id => { pedidosUid++; return Promise.resolve({ data: { uid: 'U-' + id }, error: null }); },
+    reacoes: uids => Promise.resolve({ data: [{ session_uid: uids[0], user_id: 'u7', created_at: '2026-11-28T20:05:00Z', profiles: { display_name: 'Ana' } }], error: null }),
+    comentarios: uids => Promise.resolve({ data: [{ id: 'c1', session_uid: uids[0], user_id: 'u8', body: 'Boa fumada', created_at: '2026-11-28T20:06:00Z', profiles: { display_name: 'Bruno' } }], error: null })
+  };
+  sb.draft = { id: 's1', status: 'aberta', live: true, thirds: [] };
+  await sb.carregarRecebidos(); await sb.carregarRecebidos();
+  assert.strictEqual(pedidosUid, 1, 'buscou o uid mais de uma vez');
+  const mv = plain(sb.cloud.meuVivo);
+  assert.strictEqual(mv.uid, 'U-s1');
+  assert.deepStrictEqual(mv.brindes.map(b => b.nome), ['Ana']);
+  assert.deepStrictEqual(mv.comentarios.map(c => c.nome + ': ' + c.body), ['Bruno: Boa fumada']);
+  sb.draft.live = false; let chamou = 0; sb.clubApi.reacoes = () => { chamou++; return Promise.resolve({ data: [], error: null }); };
+  await sb.carregarRecebidos();
+  assert.strictEqual(chamou, 0, 'consultou com a sessão fora de Fumando agora');
 });
 
 (async () => {
