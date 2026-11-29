@@ -8,7 +8,7 @@ const blocks = [...html.matchAll(/\/\* @pure:curadoria \*\/([\s\S]*?)\/\* @end:c
 const sb = {};
 vm.createContext(sb);
 const NOMES = ['WRAPPERS', 'parseVitola', 'vitolaClass', 'CAT_LINES', 'CAT_ITEMS', 'normName', 'countryOf', 'matchLine', 'catWrapper',
-  'catalogItems', 'cigarAttrs', 'tasteProfile', 'scoreItem', 'curate', 'similarTo', 'capaLabel'];
+  'catalogItems', 'cigarAttrs', 'tasteProfile', 'scoreItem', 'curate', 'similarTo', 'capaLabel', 'CAT_FV'];
 vm.runInContext(blocks.join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
 const X = sb.__x;
 
@@ -272,6 +272,40 @@ test('2.17.0: marca escrita como no Brasil ou como no site é reconhecida no di�
   const b = X.matchLine("Isaura by Bucanero's Diva"); assert.ok(b && b.brand === 'Isaura', JSON.stringify(b));
   const c = X.matchLine('Compay Cigars Robusto'); assert.ok(c && c.brand === 'Compay', JSON.stringify(c));
   const d = X.matchLine('Leite & Alves Junior'); assert.ok(d && d.brand === 'Leite & Alves' && d.country === 'Brasil', JSON.stringify(d));
+});
+
+// ---- 2.19.0: força de varejo, separada da de fabricante ----
+test('2.19.0: CAT_FV alinhado a CAT_ITEMS, só com 0 a 5', () => {
+  need('CAT_FV'); need('CAT_ITEMS');
+  Object.keys(X.CAT_FV).forEach(id => {
+    assert.ok(X.CAT_ITEMS[id], 'CAT_FV tem a linha ' + id + ', que não existe em CAT_ITEMS');
+    assert.strictEqual(typeof X.CAT_FV[id], 'string', id);
+    assert.strictEqual(X.CAT_FV[id].length, X.CAT_ITEMS[id].length, id + ': comprimento ' + X.CAT_FV[id].length + ' contra ' + X.CAT_ITEMS[id].length + ' itens');
+    assert.ok(/^[0-5]*$/.test(X.CAT_FV[id]), id + ' tem valor fora de 0 a 5');
+  });
+});
+test('2.19.0: forcaVarejo nos itens, e strength igual ao de antes', () => {
+  need('CAT_FV');
+  const it = X.catalogItems(), f = id => it.find(i => i.id === id);
+  [['coh-1', 4], ['afox-20', 5], ['olm-0', 4], ['bol-0', 5]].forEach(([id, s]) => assert.strictEqual(f(id).strength, s, id + ' strength'));
+  const com = it.filter(i => i.forcaVarejo != null), sem = it.filter(i => i.forcaVarejo == null);
+  assert.ok(com.length >= 700, 'itens com força de varejo: ' + com.length);
+  com.forEach(i => assert.ok(Number.isInteger(i.forcaVarejo) && i.forcaVarejo >= 1 && i.forcaVarejo <= 5, i.id + ': ' + i.forcaVarejo));
+  sem.forEach(i => assert.strictEqual(i.forcaVarejo, null, i.id + ' devia ter null, não undefined'));
+  assert.strictEqual(com.length + sem.length, it.length);
+  // O vínculo do item vem pela posição: o '0' vira null e o dígito vira número.
+  Object.keys(X.CAT_FV).forEach(id => X.CAT_FV[id].split('').forEach((ch, k) => assert.strictEqual(f(id + '-' + k).forcaVarejo, ch === '0' ? null : +ch, id + '-' + k)));
+});
+test('2.19.0: a Cesta não usa a força de varejo', () => {
+  const P = X.tasteProfile(CIG, SES), base = { id: 'x-0', name: 'Teste Charuto', brand: 'Teste', line: '', lineLabel: '', country: '', wrapper: '', fmt: '', fig: false, seg: 'f' };
+  const a = X.scoreItem(Object.assign({ strength: null, forcaVarejo: 2 }, base), P), b = X.scoreItem(Object.assign({ strength: null }, base), P);
+  assert.deepStrictEqual(a.why, b.why); assert.deepStrictEqual(a.warn, b.warn); assert.strictEqual(a.score, b.score);
+  assert.ok(![].concat(a.why, a.warn).some(t => /for[cç]a/i.test(t)), 'motivo ou aviso de força com strength null: ' + JSON.stringify(a));
+  const it = X.catalogItems(), sem = it.map(i => { const c = Object.assign({}, i); delete c.forcaVarejo; return c; });
+  const ord = (L, Q) => X.curate(L, Q, {}).map(r => r.it.id).join(',');
+  assert.strictEqual(ord(it, P), ord(sem, P), 'a ordem do curate mudou com o forcaVarejo');
+  const Q = X.tasteProfile([], []);
+  assert.strictEqual(ord(it, Q), ord(sem, Q), 'sem sessões, a ordem mudou');
 });
 
 // ---- 2.12.1 ----

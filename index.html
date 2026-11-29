@@ -1166,6 +1166,24 @@ var CAT_ITEMS={
   desg:[['Robusto','120 x 20 mm']],
   doc:[['Petit','110 x 15 mm'],['Robusto','127 x 20 mm']]
 };
+var CAT_FV={
+  bol:'5555',coh:'33333330333433333',upm:'2232222220',hoy:'1133111111',mon:'444414344444444444444',par:'555545555554555555',ryj:'222134422223242222',tri:'344434434',
+  afcz:'1',afcu:'2',afcl:'1',afex:'11',afch:'00000000001',afdc:'40000300',afgr:'003000000003300',afox:'03003000030400000500000455504355434',afrp:'000400',ajf:'0044',
+  abd:'5',abk:'4',abm:'44',abp:'044',ab4:'4433',bri:'40',bvd:'0030',bvi:'33',cao:'440413143344303',caobr:'55',caom:'33',caon:'43',caop:'30',davm:'4',davy:'3333',
+  ddc:'111321',dda:'444',dea:'033',defs:'02',deu:'00050',den:'2',deu10:'050',deum:'00055',deus:'000003',fdc:'20200000',fdo:'2222222',frt:'0000000000000400000220',
+  gkc:'000004444',gkn:'33',jdna:'000000005',jdnct:'055',jdnd:'55550',jdng:'50',jdnc:'120',jdn5:'40444',jdn50:'4444',jdncl:'113111111',jdnms:'32213',jdn45:'444',
+  jdnr:'000033',mac:'33331503003303421335',dpgo:'0000004',dpgj:'004',mto:'303303',nub:'0030000034',olct:'222',olg:'03331',olo:'35355',olv:'05535050505',
+  olm:'545005534555',pdm:'0340004443443',quo:'0100110011111111',vf98:'000003002',vfc:'0000020220220',vfn:'34030303',vf2:'0040404',dp:'01131011111002',
+  dfl:'11113311011111111441',jam:'00200032222202043322',lagloc:'41',gua:'15',qui:'33',joslpi:'444',quador:'0222',pun:'34043',sancri:'2',elreyd:'23',
+  com:'044444440333330444',uba:'114404',leialv:'1111111110111111131141011111',bucs:'5305000023310233333300331331113303333333300305',lecig:'13144433454111411411',
+  graama:'34414033124434',alomen:'3331101101111',monpas:'2202222311133331310',isa:'31113',tal:'11',axe:'1',dam:'113111110011111',dan:'3313333333300',mus:'111111',
+  sanraf:'111',grahon:'111115252544422224444342134315322335',mgar:'322',rocpat:'344443333334430043334343353433',donfer:'333003343030333334433030333333333',
+  per:'103322111111144111113322211111333111211011111111',flodel:'43333340333323333333333333333333333',tos:'543554444545',donble:'233203022203224223223232323323',
+  pic:'444453444',los3ca:'434442',thu:'43',sanjua:'233312',elfar:'43333330',cap:'222',vasdag:'4311',par2:'3333333',espdej:'222222',bal:'005',gen:'1111',guaoft:'333',
+  phi:'111',donemm:'3',dav:'14221323',oli:'3',rep96:'322',alebra:'3',kinedw:'11',zin:'333',defm:'32',inc:'4444444',epp:'5',la107:'4444',oscval:'44443',veg:'3',
+  davw:'333443',ajmar:'022',lagal:'3',flodeh:'1',tat:'33',esp2:'2222222',joyden:'3',leo:'333',laadn:'44',crrob:'333',grspe:'344433',davn:'34343',brihou:'22',desg:'3',
+  doc:'11'
+};
 /* Apelidos de marca para reconhecer o que a pessoa escreveu no diário (já normalizados por normName). */
 var BRAND_ALIAS={'A. Fuente':['arturo fuente','a fuente','fuente','opus x','opusx','hemingway','don carlos'],'H. Upmann':['h upmann','upmann'],
   'Hoyo de Monterrey':['hoyo de monterrey','hoyo'],'Romeo y Julieta':['romeo y julieta','romeo e julieta','ryj','romeu e julieta','romeu y julieta'],
@@ -1205,10 +1223,10 @@ function fmtFromName(t){t=normName(t);if(/petit corona/.test(t))return 'Petit Co
 function isFig(name,b){return /\b(torpedo|piramides?|belicosos?|figurado|perfecto|perfection|perfecxion|salomones|shark|flying pig|diadema)\b/.test(normName(name))||/x\s*\d+\s*\/\s*\d+/i.test(String(b||''));}
 var CAT_CACHE=null;
 function catalogItems(){if(CAT_CACHE)return CAT_CACHE;var out=[];
-  Object.keys(CAT_ITEMS).forEach(function(lid){var L=CAT_LINES[lid];CAT_ITEMS[lid].forEach(function(x,k){
+  Object.keys(CAT_ITEMS).forEach(function(lid){var L=CAT_LINES[lid],fv=CAT_FV[lid]||'';CAT_ITEMS[lid].forEach(function(x,k){
     var name=[L[0],L[1],x[0]].filter(Boolean).join(' '),p=parseVitola(x[1]);
     out.push({id:lid+'-'+k,name:name,bitola:x[1]||'',seg:L[5],brand:L[0],line:lid,lineLabel:L[1],country:L[2],wrapper:catWrapper(name,L[3],L[2],x[3]),
-      strength:x[2]!=null?x[2]:L[4],p:p,fmt:p?vitolaClass(p)[0]:fmtFromName(name),fig:isFig(name,x[1])});});});
+      strength:x[2]!=null?x[2]:L[4],forcaVarejo:+fv.charAt(k)||null,p:p,fmt:p?vitolaClass(p)[0]:fmtFromName(name),fig:isFig(name,x[1])});});});
   return CAT_CACHE=out;}
 /* Atributos de um charuto do diário, no mesmo vocabulário do catálogo. */
 function cigarAttrs(c){c=c||{};var name=c.name||'',m=matchLine(name),L=m&&m.line?CAT_LINES[m.line]:null,p=parseVitola(c.vitola);
@@ -1280,6 +1298,19 @@ function similarTo(c,felt,items,P,n){var a=cigarAttrs(c),self=normName(c&&c.name
     if(sc>=2)out.push({it:it,score:sc,why:why,owned:P.owned[k]||''});});
   return out.sort(byScore).slice(0,n||3);}
 /* @end:curadoria */
+/* @pure:catalogo */
+/* "Escala de Força" de varejo (texto da página de produto) -> 1 a 5, ou null quando não dá para ler com segurança.
+   Suave/Leve 1; um grau vizinho (suave a médio, médio a leve) 2; Médio/Média 3; médio a forte 4; Forte 5.
+   Dois graus só valem ligados por "a", traço ou barra; três graus ou qualquer outro texto não valem. */
+function escalaVarejo(t){if(typeof t!=='string')return null;
+  t=t.toLowerCase();if(t.normalize)t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  var re=/\b(suave|leve|medio|media|forte)\b/g,m,g=[],sep=[],fim=0;
+  while((m=re.exec(t))){g.push(m[1]==='suave'||m[1]==='leve'?1:m[1]==='forte'?5:3);if(g.length>1)sep.push(t.slice(fim,m.index));fim=m.index+m[0].length;}
+  if(g.length===1)return g[0];
+  if(g.length!==2||!/^\s*(a|ao|-|\/)?\s*$/.test(sep[0]))return null;
+  var lo=Math.min(g[0],g[1]),hi=Math.max(g[0],g[1]);
+  return lo===hi?lo:(lo===1&&hi===3)?2:(lo===3&&hi===5)?4:null;}
+/* @end:catalogo */
 /* ===== Cesta: pedido montado pela afinidade (2.10.0) ===== */
 /* @pure:cesta */
 var SEG_PLURAL={c:'Cubanos',f:'Fora de Cuba',n:'Nacionais'};
