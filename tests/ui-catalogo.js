@@ -234,6 +234,96 @@
     check('sem rolagem horizontal com a folha aberta, a ' + innerWidth + ' px', document.documentElement.scrollWidth <= innerWidth && q('#estudo-folha .ifsheet').getBoundingClientRect().right <= innerWidth + 0.5);
     click(act('estudo-folha-fechar')); await wait(100);
     check('sem rolagem horizontal com 3 filtros e chips', (S.estudo.f = { pais: ['Cuba', outro], forca: ['5'] }, __t.render(), await wait(120), document.documentElement.scrollWidth <= innerWidth));
+
+    // ================= Task 5: ficha didática, "Ver só esta linha", Adicionar / Ver no Acervo =================
+    S.cigars = [rec({ id: 'ui-e1', name: provado ? provado.name : 'X', origin: 'Cuba', vitola: provado ? provado.bitola : '', strength: 4, status: 'estoque' })];
+    S.sessions = [rec({ id: 'ui-es1', cigarId: 'ui-e1', cigarName: S.cigars[0].name, status: 'concluida', visibility: 'private', rating: 8.5, strength: 4, createdAt: '2026-11-01T20:00:00Z', thirds: [{}, {}, {}] })];
+    S.estudo = null; S.view = 'catalogo'; __t.render(); await wait(120);
+    var AVISO = 'Força de varejo: classificação de uma loja, aproximada; a de fabricante ou crítica vale primeiro.';
+    var comTerroir = function (i) { return /cuba|nicar|domin|hondur|brasil|eua|estados unidos/i.test(i.country || ''); };
+    var reRar = /edi[cç][aã]o limitada|limited|lcdh|anivers/i;
+    var iFull = cat.filter(function (i) { return i.p && i.strength && i.wrapper && comTerroir(i) && reRar.test(i.lineLabel + ' ' + i.name); })[0] ||
+      cat.filter(function (i) { return i.p && i.strength && i.wrapper && comTerroir(i); })[0];
+    var iRarFull = iFull && reRar.test(iFull.lineLabel + ' ' + iFull.name);
+    var iDois = cat.filter(function (i) { return i.strength && i.forcaVarejo && i.p; })[0];
+    var iSoVar = cat.filter(function (i) { return !i.strength && i.forcaVarejo && i.p; })[0];
+    var iSemB = cat.filter(function (i) { return !i.p; })[0];
+    var iNovo = cat.filter(function (i) { return i.strength && i.p && i.name !== (provado || {}).name && i.id !== (iFull || {}).id; })[0];
+    function linhaDe(it) { return q('#estudo-lista [data-rid="' + it.id + '"]'); }
+    async function abreFicha(it) { digita(q('#estudo-q'), it.name); await wait(250); if (!linhaDe(it)) return null; click(act('estudo-ficha', it.id)); await wait(100); return linhaDe(it); }
+
+    var rF = iFull && await abreFicha(iFull), fch = rF && rF.querySelector('.ficha'), tF = fch ? fch.textContent : '';
+    check('tocar numa linha abre a ficha no lugar, com formato e duração, ring, capa, terroir, força com a fonte, raridade com o motivo e corte',
+      !!fch && act('estudo-ficha', iFull.id).getAttribute('aria-expanded') === 'true' && tF.indexOf(iFull.fmt) >= 0 && /Duração típica/.test(tF) && /\d+ a \d+ min/.test(tF) &&
+      /Bitola (fina|média|grossa)/.test(tF) && /Capa/.test(tF) && /Vuelta Abajo|Estelí|Cibao|Copán|Bahia|Connecticut/.test(tF) &&
+      /Força/.test(tF) && /fabricante/.test(tF) && /Raridade/.test(tF) && (!iRarFull || /pelo nome/.test(tF)) && /Parejo|Figurado/.test(tF) && /Linha/.test(tF));
+    check('a ficha abre dentro da lista, sem trocar de tela', S.view === 'catalogo' && !!fch && !!fch.closest('#estudo-lista') && qa('#estudo-lista .ficha').length === 1);
+    var bF = act('estudo-ficha', iFull.id);
+    check('o toque na linha tem 44 px e o rótulo diz o nome do charuto', bF.getBoundingClientRect().height >= 44 && bF.textContent.indexOf(iFull.name) >= 0);
+    click(bF); await wait(80);
+    check('tocar de novo fecha a ficha (aria-expanded false) e o foco continua na linha', !linhaDe(iFull).querySelector('.ficha') && act('estudo-ficha', iFull.id).getAttribute('aria-expanded') === 'false' && document.activeElement === act('estudo-ficha', iFull.id));
+    click(act('estudo-ficha', iFull.id)); await wait(80);
+    check('item só com força de fabricante não traz o aviso de varejo', !!iFull.forcaVarejo || linhaDe(iFull).querySelector('.ficha').textContent.indexOf(AVISO) < 0);
+
+    if (iDois) {
+      var r2 = await abreFicha(iDois), t2 = r2 ? r2.querySelector('.efc').textContent : '';
+      check('item com força de fabricante e de varejo mostra as duas', /fabricante/.test(t2) && /varejo/.test(t2) && t2.indexOf(AVISO) >= 0);
+    } else check('item com força de fabricante e de varejo mostra as duas (pula: nenhum item com as duas)', true);
+    if (iSoVar) {
+      var r3 = await abreFicha(iSoVar), t3 = r3 ? r3.querySelector('.efc').textContent : '';
+      check('item só com força de varejo mostra o aviso "' + AVISO + '"', t3.indexOf(AVISO) >= 0 && /varejo/.test(t3) && !/fabricante/.test(t3.split(AVISO).join('')) && !/mercado|tabacaria|\.com|www/i.test(t3));
+    } else check('item só com força de varejo mostra o aviso (pula)', true);
+    if (iSemB) {
+      var r4 = await abreFicha(iSemB), t4 = r4 ? r4.querySelector('.ficha').textContent : '';
+      check('item sem bitola diz o que falta, sem inventar', /não traz a bitola/.test(t4) && !/Duração típica/.test(t4) && !/\d+ mm, ring/.test(t4) && !/Informe a bitola|em Editar/.test(t4));
+    } else check('item sem bitola diz o que falta (pula)', true);
+
+    // ---- Ver só esta linha ----
+    var itL = iFull, rL = await abreFicha(itL), bL = rL && rL.querySelector('[data-act="estudo-linha"]');
+    check('a ficha tem "Ver só esta linha" com 44 px', !!bL && bL.getBoundingClientRect().height >= 44 && /Ver só esta linha/.test(bL.textContent));
+    S.estudo.f = { forca: [String(itL.strength), String(itL.strength === 5 ? 4 : itL.strength + 1)] }; __t.render(); await wait(150);
+    var nL = cat.filter(function (i) { var fvv = i.strength || i.forcaVarejo; return i.line === itL.line && S.estudo.f.forca.indexOf(String(fvv)) >= 0; }).length;
+    click(q('#estudo-lista [data-act="estudo-linha"]')); await wait(150);
+    digita(q('#estudo-q'), ''); await wait(250);
+    var tsL = titles(), pre = [itL.brand, itL.lineLabel].filter(Boolean).join(' ');
+    check('"Ver só esta linha" filtra pela linha', tsL.length > 0 && tsL.every(function (t) { return t.indexOf(pre) === 0; }) && new RegExp('^' + nL + ' charutos?').test(q('#estudo-lista .catcount').textContent) &&
+      !!q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2);
+    click(q('#estudo-filtros [data-act="estudo-linha-tira"]')); await wait(100);
+    check('o chip da linha tira só a linha e mantém os outros filtros', !q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2 && !!q('#estudo-filtros [data-act="estudo-tira"]'));
+    S.estudo.f = {}; S.estudo.linha = null; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
+
+    // ---- Adicionar à cesta / Ver no Acervo (sem clicar em Adicionar: grava) ----
+    var rA = await abreFicha(iNovo), btA = rA && rA.querySelector('[data-act="catcesta"]');
+    check('"Adicionar à cesta" aparece, e "Ver no Acervo" no lugar quando o charuto já está lá; sem clicar em Adicionar, porque grava',
+      !!btA && btA.getAttribute('data-id') === iNovo.id && btA.getBoundingClientRect().height >= 44 && !rA.querySelector('[data-act="estudo-acervo"]'));
+    var rP = await abreFicha(provado), btV = rP && rP.querySelector('[data-act="estudo-acervo"]');
+    check('charuto já no Acervo: "Ver no Acervo" no lugar de "Adicionar à cesta"', !!btV && !rP.querySelector('[data-act="catcesta"]') && btV.getBoundingClientRect().height >= 44);
+    click(btV); await wait(150);
+    check('"Ver no Acervo" leva à aba Acervo, em Todos, com o charuto na tela', S.view === 'home' && S.tab === 'acervo' && S.acvFilter === 'todos' && qa('.card h3').some(function (h) { return h.textContent === provado.name; }));
+    S.view = 'catalogo'; S.estudo.ficha = null; __t.render(); await wait(120);
+
+    // ---- Charuto entra no Acervo com a ficha aberta ----
+    await abreFicha(iNovo);
+    click(dimBtn('acervo')); await wait(120);
+    var fora0 = nOf(opc('acervo', 'fora')), acv0 = nOf(opc('acervo', 'acervo'));
+    click(act('estudo-folha-fechar')); await wait(100);
+    S.cigars = S.cigars.concat([rec({ id: 'ui-e3', name: iNovo.name, origin: iNovo.country, vitola: iNovo.bitola, strength: iNovo.strength, status: 'cesta' })]);
+    __t.rerender(); await wait(200);
+    var rN = linhaDe(iNovo);
+    click(dimBtn('acervo')); await wait(120);
+    var fora1 = nOf(opc('acervo', 'fora')), acv1 = nOf(opc('acervo', 'acervo'));
+    click(act('estudo-folha-fechar')); await wait(100);
+    check('um charuto que entra no Acervo com a ficha aberta (S.cigars trocado e __t.rerender()) muda a dimensão Acervo e o selo, e a ficha continua aberta',
+      !!rN && !!rN.querySelector('.ficha') && act('estudo-ficha', iNovo.id).getAttribute('aria-expanded') === 'true' && !!rN.querySelector('[data-act="estudo-acervo"]') && !rN.querySelector('[data-act="catcesta"]') &&
+      /No acervo/.test(rN.textContent) && fora1 === fora0 - 1 && acv1 === acv0 + 1);
+
+    // ---- Mostrar mais devolve o foco ----
+    S.estudo.ficha = null; digita(q('#estudo-q'), ''); await wait(250);
+    click(act('estudo-mais')); await wait(120);
+    check('depois de "Mostrar mais", o foco vai para a primeira linha nova', !!document.activeElement && document.activeElement.getAttribute('data-act') === 'estudo-ficha' && !!document.activeElement.closest('#estudo-lista') &&
+      qa('#estudo-lista .erow').indexOf(document.activeElement.closest('.erow')) === 40);
+    S.estudo.q = iFull.name; S.estudo.ficha = iFull.id; S.estudo.n = 40; __t.render(); await wait(120);
+    check('sem rolagem horizontal com a ficha aberta, a ' + innerWidth + ' px', !!q('#estudo-lista .ficha') && document.documentElement.scrollWidth <= innerWidth && qa('#estudo-lista .ficha, #estudo-lista .erow').every(function (e) { return e.getBoundingClientRect().right <= innerWidth + 0.5; }));
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {

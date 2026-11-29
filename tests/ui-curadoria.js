@@ -17,7 +17,7 @@
   /* O filtro de origem é o da Cesta (cesta.seg, guardado no localStorage diario-cesta): guarda e restaura os dois. */
   var LS = 'diario-cesta', temCesta = typeof __t.cesta === 'function';
   var bk = { c: S.cigars, s: S.sessions, tab: S.tab, sec: S.contaSec, view: S.view, hist: S.histMode, q: S.catQ, n: S.catN, a: S.cmpA, b: S.cmpB,
-    cesta: temCesta ? JSON.stringify(__t.cesta()) : null, ls: localStorage.getItem(LS) };
+    cesta: temCesta ? JSON.stringify(__t.cesta()) : null, ls: localStorage.getItem(LS), estudo: S.estudo };
   var T = { updatedAt: 1, syncedAt: 1 };
   function rec(o) { return Object.assign({}, T, o); }
   function ses(id, cid, nm, r, st, d) { return rec({ id: id, cigarId: cid, cigarName: nm, status: 'concluida', visibility: 'private', rating: r, strength: st, createdAt: d, thirds: [{}, {}, {}] }); }
@@ -57,6 +57,10 @@
     var tabC = q('[data-act="tab"][data-id="cesta"]');
     check('sub-aba Cesta fica selecionada', !!tabC && tabC.getAttribute('aria-selected') === 'true');
     check('Cesta mostra o Catálogo', qa('h2').some(function (h) { return h.textContent === 'Catálogo'; }));
+    var bE = act('estudo-abrir');
+    check('o Catálogo da Cesta tem "Estudar o catálogo completo", que abre a tela', !!bE && /Estudar o catálogo completo/.test(bE.textContent) && bE.getBoundingClientRect().height >= 44 && !!bE.closest('#app') &&
+      (click(bE), await wait(150), S.view === 'catalogo' && !!q('#estudo-q') && !!q('#estudo-lista .erow')) &&
+      (click(act('estudo-voltar')), await wait(150), S.view === 'home' && S.tab === 'cesta' && qa('h2').some(function (h) { return h.textContent === 'Catálogo'; })));
     check('lista começa com 12 cartões', qa('.catc').length === 12);
     check('primeiro cartão é da marca de nota mais alta (Montecristo)', /^Montecristo /.test(titles()[0] || ''));
     check('primeiro cartão explica o porquê', /Marca Montecristo/.test((q('.catc .catwhy') || {}).textContent || ''));
@@ -109,7 +113,7 @@
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
-    S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.contaSec = bk.sec; S.view = bk.view; S.histMode = bk.hist; S.catQ = bk.q; S.catN = bk.n; S.cmpA = bk.a; S.cmpB = bk.b;
+    S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.contaSec = bk.sec; S.view = bk.view; S.histMode = bk.hist; S.catQ = bk.q; S.catN = bk.n; S.cmpA = bk.a; S.cmpB = bk.b; S.estudo = bk.estudo;
     if (temCesta) __t.cesta(JSON.parse(bk.cesta));
     if (bk.ls == null) localStorage.removeItem(LS); else localStorage.setItem(LS, bk.ls);
     __t.render(); await wait(80);

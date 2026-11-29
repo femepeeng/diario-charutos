@@ -149,6 +149,18 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .fdots i.on{background:var(--ember); border-color:var(--ember)}
 .fdots.varejo i.on{background:transparent; border-color:var(--ember)}
 .erow .row{gap:8px}
+.ehead{position:relative}
+.ehead h3{margin:0}
+.ehead h3 button{display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer}
+.ehead h3 button::after{content:''; position:absolute; inset:-4px; border-radius:12px}
+.ehead h3 button:focus-visible{outline:none}
+.ehead h3 button:focus-visible::after{outline:2px solid var(--ember); outline-offset:0}
+.chev{flex:none; width:9px; height:9px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); margin:-4px 4px 0 0; transition:transform .15s}
+[aria-expanded="true"] .chev{transform:rotate(-135deg); margin-top:4px}
+.efc{margin-top:10px; padding-top:10px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:10px}
+.efc .ficha p{margin:0; font-size:14px}
+.efa{gap:8px}
+.efa .btn{flex:1 1 auto}
 .cmpsim .list{gap:10px}
 .gwelcome{display:flex; flex-direction:column; gap:10px; padding:12px; border-radius:14px; background:var(--bg); border:1px solid var(--line)}
 .gwelcome h3,.gwelcome p{margin:0}
@@ -836,18 +848,20 @@ function vitolaClass(p){if(!p)return null;var L=p.len,G=p.ring;
 function ringEffect(p){if(!p)return '';if(p.ring<=44)return 'Bitola fina: a capa responde por boa parte do sabor, e a brasa esquenta rápido. Pede baforadas mais espaçadas.';
   if(p.ring>=52)return 'Bitola grossa: mais tripa no blend, fumaça mais fresca e volumosa. O sabor vem mais do miolo do que da capa.';
   return 'Bitola média: equilíbrio entre o sabor da capa e o do blend da tripa.';}
-function fichaHtml(c,name){
-  var cc=c||{name:name},p=parseVitola(cc.vitola),vc=vitolaClass(p),w=wrapperOf(cc),tr=terroirOf(cc),own=done().filter(function(s){return c&&s.cigarId===c.id&&s.durationMin;});
+/* opt (Catálogo de estudo): {cat:true} para um item do catálogo, sem id de diário e com os avisos do que o catálogo não traz; {dl:'<dt>…'} acrescenta linhas à lista. */
+function fichaHtml(c,name,opt){
+  opt=opt||{};var cc=c||{name:name},p=parseVitola(cc.vitola),vc=vitolaClass(p),w=wrapperOf(cc),tr=terroirOf(cc),own=c&&c.id!=null&&!opt.cat?done().filter(function(s){return s.cigarId===c.id&&s.durationMin;}):[];
   var h='<div class="ficha"><dl>';
   if(vc)h+='<dt>Formato</dt><dd>'+esc(vc[0])+' · '+p.len+' mm, ring '+p.ring+' ('+numStr(p.mm)+' mm)</dd><dt>Duração típica</dt><dd>'+esc(vc[1])+(own.length?' · a sua: '+Math.round(avg(own.map(function(s){return s.durationMin;})))+' min':'')+'</dd>';
   if(w&&WRAPPERS[w])h+='<dt>Capa</dt><dd>'+esc(WRAPPERS[w][0])+(cc.wrapper?'':' <span class="faint">(estimada pelo nome/origem)</span>')+'</dd>';
   if(cc.origin)h+='<dt>Origem</dt><dd>'+esc(cc.origin)+'</dd>';
-  h+='</dl>';
+  h+=(opt.dl||'')+'</dl>';
   if(w&&WRAPPERS[w])h+='<p>'+esc(WRAPPERS[w][1])+'</p>';
   if(p)h+='<p>'+esc(ringEffect(p))+'</p>';
   if(tr)h+='<p>'+esc(tr)+'</p>';
   h+='<p>'+esc(cutTipOf(cc))+'</p>';
-  if(!p||!w)h+='<p class="faint" style="font-size:13px">'+(!p?'Informe a bitola como comprimento x ring (ex.: 129 x 42 mm ou 5 x 50) para ver o formato. ':'')+(!w?'Escolha a capa em Editar para ver o perfil da folha.':'')+'</p>';
+  if(opt.cat){if(!p||!w)h+='<p class="faint" style="font-size:13px">'+(!p?'O catálogo não traz a bitola deste item, então o formato e a duração ficam sem estimativa. ':'')+(!w?'O catálogo não informa a capa deste item.':'')+'</p>';}
+  else if(!p||!w)h+='<p class="faint" style="font-size:13px">'+(!p?'Informe a bitola como comprimento x ring (ex.: 129 x 42 mm ou 5 x 50) para ver o formato. ':'')+(!w?'Escolha a capa em Editar para ver o perfil da folha.':'')+'</p>';
   return h+'</div>';
 }
 /* ===== Curadoria: Catálogo da aba Cesta (ex-Para provar) ===== */
@@ -2488,8 +2502,11 @@ function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+gui
 function milhar(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
 function estudoGet(){return state.estudo||(state.estudo={q:'',f:{},ordem:'nome',n:40,ficha:null,dim:null,de:{tab:'acervo',acvFilter:'todos',scroll:0}});}
 var estudoBase=null;
-function estudoBaseGet(){return estudoBase||(estudoBase=estudoItens(catalogItems(),state.cigars,state.sessions));}
-function estudoBtnHtml(){return '<button class="estudo-btn" data-act="estudo-abrir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><circle cx="18" cy="18" r="3"></circle></svg><span><b>Catálogo · estude '+milhar(catalogItems().length)+' charutos</b><small>filtre por país, força, bitola e mais</small></span></button>';}
+var estudoBaseL=null;
+/* A lista inteira, ou só a linha escolhida em "Ver só esta linha" (e.linha): contagens, folhas e sugestões já nascem dela. */
+function estudoBaseGet(){if(!estudoBase)estudoBase=estudoItens(catalogItems(),state.cigars,state.sessions);var l=state.estudo&&state.estudo.linha;if(!l)return estudoBase;
+  if(!estudoBaseL||estudoBaseL.l!==l||estudoBaseL.b!==estudoBase)estudoBaseL={l:l,b:estudoBase,r:estudoBase.filter(function(x){return x.it.line===l;})};return estudoBaseL.r;}
+function estudoBtnHtml(rot){return '<button type="button" class="estudo-btn" data-act="estudo-abrir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"></path><circle cx="18" cy="18" r="3"></circle></svg><span><b>'+(rot||'Catálogo · estude '+milhar(catalogItems().length)+' charutos')+'</b><small>filtre por país, força, bitola e mais</small></span></button>';}
 var ESTUDO_ORDENS=[['nome','Nome'],['forca','Força'],['ring','Ring'],['comp','Comprimento']];
 var RAR_ROT={limitada:'Edição limitada',exclusivo:'Exclusivo',comemorativo:'Comemorativo',safra:'Safra'};
 function estudoForcaHtml(it){var f=forcaRef(it);if(!f.v)return '<span class="meta faint">Força sem referência</span>';
@@ -2499,8 +2516,26 @@ function estudoLinhaHtml(x){var it=x.it,a=x.a,meta=[it.country||SEG_LABEL[it.seg
   if(a.raridade!=='regular')sel.push(RAR_ROT[a.raridade]);
   if(a.acervo.indexOf('estoque')>=0)sel.push('Em estoque');else if(a.acervo.indexOf('acervo')>=0)sel.push('No acervo');
   if(a.degust==='provado')sel.push('Provado'+(a.nota!=null?' '+fmt1(a.nota):''));
-  return '<div class="card erow"><h3>'+esc(it.name)+'</h3><div class="meta">'+esc(meta.join(' · '))+'</div><div class="row">'+estudoForcaHtml(it)+'</div>'+
-    (sel.length?'<div class="tags">'+sel.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join('')+'</div>':'')+'</div>';}
+  var aberta=estudoGet().ficha===it.id;
+  return '<div class="card erow" data-rid="'+esc(it.id)+'"><div class="ehead"><h3><button type="button" data-act="estudo-ficha" data-id="'+esc(it.id)+'" aria-expanded="'+aberta+'"><span>'+esc(it.name)+'</span><i class="chev" aria-hidden="true"></i></button></h3><div class="meta">'+esc(meta.join(' · '))+'</div><div class="row">'+estudoForcaHtml(it)+'</div>'+
+    (sel.length?'<div class="tags">'+sel.map(function(t){return '<span class="chip">'+esc(t)+'</span>';}).join('')+'</div>':'')+'</div>'+(aberta?estudoFichaHtml(x):'')+'</div>';}
+/* Ficha didática no lugar da linha: reaproveita o fichaHtml do Acervo com o item do catálogo no formato do charuto do diário. */
+function estudoLinhaRot(lid){var L=CAT_LINES[lid];return L?[L[0],L[1]].filter(Boolean).join(' '):'';}
+function estudoFichaHtml(x){var it=x.it,a=x.a,dl='',nome=it.name,pre=[it.brand,it.lineLabel].filter(Boolean).join(' ')+' ',FR=ESTUDO_VROT.forca;
+  if(nome.indexOf(pre)===0)nome=nome.slice(pre.length);
+  if(!it.p&&it.fmt)dl+='<dt>Formato</dt><dd>'+esc(it.fmt)+' <span class="faint">(pelo nome, sem medidas)</span></dd>';
+  if(it.strength)dl+='<dt>Força</dt><dd>'+esc(FR[it.strength])+' <span class="faint">(fonte: fabricante)</span></dd>';
+  if(it.forcaVarejo)dl+='<dt>'+(it.strength?'Força de varejo':'Força')+'</dt><dd>'+esc(FR[it.forcaVarejo])+' <span class="faint">(fonte: varejo, aproximada)</span></dd>';
+  if(!it.strength&&!it.forcaVarejo)dl+='<dt>Força</dt><dd>sem referência no catálogo</dd>';
+  var r=raridadeDe(it.lineLabel,nome);
+  dl+='<dt>Raridade</dt><dd>'+esc(r.v==='regular'?'Linha regular':RAR_ROT[r.v])+' <span class="faint">('+(r.motivos.length?'pelo nome: '+esc(r.motivos.map(function(m){return '“'+m+'”';}).join(', ')):'o nome não indica edição especial')+')</span></dd>';
+  dl+='<dt>Linha</dt><dd>'+esc(estudoLinhaRot(it.line))+'</dd>';
+  var nl=catalogItems().filter(function(i){return i.line===it.line;}).length,no=a.acervo.indexOf('acervo')>=0||a.acervo.indexOf('estoque')>=0;
+  return '<div class="efc">'+fichaHtml({name:it.name,vitola:it.bitola,origin:it.country,wrapper:it.wrapper},it.name,{cat:true,dl:dl})+(it.forcaVarejo?'<p class="eaviso">'+esc(ESTUDO_AVISO_VAREJO)+'</p>':'')+
+    '<div class="row efa">'+(no?'<button type="button" class="btn primary" data-act="estudo-acervo" data-id="'+esc(it.id)+'">Ver no Acervo</button>':'<button type="button" class="btn primary" data-act="catcesta" data-id="'+esc(it.id)+'">Adicionar à cesta</button>')+
+    '<button type="button" class="btn ghost" data-act="estudo-linha" data-id="'+esc(it.id)+'">Ver só esta linha'+(nl>1?' ('+nl+')':'')+'</button></div></div>';}
+/* Troca só a linha do resultado (abrir e fechar a ficha), sem redesenhar a lista nem perder a posição. */
+function estudoLinhaTroca(id){if(!id)return;var el=document.querySelector('#estudo-lista [data-rid="'+id+'"]'),b=estudoBaseGet(),x=null,i;for(i=0;i<b.length;i++)if(b[i].it.id===id){x=b[i];break;}if(el&&x)el.outerHTML=estudoLinhaHtml(x);}
 function estudoListaHtml(){var e=estudoGet(),L=estudoOrdena(estudoFiltra(estudoBaseGet(),e.f,e.q),e.ordem),n=e.n||40;
   if(!L.length)return estudoVazioHtml(e);
   var h='<p class="faint catcount" aria-live="polite">'+milhar(L.length)+(L.length>1?' charutos':' charuto')+(e.q?' para “'+esc(e.q)+'”':'')+'</p><div class="list">'+L.slice(0,n).map(estudoLinhaHtml).join('')+'</div>';
@@ -2526,6 +2561,7 @@ function estudoFiltrosHtml(){var e=estudoGet(),h='<div class="estudo-dims" role=
     h+='<button type="button" data-act="estudo-dim" data-id="'+D.id+'"'+(n?' class="on"':'')+' aria-label="'+esc(D.rotulo+(n?', '+n+(n>1?' marcadas':' marcada'):''))+'" aria-haspopup="dialog">'+esc(D.rotulo)+(n?' <span class="n" aria-hidden="true">'+n+'</span>':'')+'</button>';
     sel.forEach(function(v){chips+='<button type="button" class="chip fchip" data-act="estudo-tira" data-dim="'+D.id+'" data-v="'+esc(v)+'" aria-label="Tirar o filtro '+esc(estudoChipRot(D.id,v))+'">'+esc(estudoChipRot(D.id,v))+' <span aria-hidden="true">×</span></button>';});});
   h+='</div>';
+  if(e.linha){var lr='Linha: '+estudoLinhaRot(e.linha);chips='<button type="button" class="chip fchip" data-act="estudo-linha-tira" aria-label="Tirar o filtro '+esc(lr)+'">'+esc(lr)+' <span aria-hidden="true">×</span></button>'+chips;}
   if(chips)h+='<div class="estudo-chips" role="group" aria-label="Filtros ativos">'+chips+'<button type="button" class="btn ghost" data-act="estudo-limpar">Limpar</button></div>';
   return h;}
 function estudoVazioHtml(e){var s=estudoSemFiltro(estudoBaseGet(),e.f,e.q).filter(function(o){return o.n>0;}),h='<div class="empty"><b>Nenhum charuto com essa combinação.</b>';
@@ -2779,6 +2815,7 @@ function viewCatalogo(marks,P){P=P||tasteProfile(state.cigars,state.sessions);va
   var h='<div class="panel"><h2>Catálogo</h2><p class="muted" style="font-size:14px">Catálogo de referência com '+items.length+' charutos, ordenado pelo que as suas sessões e o seu Acervo mostram: marca, linha, origem, capa, formato e força. Sem preços nem lojas.</p>';
   h+=P.n<3?'<p class="faint" style="font-size:13px">'+(P.n?'Você tem '+P.n+(P.n>1?' sessões':' sessão')+' com nota':'Você ainda não tem sessões com nota')+'. Por enquanto a ordem segue a força de referência, de suave a média, e o que está no seu Acervo. A partir de 3 sessões com nota, ela passa a seguir o seu paladar.</p>'
     :'<p class="faint" style="font-size:13px">Baseado em '+P.n+' sessões com nota (média '+fmt1(P.mean)+') e no seu Acervo. O que você já provou fica fora da lista; para rever, use a busca.</p>';
+  h+='<div style="margin-top:10px">'+estudoBtnHtml('Estudar o catálogo completo')+'</div>';
   h+='<label class="f" for="cat-q">Buscar no catálogo<input type="search" id="cat-q" data-catq value="'+esc(state.catQ||'')+'" placeholder="ex.: Oliva, robusto, maduro" autocomplete="off"></label></div>';
   h+='<div id="cat-list">'+catListHtml(P,marks)+'</div>';
   return h+'<p class="faint" style="font-size:13px">Força de referência: aproximação por linha, a partir de classificações públicas de fabricantes e da crítica. Muda com safra e vitola, e o que você sente vale mais. Sem consenso, o campo fica sem referência.</p>';}
@@ -3143,8 +3180,18 @@ document.addEventListener('click',function(ev){
     case 'estudo-folha-fechar': estudoFechaFolha(); break;
     case 'estudo-tira': {var eT=estudoGet(),dT=b.getAttribute('data-dim'),vT=b.getAttribute('data-v'),aT=(eT.f[dT]||[]).filter(function(s){return s!==vT;});
       if(aT.length)eT.f[dT]=aT;else delete eT.f[dT];eT.n=40;estudoAtualiza();var fT=document.querySelector('#estudo-filtros [data-act="estudo-dim"][data-id="'+dT+'"]');if(fT)fT.focus({preventScroll:true});break;}
-    case 'estudo-limpar': {var eC=estudoGet();eC.f={};eC.n=40;estudoAtualiza();var fC=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fC)fC.focus({preventScroll:true});break;}
-    case 'estudo-mais': {var eM=estudoGet();eM.n=(eM.n||40)+40;var lM=document.getElementById('estudo-lista');if(lM)lM.innerHTML=estudoListaHtml();break;}
+    case 'estudo-ficha': {var eF=estudoGet(),oF=eF.ficha;eF.ficha=oF===id?null:id;estudoLinhaTroca(oF);estudoLinhaTroca(eF.ficha);
+      var bF=document.querySelector('#estudo-lista [data-act="estudo-ficha"][data-id="'+id+'"]');if(bF)bF.focus({preventScroll:true});break;}
+    case 'estudo-linha': {var eLn=estudoGet(),iLn=catalogItems().filter(function(x){return x.id===id;})[0];if(!iLn)break;eLn.linha=iLn.line;eLn.n=40;estudoAtualiza();window.scrollTo(0,0);
+      var fLn=document.querySelector('#estudo-filtros [data-act="estudo-linha-tira"]');if(fLn)fLn.focus({preventScroll:true});break;}
+    case 'estudo-linha-tira': {var eLt=estudoGet();delete eLt.linha;eLt.n=40;estudoAtualiza();var fLt=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fLt)fLt.focus({preventScroll:true});break;}
+    case 'estudo-acervo': {var iAc=catalogItems().filter(function(x){return x.id===id;})[0],cAc=iAc?state.cigars.filter(function(c){return normName(c.name)===normName(iAc.name);})[0]:null;if(!cAc)break;
+      state.view='home';state.tab='acervo';state.acvFilter='todos';state.editCigar=null;state.confirm='';render();
+      var sAc=document.querySelector('[data-act="start"][data-id="'+cAc.id+'"]'),kAc=sAc&&sAc.closest('.card'),hAc=kAc&&kAc.querySelector('h3');
+      if(hAc){hAc.tabIndex=-1;hAc.focus({preventScroll:true});kAc.scrollIntoView({block:'center'});}break;}
+    case 'estudo-limpar': {var eC=estudoGet();eC.f={};delete eC.linha;eC.n=40;estudoAtualiza();var fC=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fC)fC.focus({preventScroll:true});break;}
+    case 'estudo-mais': {var eM=estudoGet(),nM=eM.n||40;eM.n=nM+40;var lM=document.getElementById('estudo-lista');if(lM)lM.innerHTML=estudoListaHtml();
+      var rM=document.querySelectorAll('#estudo-lista .erow')[nM],bM=rM&&rM.querySelector('[data-act="estudo-ficha"]');if(bM)bM.focus({preventScroll:true});break;}
     case 'corte': state.corteVit=id; render(); break;
     case 'ritmo-per': ritmo.periodo=parseInt(id,10)||45; if(ritmo.on){ritmo.inicio=Date.now();ritmo.ciclo=0;} render(); break;
     case 'ritmo-toggle': if(ritmo.on)ritmoStop();else ritmoStart(); render(); break;
@@ -3246,7 +3293,8 @@ document.addEventListener('click',function(ev){
     case 'peddescartar': state.confirm='ped:'+id; state.pedOpen=id; render(); break;
     case 'pedconfirm': cesta.enviados=cesta.enviados.filter(function(p){return p.id!==id;}); state.confirm=''; cestaPersist(); render(); toast('Pedido descartado. Os charutos voltaram para a montagem.'); break;
     case 'catmore': state.catN=(state.catN||12)+12; var cl=document.getElementById('cat-list'); if(cl)cl.innerHTML=catListHtml(); break;
-    case 'catcesta': addFromCatalog(id); break;
+    case 'catcesta': addFromCatalog(id);
+      if(state.view==='catalogo'){var fCc=document.querySelector('#estudo-lista [data-act="estudo-ficha"][data-id="'+id+'"]');if(fCc)fCc.focus({preventScroll:true});}break;
     case 'novo-charuto': state.tab='acervo'; state.view='home'; state.acvFilter='todos'; state.addOpen=true; state.editCigar=null; state.confirm=''; render(); var nf=document.getElementById('nc-name'); if(nf)nf.focus(); break;
     case 'export': exportDownload(); break;
     case 'share': exportShare(); break;
