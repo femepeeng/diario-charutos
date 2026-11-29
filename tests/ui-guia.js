@@ -4,6 +4,8 @@
 (async function () {
   /* As mensagens vistas (state.msgVisto) mudam ao passar pelas abas: guarda no começo e devolve no fim. */
   var vistoAntes = window.__t ? __t.state.msgVisto : undefined;
+  /* 2.20.0: abrir um tópico grava em diario-guia-lidos; o valor do começo volta no fim. */
+  var guiaLidosAntes = localStorage.getItem('diario-guia-lidos'), S2 = window.__t && __t.state;
   var R = [], wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   function check(nome, cond) { R.push((cond ? 'ok   ' : 'FAIL ') + nome); }
   function q(s) { return document.querySelector(s); }
@@ -251,6 +253,56 @@
       S.cigars = nb.c; S.sessions = nb.s; S.tab = nb.tab; S.contaSec = nb.sec; S.histMode = nb.hist; S.view = nb.view; __t.render(); await wait(120);
     }
   }
+
+  // ---- 2.20.0: selo de lido e pontos ----
+  // Abrir tópicos grava em diario-guia-lidos (os blocos acima também abrem): guarda o valor do começo e devolve no fim.
+  if (S2 && __t.journey && __t.guiaLidos) {
+    var LK = 'diario-guia-lidos', tabAntes = S2.tab, viewAntes = S2.view;
+    var cards = function () { return qa('.gcard'); };
+    var cardDe = function (i) { return q('.gcard[data-id="' + i + '"]'); };
+    var temLido = function (el) { return !!el && !!el.querySelector('.gtag.lido') && /Lido/.test(el.textContent); };
+    var cab = function () { return ((q('.ginicio .isec-h') || {}).textContent || ''); };
+    var chaveDe = function (i) { return __t.guiaChave(__t.GUIDE[i][0]); };
+    try {
+      localStorage.removeItem(LK); S2.view = 'home'; S2.tab = 'inicio'; __t.render(); await wait(120);
+      check('sem leitura: 13 cartões com "5 pts" e nenhum "Lido"', cards().length === 13 &&
+        cards().every(function (c) { return /5 pts/.test(c.textContent) && !temLido(c); }));
+      check('sem leitura: o cabeçalho diz "13 tópicos para antes e durante a sessão"', /13 tópicos para antes e durante a sessão/.test(cab()));
+      var xp0 = __t.journey().xp;
+      click(cardDe(2)); await wait(150); click(q('[data-act="home"]')); await wait(150);
+      check('abrir o tópico 2 pelo cartão marca "Lido" no cartão 2 e o cabeçalho diz "13 tópicos · 1 lido"',
+        temLido(cardDe(2)) && !/5 pts/.test(cardDe(2).textContent) && /13 tópicos · 1 lido\b/.test(cab()) &&
+        cards().filter(temLido).length === 1);
+      var xp1 = __t.journey().xp;
+      check('ler um tópico soma 5 pontos', xp1 - xp0 === 5);
+      click(cardDe(2)); await wait(150); click(q('[data-act="home"]')); await wait(150);
+      check('abrir de novo o tópico 2 não soma pontos', __t.journey().xp === xp1 && __t.guiaLidos().length === 1);
+      click(cardDe(2)); await wait(150); click(q('[data-act="guia-nav"][data-id="1"]')); await wait(150);
+      check('Próximo no detalhe marca o tópico seguinte', __t.guiaLidos().indexOf(chaveDe(3)) >= 0);
+      S2.guiaIdx = 0; S2.view = 'guia'; __t.render(); await wait(100);
+      click(q('[data-act="guia-nav"][data-id="-1"]')); await wait(150);
+      check('Anterior no tópico 0 dá a volta e marca o 12', __t.guiaLidos().indexOf(chaveDe(12)) >= 0);
+      click(q('[data-act="home"]')); await wait(150);
+      var hoje = __t.guideOfDay(new Date());
+      click(cardDe(hoje)); await wait(150); click(q('[data-act="home"]')); await wait(150);
+      check('a Dica do dia leva o selo quando lida', temLido(q('.gcard.today')));
+      check('2 colunas a 360–390 px sem rolagem horizontal, com selos', document.documentElement.scrollWidth <= innerWidth &&
+        cards().every(function (c) { return c.getBoundingClientRect().height >= 44; }));
+      localStorage.setItem(LK, 'x{'); __t.render(); await wait(100);
+      check('valor inválido na chave conta como 0 lidos, sem exceção', cards().length === 13 && cards().filter(temLido).length === 0 && __t.guiaLidos().length === 0);
+      localStorage.setItem(LK, JSON.stringify(['inexistente', chaveDe(5)])); __t.render(); await wait(100);
+      check('chave de tópico que não existe é ignorada', __t.guiaLidos().length === 1 && temLido(cardDe(5)));
+      S2.tab = 'paladar'; __t.render(); await wait(120);
+      check('a ajuda de pontos cita o Guia de bolso', /Tópico do Guia de bolso lido: 5\./.test(document.getElementById('app').textContent));
+      var lb = __t.journey().badges.filter(function (b) { return b.id === 'leitor'; })[0];
+      check('a conquista Leitor de bolso existe, com meta 13', !!lb && lb.goal === 13 && lb.name === 'Leitor de bolso');
+    } catch (e) {
+      check('sem exceção no selo de lido: ' + e.message, false);
+    } finally {
+      S2.tab = tabAntes; S2.view = viewAntes; __t.render(); await wait(80);
+    }
+  } else check('ganchos __t.journey e __t.guiaLidos', false);
+  if (guiaLidosAntes == null) localStorage.removeItem('diario-guia-lidos'); else localStorage.setItem('diario-guia-lidos', guiaLidosAntes);
 
   if (window.__t) __t.state.msgVisto = vistoAntes;
   var falhas = R.filter(function (s) { return s.indexOf('FAIL') === 0; }).length;

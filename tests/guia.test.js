@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const blocks = [...html.matchAll(/\/\* @pure:guia \*\/([\s\S]*?)\/\* @end:guia \*\//g)].map(m => m[1]);
 const sb = {};
 vm.createContext(sb);
-vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined};', sb);
+vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,guiaLidosValidos:typeof guiaLidosValidos!=="undefined"?guiaLidosValidos:undefined};', sb);
 const X = sb.__x;
 
 let pass = 0, fail = 0;
@@ -132,6 +132,25 @@ test('cutTipOf: figurados diagonal, parejos reto', () => {
   assert.strictEqual(typeof X.cutTipOf, 'function', 'cutTipOf fora do bloco @pure:guia');
   ['Torpedo', 'Pirâmide', 'Belicoso', 'Perfecto'].forEach(v => assert.ok(/diagonal/.test(X.cutTipOf({ vitola: v })), v));
   ['Petit Corona', 'Corona', 'Robusto', 'Toro', 'Churchill', 'Lancero'].forEach(v => assert.ok(/corte reto/.test(X.cutTipOf({ vitola: v })), v));
+});
+
+// ---- 2.20.0: selo de lido ----
+test('guiaChave: minúsculas, sem acento, hífen', () => {
+  assert.strictEqual(X.guiaChave('Conservação'), 'conservacao');
+  assert.strictEqual(X.guiaChave('Umidor e climatização'), 'umidor-e-climatizacao');
+  assert.strictEqual(X.guiaChave('Ritmo e cinza'), 'ritmo-e-cinza');
+});
+test('guiaChave: os 13 tópicos têm chaves distintas', () => {
+  const ks = X.GUIDE.map(g => X.guiaChave(g[0]));
+  assert.strictEqual(new Set(ks).size, X.GUIDE.length);
+});
+test('guiaLidosValidos: ignora chave inexistente, repetida e não texto', () => {
+  assert.deepStrictEqual(Array.from(X.guiaLidosValidos(['corte', 'inexistente', 'corte', 7, 'paladar'])), ['corte', 'paladar']);
+});
+test('guiaLidosValidos: entrada que não é lista vira vazia', () => {
+  assert.deepStrictEqual(Array.from(X.guiaLidosValidos(null)), []);
+  assert.deepStrictEqual(Array.from(X.guiaLidosValidos('corte')), []);
+  assert.deepStrictEqual(Array.from(X.guiaLidosValidos({})), []);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

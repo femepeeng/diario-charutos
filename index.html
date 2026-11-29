@@ -178,6 +178,7 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .gtags{display:flex; gap:6px; flex-wrap:wrap}
 .gtag{font-family:var(--f-mono); font-size:11px; letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
 .gtag.hot{background:var(--ember); border-color:var(--ember); color:var(--ember-ink)}
+.gtag.lido{display:inline-flex; align-items:center; gap:4px; border-color:var(--ember); color:var(--ember)}
 .gtitle{font-family:var(--f-display); font-size:22px; font-weight:800; line-height:1.1; overflow-wrap:anywhere}
 .grule{font-size:15px; line-height:1.35}
 .gmore{font-weight:600; color:var(--ember); font-size:14px; padding-top:4px}
@@ -1572,6 +1573,11 @@ var LESSONS=[
 function lessonsRead(){try{return JSON.parse(ls('diario-licoes')||'[]');}catch(e){return [];}}
 function markLesson(id){var r=lessonsRead();if(r.indexOf(id)>=0)return;var before=journey();r.push(id);ls('diario-licoes',JSON.stringify(r));var after=journey();announce(before,after);
   var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts · '+after.on.length+' conquistas</span>';}
+/* Guia de bolso lido (2.20.0): como as lições, fica só no aparelho (localStorage diario-guia-lidos), fora do backup e do clube.
+   Conta ao abrir o tópico (cartão ou Anterior/Próximo) e vale 5 pontos; ler de novo não soma. */
+function guiaLidos(){var v=null;try{v=JSON.parse(ls('diario-guia-lidos')||'[]');}catch(e){v=null;}return guiaLidosValidos(v);}
+function markGuia(i){var g=GUIDE[i];if(!g)return;var k=guiaChave(g[0]),r=guiaLidos();if(r.indexOf(k)>=0)return;var before=journey();r.push(k);ls('diario-guia-lidos',JSON.stringify(r));var after=journey();announce(before,after);
+  var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts · '+after.on.length+' conquistas</span>';}
 /* ===== Missões de aroma ===== */
 function pickMission(){var c={};MISSION_FAMS.forEach(function(f){c[f]=0;});done().forEach(function(s){sessNotes(s).forEach(function(n){var f=famOf(n);if(f&&c[f.id]!=null)c[f.id]++;});});
   var arr=MISSION_FAMS.slice().sort(function(a,b){return c[a]-c[b];});var low=arr.slice(0,3);return low[Math.floor(Math.random()*low.length)];}
@@ -1588,7 +1594,7 @@ function journey(){
     if(c&&c.vitola){var pv=parseVitola(c.vitola);var k=pv?pv.len+'x'+pv.ring:String(c.vitola).toLowerCase();(vit[k]=vit[k]||{})[c.id]=1;}
     var ck=s.cigarId||s.cigarName;cig[ck]=(cig[ck]||0)+1;var wk=weekKey(s.createdAt);if(wk)weeks[wk]=1;});
   var comments=D.filter(function(s){return s.comment&&s.comment.trim();}).length;
-  xp+=Math.min(texts,30)*3;var lr=lessonsRead().length;xp+=lr*5;
+  xp+=Math.min(texts,30)*3;var lr=lessonsRead().length;xp+=lr*5;var gl=guiaLidos().length;xp+=gl*5;
   var lv=0;for(var i=0;i<LEVELS.length;i++)if(xp>=LEVELS[i][0])lv=i;
   var nN=Object.keys(notes).length,five=['Doce','Salgado','Ácido','Amargo','Umami'].filter(function(n){return notes[n];}).length;
   var duel=Object.keys(vit).some(function(k){return Object.keys(vit[k]).length>=2;}),rep=Object.keys(cig).some(function(k){return cig[k]>=2;});
@@ -1608,6 +1614,7 @@ function journey(){
     B('missoes','Caçador de aromas','Cumprir 3 missões de aroma',missions,3),
     B('cronista','Cronista','Escrever a impressão final em 3 sessões',comments,3),
     B('estudioso','Estudioso','Ler 5 lições da Escola do charuto',lr,5),
+    B('leitor','Leitor de bolso','Ler os '+GUIDE.length+' tópicos do Guia de bolso',gl,GUIDE.length),
     B('constancia','Constância','Fumar em 4 semanas diferentes',Object.keys(weeks).length,4)];
   return {xp:xp,lv:lv,name:LEVELS[lv][1],next:LEVELS[lv+1]||null,floor:LEVELS[lv][0],badges:badges,on:badges.filter(function(b){return b.on;}).map(function(b){return b.id;})};
 }
@@ -1622,7 +1629,7 @@ function journeyHtml(){
   var j=journey(),pct=j.next?Math.round((j.xp-j.floor)/(j.next[0]-j.floor)*100):100;
   var h='<div class="panel"><h2>Sua jornada</h2><div class="lvl"><b>'+esc(j.name)+'</b><span class="num">'+j.xp+' pontos</span>'+(j.next?'<span class="faint">· faltam '+(j.next[0]-j.xp)+' para '+esc(j.next[1])+'</span>':'<span class="faint">· nível máximo</span>')+'</div>'+
     '<div class="xpbar" role="img" aria-label="'+pct+'% do nível"><i style="width:'+pct+'%"></i></div>'+
-    '<details class="terms"><summary>Como ganhar pontos</summary><div><p>Sessão concluída: 10. Cada terço com sabores marcados: 2. Foto da anilha: 3. Anotação escrita: 3. Missão de aroma cumprida: 5. Lição lida: 5.</p><p>Os pontos são calculados a partir do seu diário, então valem em qualquer aparelho em que o diário estiver.</p></div></details>'+
+    '<details class="terms"><summary>Como ganhar pontos</summary><div><p>Sessão concluída: 10. Cada terço com sabores marcados: 2. Foto da anilha: 3. Anotação escrita: 3. Missão de aroma cumprida: 5. Lição lida: 5. Tópico do Guia de bolso lido: 5.</p><p>Os pontos são calculados a partir do seu diário, então valem em qualquer aparelho em que o diário estiver.</p></div></details>'+
     '<h3>Conquistas <span class="num faint">'+j.on.length+'/'+j.badges.length+'</span></h3><div class="badges">'+j.badges.map(function(b){
       return '<div class="badge2'+(b.on?' on':'')+'"><span class="ic">'+(b.on?BADGE_ICON:LOCK_ICON)+'</span><div style="min-width:0"><b>'+esc(b.name)+'</b><span>'+esc(b.desc)+(b.on?'':' · '+b.cur+'/'+b.goal)+'</span></div></div>';}).join('')+'</div></div>';
   return h;
@@ -1696,6 +1703,13 @@ var GUIDE_ILLS=[
 var GUIDE_TOOL={0:'umidor',2:'corte',4:'ritmo'};
 /* Tópico do dia: dia do ano (1º de janeiro = 1) mod 7. */
 function guideOfDay(d){var y=d.getFullYear(),n=Math.round((new Date(y,d.getMonth(),d.getDate())-new Date(y,0,0))/86400000);return n%GUIDE.length;}
+/* Selo de lido (2.20.0): a chave do tópico vem do título (minúsculas, sem acento, hífen), e não da posição,
+   para um tópico novo ou uma troca de ordem no GUIDE não trocarem os selos. guiaLidosValidos fica só com as chaves
+   que existem hoje, sem repetição; o que não é lista vira []. */
+function guiaChave(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
+function guiaLidosValidos(l){if(Object.prototype.toString.call(l)!=='[object Array]')return [];var ok={},out=[],i;
+  for(i=0;i<GUIDE.length;i++)ok[guiaChave(GUIDE[i][0])]=1;
+  for(i=0;i<l.length;i++){var k=l[i];if(typeof k==='string'&&ok.hasOwnProperty(k)&&out.indexOf(k)<0)out.push(k);}return out;}
 /* @end:guia */
 var NOTE_COLOR={}; FAMILIES.forEach(function(f){f.notes.forEach(function(n){NOTE_COLOR[n]=f.color;});});
 var MOMENTS=['Pós-almoço','Entardecer','Fim de noite'];
@@ -2384,7 +2398,7 @@ function ritmoTick(){var c=Math.floor((Date.now()-ritmo.inicio)/(ritmo.periodo*1
 function ritmoStart(){ritmo.on=true;ritmo.inicio=Date.now();ritmo.ciclo=0;if(!ritmo.timer)ritmo.timer=setInterval(ritmoTick,250);requestWake();}
 function ritmoStop(){var era=ritmo.on||ritmo.timer;ritmo.on=false;if(ritmo.timer)clearInterval(ritmo.timer);ritmo.timer=null;if(era)releaseWake();}
 /* Ganchos de teste (tests/ui-guia.js). */
-window.__t={guideOfDay:guideOfDay,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
+window.__t={guideOfDay:guideOfDay,journey:function(){return journey();},guiaLidos:function(){return guiaLidos();},guiaChave:guiaChave,GUIDE:GUIDE,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
   cesta:function(v){if(v!==undefined)cesta=v;return cesta;},catalogItems:function(){return catalogItems();},
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
   /* Teste da roda: abre (ou fecha, com null) uma sessão só na memória e troca o gravador da sessão. */
@@ -2476,12 +2490,15 @@ function diarioInicioHtml(){if(!state.loaded)return '';
     (f?'<div class="imiss"><i style="background:'+f.color+'" aria-hidden="true"></i><span><b>'+(done().length?'Missão da próxima sessão:':'Missão da primeira sessão:')+'</b> '+esc(f.label)+'</span></div>':'')+'</section>';}
 var LIVRO_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5z"></path><path d="M12 6.5v13"></path></svg>';
 /* Guia de bolso na Início: a dica do dia em destaque e os outros 6 tópicos, a partir do dia seguinte, em grade de 2 colunas. */
-function guiaInicioHtml(){var d=guideOfDay(new Date()),n=GUIDE.length,g=GUIDE[d],tool=GUIDE_TOOL[d];
-  var h='<section class="isec ginicio" aria-labelledby="gb-t"><div class="isec-h"><span class="ico">'+LIVRO_ICON+'</span><div class="tt"><h2 id="gb-t">Guia de bolso</h2><span>'+n+' tópicos para antes e durante a sessão</span></div></div>'+
-    '<button type="button" class="gcard today" data-act="guia" data-id="'+d+'">'+GUIDE_ILLS[d]+'<span class="gbody"><span class="gtags"><span class="gtag hot">Dica do dia</span>'+(tool?'<span class="gtag">Ferramenta</span>':'')+'</span>'+
+/* Selo de lido (2.20.0): "Lido" com o visto no cartão lido, "5 pts" no que falta; o cabeçalho conta os lidos. */
+var VISTO_ICON='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>';
+function guiaSelo(i,lid){return lid[guiaChave(GUIDE[i][0])]?'<span class="gtag lido">'+VISTO_ICON+'Lido</span>':'<span class="gtag">5 pts</span>';}
+function guiaInicioHtml(){var d=guideOfDay(new Date()),n=GUIDE.length,g=GUIDE[d],tool=GUIDE_TOOL[d],gl=guiaLidos(),lid={};gl.forEach(function(k){lid[k]=1;});
+  var h='<section class="isec ginicio" aria-labelledby="gb-t"><div class="isec-h"><span class="ico">'+LIVRO_ICON+'</span><div class="tt"><h2 id="gb-t">Guia de bolso</h2><span>'+n+(gl.length?' tópicos · '+gl.length+(gl.length===1?' lido':' lidos'):' tópicos para antes e durante a sessão')+'</span></div></div>'+
+    '<button type="button" class="gcard today" data-act="guia" data-id="'+d+'">'+GUIDE_ILLS[d]+'<span class="gbody"><span class="gtags"><span class="gtag hot">Dica do dia</span>'+(tool?'<span class="gtag">Ferramenta</span>':'')+guiaSelo(d,lid)+'</span>'+
     '<span class="gtitle">'+esc(g[0])+'</span><span class="grule">'+esc(g[2])+'</span><span class="gmore">'+(tool?'Abrir e usar a ferramenta':'Ler o tópico')+'</span></span></button><div class="ggrid">';
   for(var k=1;k<n;k++){var i=(d+k)%n,x=GUIDE[i];
-    h+='<button type="button" class="gcard" data-act="guia" data-id="'+i+'">'+GUIDE_ILLS[i]+'<span class="gtitle">'+esc(x[0])+'</span><span class="grule">'+esc(x[2])+'</span>'+(GUIDE_TOOL[i]?'<span class="gtag">Ferramenta</span>':'')+'</button>';}
+    h+='<button type="button" class="gcard" data-act="guia" data-id="'+i+'">'+GUIDE_ILLS[i]+'<span class="gtitle">'+esc(x[0])+'</span><span class="grule">'+esc(x[2])+'</span><span class="gtags">'+guiaSelo(i,lid)+(GUIDE_TOOL[i]?'<span class="gtag">Ferramenta</span>':'')+'</span></button>';}
   return h+'</div><p class="faint gsrc">Adaptado de O Guia Definitivo do Charuto, de Johny Oliveira.</p></section>';}
 /* Fumando agora (2.18.0), entre o herói e o Clube: membro ativo e com a fase 3. A sua sessão ao vivo vem primeiro, como "Você",
    sem botões; as dos outros, com Brindar e Comentar (campo de 1 linha, até 140 letras). A lista vem de carregarVivos (aoVivoTick). */
@@ -3179,8 +3196,8 @@ document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-act]');if(!b)return;
   var act=b.getAttribute('data-act'),id=b.getAttribute('data-id'),val=b.getAttribute('data-val'),field=b.getAttribute('data-field');
   switch(act){
-    case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; render(); window.scrollTo(0,0); break;
-    case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; render(); window.scrollTo(0,0); break;
+    case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
+    case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'estudo-abrir': {var eA=estudoGet();eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'estudo-voltar': {var eV=estudoGet(),dV=eV.de||{};eV.dim=null;desenharEstudoFolha();state.view='home';state.tab=dV.tab||'acervo';state.acvFilter=dV.acvFilter||'todos';render();window.scrollTo(0,dV.scroll||0);break;}
     case 'estudo-dim': {var eD=estudoGet();eD.dim=id;eD.dq='';desenharEstudoFolha('.ifx');break;}
