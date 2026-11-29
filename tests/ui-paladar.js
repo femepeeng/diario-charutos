@@ -98,8 +98,35 @@
     var sv = q('#mandala svg'), esc = sv.getScreenCTM().a, rots = qa('#mandala .mand-lab');
     check('rótulos das pétalas com 11 px reais ou mais (' + (rots.length ? (parseFloat(getComputedStyle(rots[0]).fontSize) * esc).toFixed(1) : '?') + ' px)',
       rots.length > 0 && rots.every(function (l) { return parseFloat(getComputedStyle(l).fontSize) * esc >= 10.95; }));
+    /* Centro: texto de 11 px reais ou mais e dentro do círculo central (os 4 cantos da caixa do texto), para cada família como dominante. */
+    function hubFora() {
+      var sv0 = q('#mandala svg'), c = sv0.querySelector('.hub'), cr = c.getBoundingClientRect(), cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2, rad = cr.width / 2, ruins = [];
+      qa('#mandala .mand-hub').forEach(function (t) {
+        var b = t.getBoundingClientRect(), px = parseFloat(getComputedStyle(t).fontSize) * sv0.getScreenCTM().a;
+        var cantos = [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]];
+        var maior = Math.max.apply(null, cantos.map(function (p) { return Math.sqrt(Math.pow(p[0] - cx, 2) + Math.pow(p[1] - cy, 2)); }));
+        if (px < 10.95 || maior > rad + 0.5) ruins.push(t.textContent + ' (' + px.toFixed(1) + ' px, canto a ' + maior.toFixed(1) + ' de ' + rad.toFixed(1) + ')');
+      });
+      return ruins;
+    }
+    var sesFalsas = S.sessions;
+    var hubTxt = qa('#mandala .mand-hub').map(function (t) { return t.textContent; }).join('/');
+    var hubRuins = hubFora();
+    check('texto do centro com 11 px reais ou mais e dentro do círculo (' + hubTxt + ')', qa('#mandala .mand-hub').length > 0 && hubRuins.length === 0);
+    var famRuins = [];
+    /* Uma nota de cada família (frutas, flores, plantas, especiarias, terra, madeira, tostados, cacau, castanhas, doces, boca); cada uma é dominante com a seguinte em segundo. */
+    var UMA = ['Cítrico', 'Floral', 'Feno', 'Canela', 'Couro', 'Cedro', 'Tostado', 'Cacau', 'Amêndoa', 'Mel', 'Salgado'];
+    for (var fi = 0; fi < UMA.length; fi++) {
+      var n1 = UMA[fi], n2 = UMA[(fi + 1) % UMA.length];
+      S.sessions = [ses('ui-h1', 'Charuto Teste', 8, [n1, n2], 'Reto', '2026-11-01T20:00:00Z'), ses('ui-h2', 'Charuto Teste', 7, [n1, n2], 'Reto', '2026-11-02T20:00:00Z'),
+        ses('ui-h3', 'Charuto Teste', 7, [n1], 'Reto', '2026-11-03T20:00:00Z')];
+      __t.render(); await wait(60);
+      hubFora().forEach(function (m) { famRuins.push(n1 + '+' + n2 + ': ' + m); });
+    }
+    check('o centro cabe com cada uma das 11 famílias como dominante' + (famRuins.length ? ' [' + famRuins.slice(0, 3).join('; ') + ']' : ''), famRuins.length === 0);
+    S.sessions = sesFalsas; __t.render(); await wait(80);
     click(q('[data-act="mandala-n"][data-id="16"]')); await wait(100);
-    var rs = q('#mandala svg').getBoundingClientRect();
+    var rs =q('#mandala svg').getBoundingClientRect();
     var fora16 = qa('#mandala .mand-lab').filter(function (t) { var b = t.getBoundingClientRect(); return b.left < rs.left - 0.5 || b.right > rs.right + 0.5 || b.top < rs.top - 0.5 || b.bottom > rs.bottom + 0.5; });
     check('com 16 pétalas nenhum rótulo sai do SVG e não há rolagem horizontal', fora16.length === 0 && document.documentElement.scrollWidth <= innerWidth);
     click(q('[data-act="mandala-n"][data-id="12"]')); await wait(100);

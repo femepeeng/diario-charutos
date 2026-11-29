@@ -58,7 +58,7 @@ function announce(antes, depois) { T.anuncios.push([antes, depois]); }
 function app(putRec, loadAll) {
   const sb = { OPT: { putRec, loadAll } };
   vm.createContext(sb);
-  vm.runInContext(pick('base').concat(pick('curadoria'), pick('cesta')).join('\n') + '\n' + APP + '\n' + DUBLES, sb);
+  vm.runInContext(pick('base').concat(pick('curadoria'), pick('cesta'), pick('guia')).join('\n') + '\n' + APP + '\n' + DUBLES, sb);
   return sb;
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -310,6 +310,13 @@ test('sessionRow envia cut; sem cut no registro vai null; com cutMissing a chave
   assert.strictEqual(sb.sessionRow(SESS, 'u2').cut, null, 'sessão sem cut: a chave precisa ir (lote com as mesmas chaves)');
   sb.cloud.cutMissing = true;
   assert.ok(!('cut' in sb.sessionRow(Object.assign({}, SESS, { cut: 'Em V' }), 'u2')), 'com a fase 4 ausente, cut não vai');
+});
+test('sessionRow só envia corte da lista (CORTES): fora dela vai null, para não derrubar o lote no limite do banco', async () => {
+  const sb = app(() => Promise.resolve());
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { cut: 'Diagonal' }), 'u2').cut, 'Diagonal');
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { cut: 'x'.repeat(25) }), 'u2').cut, null, 'corte de 25 letras subiu');
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { cut: 'Qualquer' }), 'u2').cut, null);
+  assert.strictEqual(sb.sessionRow(Object.assign({}, SESS, { cut: '' }), 'u2').cut, null);
 });
 test('rowToSession lê cut; sem a coluna vira vazio', async () => {
   const sb = app(() => Promise.resolve());

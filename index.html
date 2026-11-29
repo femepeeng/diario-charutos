@@ -320,7 +320,7 @@ legend{font-weight:600; font-size:15px; padding:0; margin-bottom:10px}
 .mandala-svg g:focus-visible .hit{stroke:var(--ember); stroke-width:1.5; stroke-opacity:.5}
 .mandala-svg .mand-lab{fill:var(--fg); font-family:var(--f-body); font-size:14.6px; font-weight:500; pointer-events:none}
 .mandala-svg .on .mand-lab{font-weight:700}
-.mandala-svg .mand-hub{font-family:var(--f-display); font-weight:700; font-size:9px; fill:var(--fg); pointer-events:none}
+.mandala-svg .mand-hub{font-family:var(--f-display); font-weight:600; font-size:14.4px; letter-spacing:-.02em; fill:var(--fg); pointer-events:none}
 .mandala-lista .opt{min-height:44px}
 .mandala-lista .opt[aria-pressed="true"] .faint{color:inherit}
 .mandala-ins{margin:0}
@@ -794,7 +794,7 @@ function perfilGustativo(sessions,opt){
   if(fams.length){var dom=fams.slice(0,2);
     ins.push('Seu paladar puxa para '+mandalaLista(dom.map(function(f){return f.short||f.label;}))+': '+dom.reduce(function(a,f){return a+f.pct;},0)+'% das notas que você marca.');}
   if(total){if(tipos.aroma>=60)ins.push(tipos.aroma+'% do que você registra é aroma, sentido pelo nariz: o retrohale é o que mais revela o seu charuto.');
-    else if(tipos.gosto+tipos.sensacao>=50)ins.push((tipos.gosto+tipos.sensacao)+'% do que você registra é gosto ou sensação na boca, mais do que aroma.');}
+    else if(tipos.gosto+tipos.sensacao>50)ins.push((tipos.gosto+tipos.sensacao)+'% do que você registra é gosto ou sensação na boca, mais do que aroma.');}
   if(terco)ins.push('No último terço aparecem mais notas de '+famById(terco.fam).short+' (+'+(terco.para-terco.de)+' pontos em relação ao primeiro).');
   var bom=null;top.forEach(function(x){if(x.c>=2&&x.avg!=null&&mean!=null&&x.avg>=mean+0.5&&(!bom||x.avg>bom.avg))bom=x;});
   if(bom)ins.push('A nota '+bom.n+' acompanha as suas melhores sessões: média '+mandalaNum(bom.avg)+' em '+bom.c+' sessões, contra '+mandalaNum(mean)+' no geral.');
@@ -806,24 +806,25 @@ function perfilGustativo(sessions,opt){
 var MANDALA={r0:44,len:60,rot:108,anel0:32,anel1:40,hub:30,hit0:40,hit1:124};
 /* Rótulo da pétala: 8 letras com "…" (a fonte é grande para dar 11 px reais a 360 px; o nome inteiro está na lista de chips). */
 function mandalaRotulo(t){t=String(t);return t.length>8?t.slice(0,7)+'…':t;}
-function mandalaCurto(t){t=String(t);return t.length>12?t.slice(0,11)+'…':t;}
+/* Centro: uma linha só, com a família dominante (o círculo tem 60 unidades de largura; 7 letras cabem, mais que isso vira 5 + "…"). */
+function mandalaCurto(t){t=String(t);return t.length>7?t.slice(0,5)+'…':t;}
 function mandalaSvg(p,o){o=o||{};var top=(p&&p.top)||[],N=top.length,h='<svg class="roda-svg mandala-svg" viewBox="-190 -125 380 250" role="group" aria-label="Mandala de sabores: as notas que você mais marca">';
   var cmax=0,i;top.forEach(function(x){if(x.c>cmax)cmax=x.c;});
   /* Anel das famílias: arcos pela parte de cada uma, do topo no sentido horário. */
   var fams=(p&&p.fams)||[],a=0;
   fams.forEach(function(f){var d=360*f.pct/100;if(d<=0)return;if(d>359.9)d=359.9;
     h+='<path d="'+rodaArc(MANDALA.anel0,MANDALA.anel1,a,a+d)+'" fill="'+esc(f.color)+'"><title>'+esc(f.label)+' '+f.pct+'%</title></path>';a+=d;});
-  /* Centro: as duas famílias dominantes, em 2 linhas. */
-  var d1=fams[0]?(fams[0].short||fams[0].label):'',d2=fams[1]?(fams[1].short||fams[1].label):'';
-  h+='<g aria-hidden="true"><circle class="hub" r="'+MANDALA.hub+'"/><text class="mand-hub" text-anchor="middle" y="'+(d2?-2:3)+'">'+esc(mandalaCurto(d1))+'</text>'+
-    (d2?'<text class="mand-hub" text-anchor="middle" y="9">'+esc(mandalaCurto(d2))+'</text>':'')+'</g>';
+  /* Centro: a família dominante, em uma linha (as duas primeiras estão na 1ª leitura). */
+  var d1=fams[0]?(fams[0].short||fams[0].label):'';
+  h+='<g aria-hidden="true"><circle class="hub" r="'+MANDALA.hub+'"/>'+(d1?'<text class="mand-hub" text-anchor="middle" y="0" dominant-baseline="central">'+esc(mandalaCurto(d1))+'</text>':'')+'</g>';
   var step=N?360/N:360;
   top.forEach(function(x,k){var ang=k*step,f=famById(x.fam),cor=f?f.color:'#999',on=o.sel===x.n,L=MANDALA.len*(cmax?0.28+0.72*x.c/cmax:0),
-      r1=MANDALA.r0+Math.max(L,8),w=Math.min(15,(MANDALA.r0+L*0.35)*Math.sin(step*Math.PI/360)),rm=MANDALA.r0+(r1-MANDALA.r0)*0.3,rn=MANDALA.r0+(r1-MANDALA.r0)*0.72;
+      r1=MANDALA.r0+Math.max(L,8),w=Math.min(15,(MANDALA.r0+L*0.35)*Math.sin(Math.min(step,180)*Math.PI/360)),rm=MANDALA.r0+(r1-MANDALA.r0)*0.3,rn=MANDALA.r0+(r1-MANDALA.r0)*0.72;
     var sn=Math.sin(ang*Math.PI/180),pos=rodaPt(MANDALA.rot,ang),anc=sn>0.25?'start':sn<-0.25?'end':'middle';
     var dx=anc==='start'?3:anc==='end'?-3:0;
     h+='<g'+(on?' class="on"':'')+' role="button" tabindex="0" data-act="mandala-nota" data-v="'+esc(x.n)+'" aria-pressed="'+on+'" aria-label="'+esc(x.n)+': '+x.c+(x.c===1?' sessão':' sessões')+'">';
-    h+='<path class="hit" d="'+rodaArc(MANDALA.hit0,MANDALA.hit1,ang-step/2,ang+step/2)+'" fill="currentColor" fill-opacity="0"/>';
+    /* Com uma só nota a fatia é o anel inteiro (duas metades): um arco de 360° começa e termina no mesmo ponto e some. */
+    h+='<path class="hit" d="'+(N===1?rodaArc(MANDALA.hit0,MANDALA.hit1,ang-180,ang)+rodaArc(MANDALA.hit0,MANDALA.hit1,ang,ang+180):rodaArc(MANDALA.hit0,MANDALA.hit1,ang-step/2,ang+step/2))+'" fill="currentColor" fill-opacity="0"/>';
     h+='<path class="pet" transform="rotate('+rodaR2(ang-90)+')" d="M'+MANDALA.r0+' 0C'+rodaR2(rm)+' '+rodaR2(-w)+' '+rodaR2(rn)+' '+rodaR2(-w)+' '+rodaR2(r1)+' 0C'+rodaR2(rn)+' '+rodaR2(w)+' '+rodaR2(rm)+' '+rodaR2(w)+' '+MANDALA.r0+' 0Z" fill="'+esc(cor)+'" fill-opacity="'+(on?1:0.82)+'"/>';
     h+='<text class="mand-lab" text-anchor="'+anc+'" x="'+rodaR2(pos[0]+dx)+'" y="'+rodaR2(pos[1])+'" dominant-baseline="central">'+esc(mandalaRotulo(x.n))+'</text></g>';});
   return h+'</svg>';}
@@ -2155,7 +2156,7 @@ function sessionRow(s,u){var r={owner_id:u,local_id:s.id,cigar_local_id:nz(s.cig
   strength:s.strength||null,burn:nz(s.burn),draw:nz(s.draw),feel:nz(s.feel),rating:typeof s.rating==='number'?s.rating:null,rebuy:nz(s.rebuy),comment:nz(s.comment),
   duration_min:s.durationMin||null,timer:s.timer||null,band_photo:nz(s.bandId),client_updated_at:stamp(s),updated_at:new Date().toISOString()};
   if(!cloud.liveMissing)r.live=s.live===true&&r.status!=='concluida';
-  if(!cloud.cutMissing)r.cut=nz(s.cut); /* fase 4 (2.21.0): idem, a chave vai em toda linha do lote */
+  if(!cloud.cutMissing)r.cut=CORTES.indexOf(s.cut)>=0?s.cut:null; /* fase 4 (2.21.0): idem, a chave vai em toda linha do lote */
   return r;}
 function rowToSession(r){var t=r.client_updated_at||Date.now();var s={id:r.local_id,cigarId:r.cigar_local_id||'',cigarName:r.cigar_name,status:r.status,visibility:r.visibility,
   createdAt:r.started_at||new Date(t).toISOString(),endedAt:r.ended_at||null,moment:r.moment||'',drink:r.drink||'',
@@ -3370,7 +3371,7 @@ document.addEventListener('click',function(ev){
     case 'inicio-abrir': abrirFolha(id); break;
     case 'inicio-fechar': fecharFolha(); break;
     case 'inicio-aba': {var ab=b.getAttribute('data-v');if(ab!==state.inicioAba){state.inicioAba=ab;state.inicioEscolha=null;state.inicioCorte='';state.inicioCorteSug=false;}desenharFolha('[data-act="inicio-aba"][data-v="'+ab+'"]');break;}
-    case 'inicio-escolher': state.inicioEscolha=id; state.inicioCorte=corteSugerido(cigarById(id)); state.inicioCorteSug=!!state.inicioCorte; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
+    case 'inicio-escolher': if(id!==state.inicioEscolha){state.inicioCorte=corteSugerido(cigarById(id)); state.inicioCorteSug=!!state.inicioCorte;} state.inicioEscolha=id; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
     case 'inicio-momento': {var mv=b.getAttribute('data-v');state.inicioMomento=state.inicioMomento===mv?'':mv;desenharFolha('[data-act="inicio-momento"][data-v="'+mv+'"]');break;}
     case 'inicio-corte': {var cv=b.getAttribute('data-v');state.inicioCorte=state.inicioCorte===cv?'':cv;state.inicioCorteSug=false;desenharFolha('[data-act="inicio-corte"][data-v="'+cv+'"]');break;}
     case 'inicio-comecar': {if(!inicioPodeComecar())break;var cc=state.inicioAba==='avulso'?{id:'',name:String(state.inicioAvulso).trim()}:cigarById(state.inicioEscolha),mo=state.inicioMomento;

@@ -135,6 +135,11 @@
     check('tocar na opção marcada desmarca (e some a dica)', marcado() === '' && !dica());
     click(q('#inicio-folha [data-act="inicio-corte"][data-v="Em V"]')); await wait(60);
     check('escolher outra opção troca a marca e some a dica', marcado() === 'Em V' && !dica());
+    click(q('[data-act="inicio-escolher"][data-id="ui-a"]')); await wait(60);
+    check('tocar de novo no charuto já escolhido mantém o corte marcado à mão (Em V)', marcado() === 'Em V' && !dica());
+    click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
+    check('trocar para outro charuto volta à sugestão pela bitola (Diagonal)', marcado() === 'Diagonal' && dica());
+    click(q('#inicio-folha [data-act="inicio-corte"][data-v="Em V"]')); await wait(60);
     click(q('[data-act="inicio-aba"][data-v="avulso"]')); await wait(60);
     digitar(q('#inicio-avulso'), 'Robusto da casa'); await wait(40);
     check('o Avulso vem sem marcação', marcado() === '' && !dica());

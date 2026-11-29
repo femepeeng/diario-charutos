@@ -331,6 +331,26 @@ test('mandalaSvg: svg com viewBox, uma pétala por item, aria-label', () => {
   assert.strictEqual(rot.length, p.top.length);
   assert.ok(/aria-label="Cedro: 3 sessões/.test(s), s.slice(0, 600));
 });
+test('perfil: no empate de 50% entre gosto/sensação e aroma não diz "mais do que aroma"', () => {
+  const p = plain(X.perfilGustativo([cs(['Doce', 'Cedro'], [], [], 5)], {}));
+  assert.strictEqual(p.tipos.aroma, 50); assert.strictEqual(p.tipos.gosto + p.tipos.sensacao, 50);
+  assert.ok(!p.insights.some(t => /mais do que aroma/.test(t)), p.insights.join('|'));
+  const q = plain(X.perfilGustativo([cs(['Doce', 'Salgado', 'Cedro'], [], [], 5)], {}));
+  assert.ok(q.insights.some(t => /mais do que aroma/.test(t)), 'sem a frase com 67% de gosto: ' + q.insights.join('|'));
+});
+test('mandalaSvg: com uma só nota a pétala tem largura e a fatia tem área (não degenera)', () => {
+  const p = X.perfilGustativo([cs(['Cedro'], [], [], 8), cs(['Cedro'], [], [], 7)], {});
+  assert.strictEqual(p.top.length, 1);
+  const s = X.mandalaSvg(p, {});
+  assert.strictEqual((s.match(/data-act="mandala-nota"/g) || []).length, 1);
+  const pet = s.match(/class="pet" transform="[^"]*" d="([^"]+)"/)[1];
+  const nums = pet.match(/-?\d+(\.\d+)?/g).map(Number);
+  /* M r0 0 C rm -w rn -w r1 0 C rn w rm w r0 0 Z: os controles precisam sair do eixo (w > 0) */
+  assert.ok(Math.abs(nums[3]) > 1, 'pétala sem largura: ' + pet);
+  const hit = s.match(/class="hit" d="([^"]+)"/)[1];
+  const arcos = (hit.match(/A/g) || []).length;
+  assert.ok(arcos >= 4, 'a fatia não tem os 2 arcos do anel inteiro (arcos=' + arcos + '): ' + hit);
+});
 test('mandalaSvg: sel marca a pétala com a classe on', () => {
   const p = X.perfilGustativo(tres(), {}), s = X.mandalaSvg(p, { sel: 'Cacau' });
   const ons = s.match(/<g class="[^"]*\bon\b[^"]*"[^>]*data-act="mandala-nota"[^>]*>/g) || [];
