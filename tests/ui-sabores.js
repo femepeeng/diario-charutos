@@ -33,7 +33,7 @@
     var fsCorte = qa('fieldset').filter(function (f) { var l = f.querySelector('legend'); return !!l && l.textContent.trim() === 'Corte'; })[0];
     function cortes() { return qa('[data-act="set"][data-field="cut"]'); }
     check('a tela da sessão tem o fieldset "Corte" ao lado do Momento, com 5 opções de 44 px',
-      !!fsCorte && cortes().length === 5 && cortes().map(function (b) { return b.textContent.trim(); }).join('|') === 'Reto|Diagonal|Em V|Furador (punch)|Outro' &&
+      !!fsCorte && cortes().length === 5 && cortes().map(function (b) { return b.textContent.trim(); }).join('|') === 'Reto (guilhotina)|Diagonal|Em V|Furador (punch)|Outro' &&
       cortes().every(function (b) { return b.getBoundingClientRect().height >= 43.5; }) &&
       !!q('[data-act="set"][data-field="moment"]') && fsCorte.parentNode === q('[data-act="set"][data-field="moment"]').closest('fieldset').parentNode);
     var gravC = nGrav;

@@ -125,7 +125,7 @@
     var fsC = qa('#inicio-folha fieldset').filter(function (f) { var l = f.querySelector('legend'); return !!l && txt(l) === 'Corte'; })[0];
     check('a folha tem o fieldset "Corte" com 5 opções de 44 px, e sem marcação de início',
       !!fsC && cortes().length === 5 && cortes().every(function (b) { return alto(b); }) && marcado() === '' && !dica() &&
-      cortes().map(function (b) { return txt(b); }).join('|') === 'Reto|Diagonal|Em V|Furador (punch)|Outro' &&
+      cortes().map(function (b) { return txt(b); }).join('|') === 'Reto (guilhotina)|Diagonal|Em V|Furador (punch)|Outro' &&
       depois('#inicio-folha [data-act="inicio-momento"]', '#inicio-folha [data-act="inicio-corte"]'));
     click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
     check('escolher um charuto figurado marca Diagonal e mostra "Sugerido pela bitola"', marcado() === 'Diagonal' && dica());

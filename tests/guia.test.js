@@ -165,12 +165,12 @@ test('corteSugerido: figurado Diagonal, parejo Reto, sem dados vazio', () => {
   assert.strictEqual(X.corteSugerido(null), '');
   assert.strictEqual(X.corteSugerido({ name: '  ', vitola: '' }), '');
 });
-test('corteLabel: Furador (punch); vazio continua vazio; os outros iguais', () => {
+test('corteLabel: Furador (punch); vazio continua vazio; Reto (guilhotina); os outros iguais', () => {
   assert.strictEqual(typeof X.corteLabel, 'function', 'corteLabel fora do bloco @pure:guia');
   assert.strictEqual(X.corteLabel('Furador'), 'Furador (punch)');
   assert.strictEqual(X.corteLabel(''), '');
   assert.strictEqual(X.corteLabel('Em V'), 'Em V');
-  assert.strictEqual(X.corteLabel('Reto'), 'Reto');
+  assert.strictEqual(X.corteLabel('Reto'), 'Reto (guilhotina)');
 });
 
 test('corteNotas: nota média por corte, só cortes com 2+ sessões com nota, e só se houver 2+ cortes assim', () => {

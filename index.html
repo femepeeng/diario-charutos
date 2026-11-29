@@ -808,7 +808,7 @@ function cutTipOf(c){var t=String(((c&&c.name)||'')+' '+((c&&c.vitola)||''));
   return 'Parejo: corte reto com guilhotina de lâmina dupla, no máximo 2 a 3 mm da cabeça, sem passar da tampa.';}
 /* Tipo de corte da sessão (2.21.0): o valor guardado em s.cut é o rótulo curto; vazio = não informado. */
 var CORTES=['Reto','Diagonal','Em V','Furador','Outro'];
-function corteLabel(v){return v==='Furador'?'Furador (punch)':String(v||'');}
+function corteLabel(v){return v==='Furador'?'Furador (punch)':v==='Reto'?'Reto (guilhotina)':String(v||'');}
 /* Corte que o Guia recomenda para o charuto (mesma regra do cutTipOf); sem nome e sem bitola, não sugere. */
 function corteSugerido(c){var t=String(((c&&c.name)||'')+' '+((c&&c.vitola)||'')).replace(/^\s+|\s+$/g,'');
   if(!t)return '';return FIGURADO_RE.test(t)?'Diagonal':'Reto';}
