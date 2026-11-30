@@ -179,7 +179,7 @@ test('busca com o nome de marca como se escreve no Brasil: "romeu e julieta" e "
 test('desempenho: estudoItens + filtro + facetas das 12 dimensões sobre os itens reais em menos de 150 ms', () => {
   need('estudoItens'); need('estudoFiltra'); need('estudoFacetas');
   const itens = X.catalogItems();
-  assert.ok(itens.length > 1200, 'catálogo real carregado');
+  assert.ok(itens.length > 1300, 'catálogo real carregado: ' + itens.length); // o tamanho vem do catalogItems(), sem número fixo
   const t0 = Date.now();
   const l = X.estudoItens(itens, [], []);
   const F = { pais: ['Cuba', 'Nicarágua'], forca: ['4', '5'] };

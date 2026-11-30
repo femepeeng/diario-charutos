@@ -315,6 +315,52 @@ test('2.19.0: Cohiba Short é 83 mm x ring 26 (não ring 65)', () => {
   assert.strictEqual(c.fmt, 'Cigarrilha / Panetela curta');
 });
 
+// ---- 2.22.0: validação do catálogo com uma segunda fonte. Preencher, nunca sobrescrever ----
+// A foto de antes (tests/fixtures/catalogo-2.21.json) guarda, por id antigo: [nome, país da linha, bitola, força, capa, dígito do CAT_FV].
+const FOTO = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'catalogo-2.21.json'), 'utf8'));
+test('2.22.0: nenhum item antigo perdeu ou trocou país, bitola, força, capa ou força de varejo (só vazio vira preenchido)', () => {
+  need('CAT_FV');
+  const it = {}; X.catalogItems().forEach(i => { it[i.id] = i; });
+  const ids = Object.keys(FOTO);
+  assert.strictEqual(ids.length, 1287, 'a foto de antes tem 1287 itens');
+  const erros = [];
+  ids.forEach(id => {
+    const [nome, pais, bit, forca, capa, fv] = FOTO[id], i = it[id];
+    if (!i) { erros.push(id + ' sumiu'); return; }
+    if (i.name !== nome) erros.push(id + ' mudou de nome: ' + nome + ' -> ' + i.name);
+    const fvAgora = (X.CAT_FV[i.line] || '').charAt(+id.slice(i.line.length + 1)) || '0';
+    [['país', pais, i.country || ''], ['bitola', bit, i.bitola || ''], ['força', forca, i.strength == null ? null : i.strength], ['capa', capa, i.wrapper || ''], ['força de varejo', fv, fvAgora]]
+      .forEach(([campo, antes, agora]) => {
+        const vazio = antes === '' || antes === null || antes === '0';
+        if (!vazio && antes !== agora) erros.push(id + ' ' + campo + ': ' + JSON.stringify(antes) + ' -> ' + JSON.stringify(agora));
+      });
+  });
+  assert.deepStrictEqual(erros, [], erros.slice(0, 8).join('\n       '));
+});
+test('2.22.0: tamanho do catálogo: 108 charutos novos no fim, 6 linhas novas no fim, ids de antes intactos', () => {
+  const it = X.catalogItems(), lines = Object.keys(X.CAT_LINES), antigos = Object.keys(FOTO);
+  assert.strictEqual(it.length, 1287 + 108, 'total: ' + it.length);
+  assert.strictEqual(lines.length, 187 + 6, 'linhas: ' + lines.length);
+  // Os ids de antes continuam sendo os primeiros de cada linha: o que é novo só entra no fim dela.
+  const porLinha = {}; antigos.forEach(id => { const l = id.replace(/-\d+$/, ''); porLinha[l] = (porLinha[l] || 0) + 1; });
+  Object.keys(porLinha).forEach(l => {
+    for (let k = 0; k < porLinha[l]; k++) assert.ok(FOTO[l + '-' + k], l + '-' + k + ' não é um id antigo na posição de antes');
+  });
+  const novos = it.filter(i => !FOTO[i.id]);
+  assert.strictEqual(novos.length, 108);
+  // As 6 linhas novas são as últimas do CAT_LINES e só têm itens novos.
+  lines.slice(-6).forEach(l => assert.ok(X.CAT_ITEMS[l].length > 0 && X.CAT_ITEMS[l].every((_, k) => !FOTO[l + '-' + k]), l));
+});
+test('2.22.0: contagens depois do enriquecimento (país, bitola e força de varejo)', () => {
+  const it = X.catalogItems();
+  assert.strictEqual(it.filter(i => i.country).length, 1100, 'com país');
+  assert.strictEqual(it.filter(i => !i.bitola).length, 121, 'sem bitola');
+  assert.strictEqual(it.filter(i => i.forcaVarejo != null).length, 1073, 'com força de varejo');
+  assert.strictEqual(it.filter(i => FOTO[i.id] && !FOTO[i.id][1] && i.country).length, 140, 'itens antigos que ganharam país');
+  assert.strictEqual(it.filter(i => FOTO[i.id] && !FOTO[i.id][2] && i.bitola).length, 6, 'itens antigos que ganharam bitola');
+  assert.strictEqual(it.filter(i => FOTO[i.id] && FOTO[i.id][5] === '0' && i.forcaVarejo != null).length, 74, 'itens antigos que ganharam força de varejo');
+});
+
 // ---- 2.12.1 ----
 test('bloco curadoria sem caracteres combinantes crus (o regex de acento usa escapes)', () => {
   const combinante = new RegExp('[' + String.fromCharCode(0x300) + '-' + String.fromCharCode(0x36f) + ']');
