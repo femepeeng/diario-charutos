@@ -105,7 +105,7 @@
     check('os desenhos do quadro não emitem id', qa('#regua-vitolas [id]').length === 0 && qa('#regua-formas [id]').length === 0);
     check('a fileira é uma região rolável com aria-label e foco por teclado', !!fil && fil.getAttribute('aria-label') === 'Quadro dos tamanhos, deslize para ver todos' && fil.getAttribute('tabindex') === '0' && getComputedStyle(fil).overflowX === 'auto');
     var cabe = fil.scrollWidth <= fil.clientWidth + 1, dica = q('#regua-dica');
-    check('a fileira desliza dentro do painel (mais larga que o painel a ' + innerWidth + ' px) e a página não rola na horizontal', (cabe || fil.scrollWidth > fil.clientWidth) && fil.getBoundingClientRect().right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth);
+    check('a fileira desliza dentro do painel (mais larga que o painel a ' + innerWidth + ' px) e a página não rola na horizontal', (innerWidth > 480 || !cabe) && fil.getBoundingClientRect().right <= innerWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth);
     check('a dica "deslize →" aparece enquanto há mais à direita', !!dica && /deslize →/.test(dica.textContent) && (cabe ? dica.hidden : !dica.hidden));
     if (!cabe) {
       fil.scrollLeft = fil.scrollWidth; fil.dispatchEvent(new Event('scroll')); await wait(120); // com o painel oculto o navegador não dispara o scroll sozinho
