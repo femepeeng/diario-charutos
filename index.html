@@ -1596,6 +1596,151 @@ function estudoSemFiltro(lista,filtros,q){var toks=estudoToks(q),out=[];
       var n=0;lista.forEach(function(x){if(estudoCasa(x,f,toks,''))n++;});out.push({dim:D.id,v:v,n:n});});});
   return out;}
 /* @end:catalogo */
+/* ===== Régua de bitola (2.23.0): conversões, silhueta, corte, mapa e busca; só texto SVG e contas, sem DOM ===== */
+/* @pure:regua */
+var REGUA_LIM={lenMin:76,lenMax:241,ringMin:26,ringMax:70};
+/* [chip, vitola de galera, comprimento mm, ring, forma, fonte]; fonte: habanos (Habanos S.A.), fabrica (tabela de nomes de fábrica) ou mercado (medida comum, sem fonte). */
+var REGUA_VITOLAS=[
+  ['Petit Corona','Mareva',129,42,'parejo','habanos'],
+  ['Corona','Corona',142,42,'parejo','habanos'],
+  ['Coronas Gordas','Coronas Gordas',143,46,'parejo','fabrica'],
+  ['Robusto','Robustos',124,50,'parejo','habanos'],
+  ['Toro','medida comum de mercado',152,50,'parejo','mercado'],
+  ['Churchill','Julieta Nº 2',178,47,'parejo','habanos'],
+  ['Cervantes','Cervantes',165,42,'parejo','fabrica'],
+  ['Lancero','Laguito Nº 1',192,38,'parejo','habanos'],
+  ['Laguito Nº 2','Laguito Nº 2',152,38,'parejo','fabrica'],
+  ['Double Corona','Prominente',194,49,'parejo','habanos'],
+  ['Gordo','medida comum de mercado',152,60,'parejo','mercado'],
+  ['Pirâmide','Pirámide (nome popular: Torpedo)',156,52,'piramide','habanos'],
+  ['Campana','Campana',140,52,'belicoso','fabrica']];
+/* Medida típica por formato deduzido do nome (fmtFromName); as mesmas das vitolas clássicas acima. */
+var REGUA_TIPICAS={'Petit Corona':[129,42],'Corona':[142,42],'Corona Gorda':[143,46],'Robusto':[124,50],'Toro':[152,50],'Churchill':[178,47],'Lancero / Panetela':[192,38],'Double Corona':[194,49]};
+/* Áreas do mapa: as bordas ficam no meio inteiro (129.5), e o nome é o que o vitolaClass devolve. O teste confere toda a grade inteira. */
+var REGUA_ZONAS_DEF=[
+  {nome:'Cigarrilha / Panetela curta',curto:'Cigarrilha',len0:80,len1:149.5,ring0:26,ring1:38.5},
+  {nome:'Lancero / Panetela',curto:'Lancero',len0:149.5,len1:240,ring0:26,ring1:38.5},
+  {nome:'Petit Corona',curto:'Petit Corona',len0:80,len1:129.5,ring0:38.5,ring1:44.5},
+  {nome:'Corona',curto:'Corona',len0:129.5,len1:155.5,ring0:38.5,ring1:44.5},
+  {nome:'Lonsdale',curto:'Lonsdale',len0:155.5,len1:240,ring0:38.5,ring1:44.5},
+  {nome:'Petit Robusto / Corona Extra',curto:'Petit Robusto',len0:80,len1:135.5,ring0:44.5,ring1:47.5},
+  {nome:'Corona Gorda',curto:'C. Gorda',len0:135.5,len1:160.5,ring0:44.5,ring1:47.5},
+  {nome:'Churchill',curto:'Churchill',len0:160.5,len1:240,ring0:44.5,ring1:47.5},
+  {nome:'Robusto',curto:'Robusto',len0:80,len1:135.5,ring0:47.5,ring1:55.5},
+  {nome:'Toro',curto:'Toro',len0:135.5,len1:160.5,ring0:47.5,ring1:55.5},
+  {nome:'Churchill',curto:'Church.',len0:160.5,len1:185.5,ring0:47.5,ring1:55.5},
+  {nome:'Double Corona',curto:'D. Corona',len0:185.5,len1:240,ring0:47.5,ring1:55.5},
+  {nome:'Gordo',curto:'Gordo',len0:80,len1:240,ring0:55.5,ring1:70}];
+var REGUA_MAPA={x0:30,w:290,y0:8,h:200};
+function reguaZonas(){return REGUA_ZONAS_DEF.map(function(z){return {nome:z.nome,curto:z.curto,len0:z.len0,len1:z.len1,ring0:z.ring0,ring1:z.ring1};});}
+function mmDoRing(ring){return ring*25.4/64;}
+/* Polegadas até o 1/8 mais próximo, com a fração simplificada: 124 mm = 4 7/8", 152 mm = 6". */
+function polegadasTexto(mm){var o=Math.round(mm/25.4*8),w=Math.floor(o/8),e=o%8,n=e,d=8;
+  while(n>0&&n%2===0){n=n/2;d=d/2;}
+  return (w||!e?w:'')+(w&&e?' ':'')+(e?n+'/'+d:'')+'"';}
+function reguaLimita(len,ring){var L=Math.round(+len),G=Math.round(+ring),I=REGUA_LIM;
+  if(!isFinite(L))L=I.lenMin;if(!isFinite(G))G=I.ringMin;
+  var l2=Math.min(Math.max(L,I.lenMin),I.lenMax),g2=Math.min(Math.max(G,I.ringMin),I.ringMax);
+  return {len:l2,ring:g2,limitado:l2!==L||g2!==G};}
+function _rn(n){return Math.round(n*100)/100;}
+/* Corpo do charuto num sistema em mm (1 unidade = 1 mm): começa em x0, linha de centro em cy. Forma desconhecida desenha como parejo. */
+function _reguaCorpo(len,ring,forma,x0,cy){
+  var L=len,x1=x0+L,d=mmDoRing(ring),r=d/2,p,xa;
+  if(forma!=='piramide'&&forma!=='belicoso'&&forma!=='perfecto'){
+    var c=Math.min(r*1.1,10);
+    p='M'+_rn(x0)+','+_rn(cy-r)+' L'+_rn(x1-c)+','+_rn(cy-r)+' C'+_rn(x1-c*0.2)+','+_rn(cy-r)+' '+_rn(x1)+','+_rn(cy-r*0.5)+' '+_rn(x1)+','+_rn(cy)
+      +' C'+_rn(x1)+','+_rn(cy+r*0.5)+' '+_rn(x1-c*0.2)+','+_rn(cy+r)+' '+_rn(x1-c)+','+_rn(cy+r)+' L'+_rn(x0)+','+_rn(cy+r)+' Z';
+    xa=x1-Math.min(L*0.22,32);
+  }else{
+    var xs=forma==='piramide'?x0+L*0.45:forma==='belicoso'?x1-Math.min(L*0.2,32):x1-L*0.32,rt=r*(forma==='belicoso'?0.4:0.3);
+    var cab=' L'+_rn(x1-rt)+','+_rn(cy-rt)+' Q'+_rn(x1)+','+_rn(cy-rt)+' '+_rn(x1)+','+_rn(cy)+' Q'+_rn(x1)+','+_rn(cy+rt)+' '+_rn(x1-rt)+','+_rn(cy+rt)+' L'+_rn(xs)+','+_rn(cy+r);
+    if(forma==='perfecto'){var rf=r*0.45,xp=x0+L*0.16;
+      p='M'+_rn(x0+1)+','+_rn(cy-rf)+' Q'+_rn(x0+L*0.05)+','+_rn(cy-r)+' '+_rn(xp)+','+_rn(cy-r)+' L'+_rn(xs)+','+_rn(cy-r)+cab+' L'+_rn(xp)+','+_rn(cy+r)+' Q'+_rn(x0+L*0.05)+','+_rn(cy+r)+' '+_rn(x0+1)+','+_rn(cy+rf)+' Z';
+    }else p='M'+_rn(x0)+','+_rn(cy-r)+' L'+_rn(xs)+','+_rn(cy-r)+cab+' L'+_rn(x0)+','+_rn(cy+r)+' Z';
+    xa=forma==='piramide'?x0+L*0.45-12:forma==='belicoso'?x1-Math.min(L*0.2,32)-12:x1-L*0.32-12;}
+  return {d:p,xa:xa,r:r,dm:d,x1:x1,perfecto:forma==='perfecto'};}
+/* Silhueta em escala. opt.icone: sem réguas, aria-hidden, largura em px = len x 84 / 200 (escala comum do Acervo). Sem opt.icone: com a régua em mm (embaixo) e em polegadas (em cima),
+   role="img" e aria-label; rótulos de 8 unidades, que a 360 px (svg de ~328 px) dão uns 10 px reais. Tons de tabaco fixos nos dois temas; o resto, pelos tokens. */
+function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};
+  var dm=mmDoRing(ring),uid=esc(opt.uid||'a'),tom='#7A4A26';
+  if(opt.icone){
+    var L=Math.max(+len||0,1),w=Math.round(L*84/200),h=Math.max(Math.round(dm*84/200),1),cp=_reguaCorpo(L,ring,forma,0,dm/2);
+    return '<svg class="rg-icone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+_rn(L)+' '+_rn(dm)+'" width="'+w+'" height="'+h+'" aria-hidden="true" focusable="false" overflow="visible">'
+      +'<path d="'+cp.d+'" fill="'+tom+'" stroke="#2A180B" stroke-width="0.5"/>'
+      +'<rect x="'+_rn(cp.xa)+'" y="0" width="8" height="'+_rn(dm)+'" style="fill:var(--ember)" opacity="0.9"/></svg>';}
+  var x0=6,cy=33,cp2=_reguaCorpo(+len,ring,forma,x0,cy),yb=cy+15.5,yt=cy-15.5,m,i,s;
+  s='<svg class="rg-sil" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 258 66" role="img" aria-label="'+esc('Silhueta em escala: '+Math.round(+len)+' mm de comprimento, ring '+Math.round(+ring)+' ('+String(Math.round(dm*10)/10).replace('.',',')+' mm de diâmetro)')+'">'
+    +'<defs><linearGradient id="rg-tab-'+uid+'" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A86F3E"/><stop offset=".55" stop-color="#7A4A26"/><stop offset="1" stop-color="#4B2C15"/></linearGradient></defs>'
+    +'<path d="'+cp2.d+'" fill="url(#rg-tab-'+uid+')" stroke="#2A180B" stroke-width="0.5"/>'
+    +'<rect x="'+_rn(cp2.xa)+'" y="'+_rn(cy-cp2.r)+'" width="8" height="'+_rn(cp2.dm)+'" style="fill:var(--ember)" opacity="0.9"/>';
+  if(!cp2.perfecto)s+='<ellipse cx="'+x0+'" cy="'+cy+'" rx="1.2" ry="'+_rn(cp2.r)+'" fill="#C9A27A" opacity="0.6"/>';
+  var tk='style="stroke:var(--muted)" stroke-width="0.4"',lb='style="fill:var(--muted);font:500 8px var(--f-mono)" text-anchor="middle"';
+  s+='<line x1="'+x0+'" y1="'+yb+'" x2="'+(x0+240)+'" y2="'+yb+'" '+tk+'/>';
+  for(m=0;m<=240;m+=10){var big=m%50===0;s+='<line x1="'+(x0+m)+'" y1="'+yb+'" x2="'+(x0+m)+'" y2="'+(yb+(big?4:2))+'" '+tk+'/>';
+    if(big)s+='<text x="'+(x0+m)+'" y="'+(yb+12)+'" '+lb+'>'+esc(String(m))+'</text>';}
+  s+='<text x="'+(x0+240)+'" y="'+(yb+12)+'" style="fill:var(--muted);font:500 8px var(--f-mono)" text-anchor="end">mm</text>';
+  s+='<line x1="'+x0+'" y1="'+yt+'" x2="'+(x0+240)+'" y2="'+yt+'" '+tk+'/>';
+  for(i=0;i*25.4<=240;i++){var xi=_rn(x0+i*25.4);s+='<line x1="'+xi+'" y1="'+yt+'" x2="'+xi+'" y2="'+(yt-3)+'" '+tk+'/><text x="'+xi+'" y="'+(yt-5)+'" '+lb+'>'+esc(i+'"')+'</text>';}
+  s+='<line x1="'+_rn(cp2.x1)+'" y1="'+yt+'" x2="'+_rn(cp2.x1)+'" y2="'+yb+'" style="stroke:var(--ember)" stroke-width="0.5" stroke-dasharray="1.5 1.5"/></svg>';
+  return s;}
+/* Corte transversal: círculo na escala do ring (1 mm = 2,1 unidades), três camadas com espessura ampliada e o círculo tracejado do ring 64 (1 polegada). Rótulos de 5,3 a 6,5 unidades (viewBox de 168: uns 10 a 12 px reais). */
+function reguaCorteSvg(ring){
+  var k=2.1,cx=33,cy=34,R=mmDoRing(ring)/2*k,R64=12.7*k,lx=66,s,j;
+  var itens=[['Capa','folha externa: boa parte do aroma',cy-22],['Capote','envolve a tripa e dá forma',cy-1],['Tripa','blend que define força e sabor',cy+20]];
+  var alvos=[[cx+R*0.71,cy-R*0.71],[cx+(R-2.2)*0.95,cy-(R-2.2)*0.3],[cx+(R-6)*0.6,cy+(R-6)*0.5]];
+  s='<svg class="rg-corte" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 168 76" role="img" aria-label="'+esc('Corte transversal em escala: ring '+Math.round(+ring)+', capa, capote e tripa')+'">'
+    +'<defs><pattern id="rg-tripa" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="#6B4022"/><circle cx="1" cy="1" r="0.55" fill="#9A6A3C"/></pattern></defs>'
+    +'<circle cx="'+cx+'" cy="'+cy+'" r="'+_rn(R64)+'" fill="none" style="stroke:var(--muted)" stroke-width="0.5" stroke-dasharray="2 1.5"/>'
+    +'<circle cx="'+cx+'" cy="'+cy+'" r="'+_rn(R)+'" fill="#C08A52"/>'
+    +'<circle cx="'+cx+'" cy="'+cy+'" r="'+_rn(Math.max(R-1.4,1))+'" fill="#8C5A2E"/>'
+    +'<circle cx="'+cx+'" cy="'+cy+'" r="'+_rn(Math.max(R-3,1))+'" fill="url(#rg-tripa)"/>';
+  for(j=0;j<3;j++){var it=itens[j];
+    s+='<line x1="'+_rn(alvos[j][0])+'" y1="'+_rn(alvos[j][1])+'" x2="'+(lx-2)+'" y2="'+(it[2]-2)+'" style="stroke:var(--muted)" stroke-width="0.4"/>'
+      +'<text x="'+lx+'" y="'+it[2]+'" style="fill:var(--fg);font:600 6.5px var(--f-body)">'+esc(it[0])+'</text>'
+      +'<text x="'+lx+'" y="'+(it[2]+7)+'" style="fill:var(--muted);font:400 5.3px var(--f-body)">'+esc(it[1])+'</text>';}
+  s+='<text x="'+cx+'" y="'+_rn(cy+R64+6.5)+'" text-anchor="middle" style="fill:var(--muted);font:500 5.3px var(--f-mono)">'+esc('ring 64 = 1"')+'</text></svg>';
+  return s;}
+function _mx(len){var M=REGUA_MAPA;return M.x0+(len-80)/160*M.w;}
+function _my(ring){var M=REGUA_MAPA;return M.y0+(70-ring)/44*M.h;}
+/* Mapa dos formatos (viewBox 330 x 236, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
+function reguaMapaSvg(len,ring){
+  var M=REGUA_MAPA,zs=reguaZonas(),s,i;
+  s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 236" role="img" aria-label="'+esc('Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
+  for(i=0;i<zs.length;i++){var z=zs[i],x=_mx(z.len0),w=_mx(z.len1)-x,y=_my(z.ring1),h=_my(z.ring0)-y;
+    s+='<rect class="zona" x="'+_rn(x)+'" y="'+_rn(y)+'" width="'+_rn(w)+'" height="'+_rn(h)+'" style="fill:var('+(i%2?'--z1':'--z2')+');stroke:var(--bg)" stroke-width="1.2"/>';
+    if(w>=String(z.curto).length*4.8+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
+  var ex='style="fill:var(--muted);font:500 10px var(--f-mono)"',v;
+  for(i=0,v=[80,120,160,200,240];i<v.length;i++)s+='<text x="'+_rn(_mx(v[i]))+'" y="'+(M.y0+M.h+13)+'" text-anchor="middle" '+ex+'>'+v[i]+'</text>';
+  for(i=0,v=[30,40,50,60,70];i<v.length;i++)s+='<text x="'+(M.x0-4)+'" y="'+_rn(_my(v[i])+3.5)+'" text-anchor="end" '+ex+'>'+v[i]+'</text>';
+  s+='<text x="'+(M.x0+M.w)+'" y="'+(M.y0+M.h+27)+'" text-anchor="end" '+ex+'>'+esc('comprimento (mm) →')+'</text><text x="2" y="'+(M.y0+3)+'" '+ex+'>ring</text>';
+  var px=_mx(Math.min(Math.max(+len||80,80),240)),py=_my(Math.min(Math.max(+ring||26,26),70));
+  s+='<line x1="'+_rn(px)+'" y1="'+M.y0+'" x2="'+_rn(px)+'" y2="'+(M.y0+M.h)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
+    +'<line x1="'+M.x0+'" y1="'+_rn(py)+'" x2="'+(M.x0+M.w)+'" y2="'+_rn(py)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
+    +'<circle cx="'+_rn(px)+'" cy="'+_rn(py)+'" r="6" style="fill:var(--ember);stroke:var(--bg)" stroke-width="2"/></svg>';
+  return s;}
+/* Ponto (x, y) do viewBox do mapa -> medida inteira; null fora da área do gráfico (eixos e margens). */
+function reguaMapaPonto(x,y){var M=REGUA_MAPA;x=+x;y=+y;
+  if(!isFinite(x)||!isFinite(y)||x<M.x0||x>M.x0+M.w||y<M.y0||y>M.y0+M.h)return null;
+  return {len:Math.round(80+(x-M.x0)/M.w*160),ring:Math.round(70-(y-M.y0)/M.h*44)};}
+/* Itens do catálogo (só os com p) a até 3 mm e 1 ring da medida (n) e os 5 mais próximos pela distância |dmm|/3 + |dring|, com empate pelo nome. */
+function reguaPerto(itens,len,ring){var n=0,arr=[];
+  (itens||[]).forEach(function(it){if(!it||!it.p)return;var dl=Math.abs(it.p.len-len),dr=Math.abs(it.p.ring-ring);
+    if(dl<=3&&dr<=1)n++;arr.push({d:dl/3+dr,it:it});});
+  arr.sort(function(a,b){return a.d-b.d||(String(a.it.name)<String(b.it.name)?-1:String(a.it.name)>String(b.it.name)?1:0);});
+  return {n:n,top:arr.slice(0,5).map(function(a){return a.it;})};}
+/* Medida do ícone do Acervo, na ordem: 1) a bitola do próprio charuto; 2) o item do catálogo de mesmo nome (só se houver um); 3) a medida típica do formato do nome; senão null. */
+function reguaMedidaIcone(c,itens){c=c||{};
+  var ok=function(p){return p&&p.len>=30&&p.len<=400&&p.ring>=8&&p.ring<=100;};
+  var forma=function(extra){return isFig(c.name||'',c.vitola||'')||extra?'piramide':'parejo';};
+  var p=parseVitola(c.vitola);
+  if(ok(p))return {len:p.len,ring:p.ring,forma:forma(false),fonte:'propria',fmt:vitolaClass(p)[0]};
+  var nn=normName(c.name),ig=[];
+  if(nn)(itens||[]).forEach(function(it){if(it&&normName(it.name)===nn)ig.push(it);});
+  if(ig.length===1&&ok(ig[0].p))return {len:ig[0].p.len,ring:ig[0].p.ring,forma:forma(ig[0].fig),fonte:'catalogo',fmt:vitolaClass(ig[0].p)[0]};
+  var fmt=fmtFromName(c.name||''),t=fmt&&REGUA_TIPICAS[fmt];
+  if(t)return {len:t[0],ring:t[1],forma:forma(false),fonte:'tipica',fmt:fmt};
+  return null;}
+/* @end:regua */
 /* ===== Cesta: pedido montado pela afinidade (2.10.0) ===== */
 /* @pure:cesta */
 var SEG_PLURAL={c:'Cubanos',f:'Fora de Cuba',n:'Nacionais'};
