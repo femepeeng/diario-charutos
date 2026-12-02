@@ -345,9 +345,10 @@ test('2.22.0: nenhum item antigo (foto da 2.21) perdeu ou trocou país, bitola, 
 test('2.24.0: nenhum item da foto da 2.23 perdeu ou trocou país, bitola, força, capa ou força de varejo (só vazio vira preenchido)', () => {
   confereNaoMudou(FOTO23, 1395, 'foto 2.23');
 });
-test('2.24.0: tamanho do catálogo: 45 charutos novos no fim, 6 linhas novas no fim, ids de antes intactos', () => {
+// A revisão final da 2.24.0 tirou 3 dos 45 itens do plano (sem confirmação em fonte pública ou fora do escopo): ficaram 42, 21 deles nas linhas novas.
+test('2.24.0: tamanho do catálogo: 42 charutos novos no fim, 6 linhas novas no fim, ids de antes intactos', () => {
   const it = X.catalogItems(), lines = Object.keys(X.CAT_LINES), antigos = Object.keys(FOTO23);
-  assert.strictEqual(it.length, 1395 + 45, 'total: ' + it.length);
+  assert.strictEqual(it.length, 1395 + 42, 'total: ' + it.length);
   assert.strictEqual(lines.length, 193 + 6, 'linhas: ' + lines.length);
   // Os ids de antes continuam sendo os primeiros de cada linha: o que é novo só entra no fim dela.
   const porLinha = {}; antigos.forEach(id => { const l = id.replace(/-\d+$/, ''); porLinha[l] = (porLinha[l] || 0) + 1; });
@@ -355,32 +356,44 @@ test('2.24.0: tamanho do catálogo: 45 charutos novos no fim, 6 linhas novas no 
     for (let k = 0; k < porLinha[l]; k++) assert.ok(FOTO23[l + '-' + k], l + '-' + k + ' não é um id antigo na posição de antes');
   });
   const novos = it.filter(i => !FOTO23[i.id]);
-  assert.strictEqual(novos.length, 45);
-  // As 6 linhas novas são as últimas do CAT_LINES e só têm itens novos (22 itens).
+  assert.strictEqual(novos.length, 42);
+  // As 6 linhas novas são as últimas do CAT_LINES e só têm itens novos (21 itens).
   const ultimas = lines.slice(-6);
   ultimas.forEach(l => assert.ok(X.CAT_ITEMS[l].length > 0 && X.CAT_ITEMS[l].every((_, k) => !FOTO23[l + '-' + k]), l));
-  assert.strictEqual(ultimas.reduce((a, l) => a + X.CAT_ITEMS[l].length, 0), 22, 'itens das linhas novas');
+  assert.strictEqual(ultimas.reduce((a, l) => a + X.CAT_ITEMS[l].length, 0), 21, 'itens das linhas novas');
   // Os 1287 da 2.21 e os 108 da 2.22 continuam nas mesmas posições.
   assert.strictEqual(Object.keys(FOTO).filter(id => !FOTO23[id]).length, 0, 'a foto da 2.21 cabe na da 2.23');
 });
 test('2.24.0: contagens depois do enriquecimento (país, bitola, força de varejo e capa)', () => {
   const it = X.catalogItems();
-  assert.strictEqual(it.filter(i => i.country).length, 1132, 'com país');
-  assert.strictEqual(it.filter(i => !i.bitola).length, 144, 'sem bitola');
-  assert.strictEqual(it.filter(i => i.forcaVarejo != null).length, 1107, 'com força de varejo');
+  assert.strictEqual(it.filter(i => i.country).length, 1130, 'com país');
+  assert.strictEqual(it.filter(i => !i.bitola).length, 143, 'sem bitola');
+  assert.strictEqual(it.filter(i => i.forcaVarejo != null).length, 1105, 'com força de varejo');
   assert.strictEqual(it.filter(i => FOTO23[i.id] && !FOTO23[i.id][1] && i.country).length, 5, 'itens antigos que ganharam país');
   assert.strictEqual(it.filter(i => FOTO23[i.id] && !FOTO23[i.id][2] && i.bitola).length, 1, 'itens antigos que ganharam bitola');
   assert.strictEqual(it.filter(i => FOTO23[i.id] && FOTO23[i.id][5] === '0' && i.forcaVarejo != null).length, 3, 'itens antigos que ganharam força de varejo');
   assert.strictEqual(it.filter(i => FOTO23[i.id] && !FOTO23[i.id][4] && i.wrapper).length, 4, 'itens antigos que ganharam capa');
-  assert.strictEqual(it.filter(i => i.wrapper).length, 501, 'com capa');
+  assert.strictEqual(it.filter(i => i.wrapper).length, 499, 'com capa');
 });
 test('2.24.0: a capa preenchida é de um tipo conhecido e vem só onde não havia capa efetiva', () => {
-  const W = X.WRAPPERS || {}, it = X.catalogItems();
+  need('WRAPPERS');
+  const W = X.WRAPPERS, it = X.catalogItems();
   const ganhou = it.filter(i => FOTO23[i.id] && !FOTO23[i.id][4] && i.wrapper);
   assert.deepStrictEqual(Array.from(ganhou.map(i => i.id + ':' + i.wrapper).sort()), ['afgr-4:camaroes', 'deu-3:maduro', 'dfl-15:matafina', 'dfl-1:matafina']);
-  ganhou.forEach(i => assert.ok(Object.keys(W).length === 0 || W[i.wrapper], 'capa fora de WRAPPERS: ' + i.id));
+  ganhou.forEach(i => assert.ok(W[i.wrapper], 'capa fora de WRAPPERS: ' + i.id));
   // Só se grava a capa do item (4º elemento) onde a capa efetiva era vazia: nenhum item antigo com capa de antes tem o 4º elemento mudado.
   Object.keys(FOTO23).forEach(id => { if (FOTO23[id][4]) assert.strictEqual(it.find(i => i.id === id).wrapper, FOTO23[id][4], id); });
+});
+test('2.24.0: toda capa de item é um tipo de WRAPPERS, a própria (4º elemento) e a que o catalogItems resolve', () => {
+  need('WRAPPERS'); need('CAT_ITEMS');
+  const W = X.WRAPPERS, it = X.catalogItems(), fora = [];
+  Object.keys(X.CAT_ITEMS).forEach(l => X.CAT_ITEMS[l].forEach((x, k) => { if (x.length > 3 && x[3] !== '-' && !W[x[3]]) fora.push(l + '-' + k + ' (própria): ' + JSON.stringify(x[3])); }));
+  it.forEach(i => { if (i.wrapper && !W[i.wrapper]) fora.push(i.id + ': ' + i.wrapper); });
+  assert.deepStrictEqual(fora, [], 'capa fora de WRAPPERS');
+  // 4 itens antigos ganharam a capa própria e 10 itens novos entraram com ela (eram 11 no plano; a revisão final tirou um).
+  const propria = it.filter(i => { const x = X.CAT_ITEMS[i.line][+i.id.slice(i.line.length + 1)]; return x.length > 3 && x[3] !== '-'; });
+  assert.strictEqual(propria.filter(i => FOTO23[i.id]).length, 4, 'itens antigos com capa própria');
+  assert.strictEqual(propria.filter(i => !FOTO23[i.id]).length, 10, 'itens novos com capa própria');
 });
 
 // ---- 2.12.1 ----

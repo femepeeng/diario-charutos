@@ -331,6 +331,29 @@
     check('e o rótulo do comprimento mostra 170 mm depois do render()', /^170 mm · 6 3\/4"$/.test(txt('#regua-len-t')) && q('#regua-len').getAttribute('aria-valuetext') === '170 milímetros');
     var passo = act('regua-passo', 'ring:1'); passo.focus(); __t.render(); await wait(60);
     check('render() com um botão de passo focado devolve o foco ao mesmo botão', document.activeElement && document.activeElement.getAttribute('data-act') === 'regua-passo' && document.activeElement.getAttribute('data-id') === 'ring:1');
+    // Um render() em segundo plano (sincronização, volta da rede) devolve a rolagem da fileira do quadro e o foco ao botão de forma certo:
+    // o chip dos controles e o botão de Formatos do quadro têm o mesmo data-act e data-v.
+    var fl0 = q('#regua-vitolas');
+    if (fl0 && fl0.scrollWidth > fl0.clientWidth + 1) {
+      fl0.scrollLeft = Math.round((fl0.scrollWidth - fl0.clientWidth) / 2); fl0.dispatchEvent(new Event('scroll')); await wait(60);
+      var slMeio = fl0.scrollLeft;
+      __t.render(); await wait(60);
+      var fl1 = q('#regua-vitolas');
+      check('render() com a fileira do quadro rolada até o meio devolve a rolagem (' + slMeio + ' px) e a dica', fl1 !== fl0 && slMeio > 0 && Math.abs(fl1.scrollLeft - slMeio) <= 1 && q('#regua-dica').hidden === false);
+      fl1.scrollLeft = fl1.scrollWidth; fl1.dispatchEvent(new Event('scroll')); await wait(60);
+      __t.render(); await wait(60);
+      var fl2 = q('#regua-vitolas');
+      check('render() com a fileira no fim mantém o fim e refaz a dica, escondida', fl2 !== fl1 && fl2.scrollLeft + fl2.clientWidth >= fl2.scrollWidth - 1 && q('#regua-dica').hidden === true);
+      fl2.focus(); __t.render(); await wait(60);
+      check('render() com o foco na fileira devolve o foco a ela', q('#regua-vitolas') !== fl2 && document.activeElement === q('#regua-vitolas'));
+      q('#regua-vitolas').scrollLeft = 0; q('#regua-vitolas').dispatchEvent(new Event('scroll')); await wait(30);
+    } else check('render() devolve a rolagem da fileira (pula: a fileira cabe no painel a ' + innerWidth + ' px)', true);
+    var fmQ = q('#regua-formas [data-act="regua-forma"][data-v="belicoso"]'); fmQ.focus(); __t.render(); await wait(60);
+    var fa = document.activeElement;
+    check('render() com o foco num botão de Formatos do quadro devolve o foco a ele, e não ao chip dos controles', !!fa && fa !== fmQ && fa.getAttribute('data-v') === 'belicoso' && !!fa.closest('#regua-formas'));
+    var chQ = q('.rg-chips [data-act="regua-forma"][data-v="perfecto"]'); chQ.focus(); __t.render(); await wait(60);
+    fa = document.activeElement;
+    check('render() com o foco num chip de forma dos controles devolve o foco ao chip, e não ao quadro', !!fa && fa !== chQ && fa.getAttribute('data-v') === 'perfecto' && !!fa.closest('.rg-chips'));
 
     // ---- Tamanhos e largura ----
     var bs = qa('#app button');
