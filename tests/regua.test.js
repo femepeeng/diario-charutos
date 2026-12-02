@@ -162,7 +162,7 @@ test('reguaMapaSvg: viewBox, as áreas, a medida marcada e rótulos de pelo meno
   assert.strictEqual((s.match(/class="zona"/g) || []).length, X.reguaZonas().length);
   assert.strictEqual((s.match(/class="zona"/g) || []).length, 13);
   assert.ok(s.indexOf('<circle') > 0 && s.indexOf('comprimento (mm)') > 0);
-  (s.match(/font:[0-9]+ ([0-9.]+)px/g) || []).forEach(f => assert.ok(parseFloat(f.split(' ')[1]) * 328 / 330 >= 9.9, f));
+  (s.match(/font:[0-9]+ ([0-9.]+)px/g) || []).forEach(f => assert.ok(parseFloat(f.split(' ')[1]) * 328 / 330 >= 10, f));
   assert.ok(X.reguaMapaSvg(60, 90).indexOf('NaN') < 0 && X.reguaMapaSvg(300, 10).indexOf('NaN') < 0);
 });
 
@@ -242,6 +242,14 @@ test('reguaMedidaIcone: figurado dá forma piramide', () => {
   assert.strictEqual(f({name: 'Cohiba Piramides Extra', vitola: '150 x 53'}, []).forma, 'piramide');
   assert.strictEqual(f({name: 'Algum Robusto Torpedo'}, []).forma, 'piramide');
   assert.strictEqual(f({name: 'Qualquer', vitola: '156 x 52 x 20/64'}, []).forma, 'piramide');
+});
+
+test('SVGs com len/ring não numéricos não imprimem NaN nem undefined', () => {
+  [[undefined, undefined], ['abc', null], [NaN, 'x']].forEach(([l, g]) => {
+    ['parejo', 'piramide'].forEach(f => {
+      [X.reguaSilhuetaSvg(l, g, f), X.reguaSilhuetaSvg(l, g, f, {icone: true}), X.reguaCorteSvg(g), X.reguaMapaSvg(l, g)].forEach(s => assert.ok(!/NaN|undefined|Infinity/.test(s), String(l) + ' ' + String(g)));
+    });
+  });
 });
 
 console.log('\n' + pass + ' ok, ' + fail + ' falha(s)');

@@ -1642,6 +1642,7 @@ function reguaLimita(len,ring){var L=Math.round(+len),G=Math.round(+ring),I=REGU
   if(!isFinite(L))L=I.lenMin;if(!isFinite(G))G=I.ringMin;
   var l2=Math.min(Math.max(L,I.lenMin),I.lenMax),g2=Math.min(Math.max(G,I.ringMin),I.ringMax);
   return {len:l2,ring:g2,limitado:l2!==L||g2!==G};}
+function _num(v,d){v=+v;return isFinite(v)?v:d;}
 function _rn(n){return Math.round(n*100)/100;}
 /* Corpo do charuto num sistema em mm (1 unidade = 1 mm): começa em x0, linha de centro em cy. Forma desconhecida desenha como parejo. */
 function _reguaCorpo(len,ring,forma,x0,cy){
@@ -1661,7 +1662,7 @@ function _reguaCorpo(len,ring,forma,x0,cy){
   return {d:p,xa:xa,r:r,dm:d,x1:x1,perfecto:forma==='perfecto'};}
 /* Silhueta em escala. opt.icone: sem réguas, aria-hidden, largura em px = len x 84 / 200 (escala comum do Acervo). Sem opt.icone: com a régua em mm (embaixo) e em polegadas (em cima),
    role="img" e aria-label; rótulos de 8 unidades, que a 360 px (svg de ~328 px) dão uns 10 px reais. Tons de tabaco fixos nos dois temas; o resto, pelos tokens. */
-function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};
+function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};len=_num(len,124);ring=_num(ring,50);
   var dm=mmDoRing(ring),uid=esc(opt.uid||'a'),tom='#7A4A26';
   if(opt.icone){
     var L=Math.max(+len||0,1),w=Math.round(L*84/200),h=Math.max(Math.round(dm*84/200),1),cp=_reguaCorpo(L,ring,forma,0,dm/2);
@@ -1684,7 +1685,7 @@ function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};
   s+='<line x1="'+_rn(cp2.x1)+'" y1="'+yt+'" x2="'+_rn(cp2.x1)+'" y2="'+yb+'" style="stroke:var(--ember)" stroke-width="0.5" stroke-dasharray="1.5 1.5"/></svg>';
   return s;}
 /* Corte transversal: círculo na escala do ring (1 mm = 2,1 unidades), três camadas com espessura ampliada e o círculo tracejado do ring 64 (1 polegada). Rótulos de 5,3 a 6,5 unidades (viewBox de 168: uns 10 a 12 px reais). */
-function reguaCorteSvg(ring){
+function reguaCorteSvg(ring){ring=_num(ring,50);
   var k=2.1,cx=33,cy=34,R=mmDoRing(ring)/2*k,R64=12.7*k,lx=66,s,j;
   var itens=[['Capa','folha externa: boa parte do aroma',cy-22],['Capote','envolve a tripa e dá forma',cy-1],['Tripa','blend que define força e sabor',cy+20]];
   var alvos=[[cx+R*0.71,cy-R*0.71],[cx+(R-2.2)*0.95,cy-(R-2.2)*0.3],[cx+(R-6)*0.6,cy+(R-6)*0.5]];
@@ -1703,13 +1704,13 @@ function reguaCorteSvg(ring){
 function _mx(len){var M=REGUA_MAPA;return M.x0+(len-80)/160*M.w;}
 function _my(ring){var M=REGUA_MAPA;return M.y0+(70-ring)/44*M.h;}
 /* Mapa dos formatos (viewBox 330 x 236, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
-function reguaMapaSvg(len,ring){
+function reguaMapaSvg(len,ring){len=_num(len,124);ring=_num(ring,50);
   var M=REGUA_MAPA,zs=reguaZonas(),s,i;
   s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 236" role="img" aria-label="'+esc('Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
   for(i=0;i<zs.length;i++){var z=zs[i],x=_mx(z.len0),w=_mx(z.len1)-x,y=_my(z.ring1),h=_my(z.ring0)-y;
     s+='<rect class="zona" x="'+_rn(x)+'" y="'+_rn(y)+'" width="'+_rn(w)+'" height="'+_rn(h)+'" style="fill:var('+(i%2?'--z1':'--z2')+');stroke:var(--bg)" stroke-width="1.2"/>';
-    if(w>=String(z.curto).length*4.8+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
-  var ex='style="fill:var(--muted);font:500 10px var(--f-mono)"',v;
+    if(w>=String(z.curto).length*4.9+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10.2px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
+  var ex='style="fill:var(--muted);font:500 10.2px var(--f-mono)"',v;
   for(i=0,v=[80,120,160,200,240];i<v.length;i++)s+='<text x="'+_rn(_mx(v[i]))+'" y="'+(M.y0+M.h+13)+'" text-anchor="middle" '+ex+'>'+v[i]+'</text>';
   for(i=0,v=[30,40,50,60,70];i<v.length;i++)s+='<text x="'+(M.x0-4)+'" y="'+_rn(_my(v[i])+3.5)+'" text-anchor="end" '+ex+'>'+v[i]+'</text>';
   s+='<text x="'+(M.x0+M.w)+'" y="'+(M.y0+M.h+27)+'" text-anchor="end" '+ex+'>'+esc('comprimento (mm) →')+'</text><text x="2" y="'+(M.y0+3)+'" '+ex+'>ring</text>';
