@@ -178,6 +178,12 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rg-b{flex:none; width:44px; height:44px; padding:0; border-radius:12px; border:1.5px solid var(--line); background:var(--surface2); color:var(--fg); font-size:22px; font-weight:600; line-height:1}
 .rg-chips{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:6px; margin-top:8px}
 .rg-chip{min-height:44px; padding:6px 12px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--fg); font-weight:500; font-size:14px; text-align:left; min-width:0}
+.ireg-corpo{display:flex; align-items:center; gap:12px; min-width:0}
+.ireg-corpo svg{flex:none; max-width:100%}
+.ireg-corpo p{margin:0; min-width:0; color:var(--muted); font-size:14px}
+.acv-reg{display:flex; align-items:center; gap:10px; min-height:44px; max-width:100%; min-width:0; padding:4px 0; margin:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer}
+.acv-reg svg{flex:none}
+.acv-reg span{min-width:0; overflow-wrap:anywhere}
 .rg-chip small{display:block; font-family:var(--f-mono); font-size:12px; color:var(--muted)}
 .rg-chip[aria-pressed="true"]{background:var(--ember); border-color:var(--ember); color:var(--ember-ink)}
 .rg-chip[aria-pressed="true"] small{color:var(--ember-ink)}
@@ -2866,7 +2872,17 @@ function vivosInicioHtml(){if(!aoVivoPode())return '';
 function heroiVivoHtml(s){if(!s||!s.live||!aoVivoPode())return '';var mv=cloud.meuVivo&&cloud.meuVivo.localId===s.id?cloud.meuVivo:null,L=recebidosLinhas(mv,3);
   return '<div class="hvivo"><span class="eyebrow hlive"><span class="pulse" aria-hidden="true"></span>Aparecendo em Fumando agora</span>'+
     (L.length?'<ul class="avrec" aria-label="Recebidos do clube">'+L.map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>':'')+'</div>';}
-function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+guiaInicioHtml()+diarioInicioHtml();}
+/* Régua de bitola (2.23.0), entre o Guia de bolso e o Seu diário. Aparece sempre, com ou sem diário. A silhueta usa o modo ícone, com id próprio (uid 'ini'). */
+var REGUA_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5"></rect><path d="M6 8v3M10 8v4M14 8v3M18 8v4"></path></svg>';
+function reguaInicioHtml(){
+  return '<section class="isec ireg" aria-labelledby="rg-t"><div class="isec-h"><span class="ico">'+REGUA_ICON+'</span><div class="tt"><h2 id="rg-t">Régua de bitola</h2><span>Formatos, medidas e composição</span></div></div>'+
+    '<div class="ireg-corpo">'+reguaSilhuetaSvg(124,50,'parejo',{icone:true,uid:'ini'})+'<p>Mexa no comprimento e no ring e veja o formato mudar.</p></div>'+
+    '<button type="button" class="btn" data-act="regua-abrir" data-id="inicio">Abrir a régua</button></section>';}
+function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+guiaInicioHtml()+reguaInicioHtml()+diarioInicioHtml();}
+/* Ícone do tipo de charuto no cartão do Acervo (2.23.0): silhueta em escala comum (200 mm = 84 px) e o formato com a bitola. Sem medida, sem botão. itens = catalogItems(), calculado uma vez por desenho. */
+function acvIconeHtml(c,itens){var m=reguaMedidaIcone(c,itens);if(!m)return '';
+  var med=m.len+' x '+m.ring,uid='acv-'+String(c.id).replace(/[^A-Za-z0-9_-]/g,'-');
+  return '<button type="button" class="acv-reg" data-act="regua-acv" data-id="'+esc(c.id)+'" aria-label="'+esc('Ver na régua: '+m.fmt+', '+med)+'">'+reguaSilhuetaSvg(m.len,m.ring,m.forma,{icone:true,uid:uid})+'<span>'+esc(m.fmt+' · '+med+(m.fonte==='tipica'?' · medida típica':''))+'</span></button>';}
 /* ===== Catálogo de estudo (2.19.0): entrada no Acervo, tela, busca e lista ===== */
 function milhar(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
 function estudoGet(){return state.estudo||(state.estudo={q:'',f:{},ordem:'nome',n:40,ficha:null,dim:null,de:{tab:'acervo',acvFilter:'todos',scroll:0}});}
@@ -3062,6 +3078,7 @@ function viewAcervo(){
   else if(!state.cigars.length){h+='<div class="empty"><b>Seu acervo está vazio.</b><span>Importe um backup, entre no clube para trazer seus registros da nuvem, ou adicione o primeiro charuto manualmente.</span><div class="row">'+(busy.importing?'<span class="muted">Importando…</span>':importButton(true))+'</div></div>';}
   var list=state.cigars.filter(function(c){return acvMatch(c,f);});
   if(state.loaded&&state.cigars.length&&!list.length)h+='<div class="empty"><b>'+(f==='estoque'?'Nenhum charuto em estoque.':'Nenhum charuto no arquivo.')+'</b><span>'+(f==='historico'?'Aqui ficam os charutos que não estão na cesta nem no estoque.':'Use o botão Estoque nos cartões, em Todos, para incluir charutos aqui.')+'</span></div>';
+  var acvItens=list.length?catalogItems():[];
   list.forEach(function(c){
     var ss=done().filter(function(s){return s.cigarId===c.id;}),last=ss[0],bid=bandOfCigar(c.id),fl=cflags(c);
     if(state.editCigar===c.id){
@@ -3069,7 +3086,7 @@ function viewAcervo(){
       if(state.confirm==='rmcigar')h+='<div class="alert err"><b>Remover '+esc(c.name)+' do acervo?</b><span>'+(ss.length?'As '+ss.length+' sessões dele continuam no Histórico, com o nome atual.':'Não há sessões registradas com ele.')+'</span><div class="row" style="margin-top:8px"><button type="button" class="btn danger" data-act="rmcigar" data-id="'+esc(c.id)+'">Remover do acervo</button><button type="button" class="btn ghost" data-act="cancelconfirm">Manter</button></div></div>';
       h+='<div class="row"><button class="btn primary" type="submit">Salvar</button><button class="btn ghost" type="button" data-act="editcigarclose">Cancelar</button>'+(state.confirm==='rmcigar'?'':'<button class="btn danger" type="button" data-act="askconfirm" data-id="rmcigar">Remover</button>')+'</div></form>';
       return;}
-    h+='<div class="card"><div class="head"><div class="withthumb">'+(bid?bandImg(bid,'thumb','Anilha do '+c.name):'')+'<div style="min-width:0"><h3>'+esc(c.name)+'</h3><div class="meta">'+esc([c.origin,c.vitola].filter(Boolean).join(' · '))+'</div></div></div>'+(last&&typeof last.rating==='number'?'<div class="score num" aria-label="Última nota">'+numStr(last.rating)+'</div>':'')+'</div>';
+    h+='<div class="card"><div class="head"><div class="withthumb">'+(bid?bandImg(bid,'thumb','Anilha do '+c.name):'')+'<div style="min-width:0"><h3>'+esc(c.name)+'</h3><div class="meta">'+esc([c.origin,c.vitola].filter(Boolean).join(' · '))+'</div>'+acvIconeHtml(c,acvItens)+'</div></div>'+(last&&typeof last.rating==='number'?'<div class="score num" aria-label="Última nota">'+numStr(last.rating)+'</div>':'')+'</div>';
     h+='<div class="row">'+meter(c.strength)+'<span class="meta">'+esc(strengthLabel(c.strength))+'</span>'+(ss.length?'<span class="meta">· '+ss.length+(ss.length>1?' sessões':' sessão')+'</span>':'')+(!fl.cesta&&!fl.estoque?'<span class="chip st-hist">Arquivo</span>':'')+'</div>';
     if(c.expected)h+='<p class="meta">Esperado: '+esc(c.expected)+'</p>';
     if(c.pairing)h+='<p class="meta">Combina com: '+esc(c.pairing)+'</p>';
@@ -3643,6 +3660,8 @@ document.addEventListener('click',function(ev){
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';reguaAbrir(124,50,'parejo',dRa);break;}
+    case 'regua-acv': {var cRa=state.cigars.filter(function(x){return x.id===id;})[0],mRa=cRa?reguaMedidaIcone(cRa,catalogItems()):null;if(!mRa)break;
+      reguaAbrir(mRa.len,mRa.ring,mRa.forma,{view:'home',tab:'acervo',acvFilter:state.acvFilter||'todos',scroll:window.scrollY});break;}
     case 'regua-item': {var iRi=catalogItems().filter(function(x){return x.id===id;})[0];if(!iRi||!iRi.p)break;var eRi=estudoGet();eRi.dim=null;desenharEstudoFolha();
       reguaAbrir(iRi.p.len,iRi.p.ring,iRi.fig?'piramide':'parejo',{view:'catalogo',ficha:id,scroll:window.scrollY});break;}
     case 'regua-voltar': {var rVo=state.regua,dRv=(rVo&&rVo.de)||{view:'home',tab:'inicio',scroll:0};

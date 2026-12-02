@@ -49,7 +49,7 @@
 
   var S = __t.state, C = __t.cloud, up = Date.now(), nGrav = 0, gravAntes = null, apiAntes = null, visDef = false, onDef = false;
   var lsPerfil = localStorage.getItem('clube-profile');
-  var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto, acv: S.acvFilter };
+  var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto, acv: S.acvFilter, regua: S.regua };
   var bkC = { sb: C.sb, user: C.user, profile: C.profile, checked: C.profileChecked, me: C.me, missing: C.clubMissing, feed: C.feed, likes: C.likes,
     comments: C.comments, feedAt: C.feedAt, membros: C.membros, configured: C.configured, authMode: C.authMode, mismatch: C.ownerMismatch, club: C.club, feedError: C.feedError,
     liveMissing: C.liveMissing, vivos: C.vivos, vivosBrindes: C.vivosBrindes, vivosAt: C.vivosAt, meuVivo: C.meuVivo, tent: C.aoVivoTent };
@@ -279,6 +279,23 @@
       !!sd && !!sd.querySelector('.xpbar[role="img"]') && sdt.indexOf(falta) >= 0 && /\d+ de 16 conquistas/.test(sdt) &&
       /Missão da próxima sessão: Madeira e fumaça/.test(sdt) && !!sd.querySelector('[data-act="tab"][data-id="paladar"]') &&
       depois('.heroi', '.diario'));
+
+    // ---- Régua de bitola na Início (2.23.0) ----
+    S.tab = 'inicio'; S.view = 'home'; S.regua = null; __t.render(); await wait(80);
+    var rgI = q('.ireg'), segs = ['.heroi', '.ginicio', '.ireg', '.diario'];
+    check('Régua de bitola: entre o Guia de bolso e o Seu diário',
+      !!rgI && segs.every(function (s, i) { return i === 0 || depois(segs[i - 1], s); }));
+    check('Régua de bitola: textos exatos e silhueta aria-hidden',
+      !!rgI && txt(rgI.querySelector('h2')) === 'Régua de bitola' && /Formatos, medidas e composição/.test(txt(rgI.querySelector('.isec-h'))) &&
+      /Mexa no comprimento e no ring e veja o formato mudar\./.test(txt(rgI)) && !!rgI.querySelector('.isec-h .ico svg') && !!rgI.querySelector('svg.rg-icone[aria-hidden="true"]'));
+    var brI = rgI && rgI.querySelector('[data-act="regua-abrir"][data-id="inicio"]');
+    check('Régua de bitola: botão "Abrir a régua" de 44 px', !!brI && /Abrir a régua/.test(txt(brI)) && alto(brI));
+    window.scrollTo(0, 60); await wait(50);
+    click(brI); await wait(150);
+    check('"Abrir a régua" abre em 124 x 50 parejo', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50 && S.regua.forma === 'parejo');
+    click(q('[data-act="regua-voltar"]')); await wait(150);
+    check('o Voltar leva à Início', S.view === 'home' && S.tab === 'inicio' && !!q('.ireg'));
+    S.regua = null;
 
     // ---- Clube na Início ----
     var API = fakeApi(function () { return ME; });
@@ -588,7 +605,7 @@
     C.sb = bkC.sb; C.user = bkC.user; C.profile = bkC.profile; C.profileChecked = bkC.checked; C.me = bkC.me; C.clubMissing = bkC.missing;
     C.feed = bkC.feed; C.likes = bkC.likes; C.comments = bkC.comments; C.feedAt = bkC.feedAt; C.membros = bkC.membros; C.configured = bkC.configured;
     C.authMode = bkC.authMode; C.ownerMismatch = bkC.mismatch; C.club = bkC.club; C.feedError = bkC.feedError;
-    S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.step = bk.step; S.proximaMissao = bk.missao; S.contaSec = bk.sec; S.msgVisto = bk.visto; S.acvFilter = bk.acv;
+    S.regua = bk.regua; S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.step = bk.step; S.proximaMissao = bk.missao; S.contaSec = bk.sec; S.msgVisto = bk.visto; S.acvFilter = bk.acv;
     var t = q('#toast'); if (t) t.hidden = true;
     __t.render(); await wait(80);
   }

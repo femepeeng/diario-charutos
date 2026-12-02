@@ -173,6 +173,52 @@
     click(act('estudo-voltar')); await wait(150);
     check('o Voltar do Catálogo, sem retorno da régua, vai ao Acervo', S.view === 'home' && S.tab === 'acervo');
 
+    // ---- Acervo: ícone do tipo de charuto (charutos falsos só na memória) ----
+    var nrm = function (s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var iCat = com.filter(function (i) { return i.p.len >= 76 && i.p.len <= 241 && i.p.ring >= 26 && i.p.ring <= 70 && !i.fig && !/robusto|churchill|toro|corona|lancero|panetela/.test(nrm(i.name)) &&
+      com.filter(function (j) { return nrm(j.name) === nrm(i.name); }).length === 1 && cat.filter(function (j) { return nrm(j.name) === nrm(i.name); }).length === 1; })[0];
+    var tU = Date.now();
+    function fk(id, name, vit) { return { id: id, name: name, origin: '', vitola: vit, strength: 3, status: 'estoque', order: 1, updatedAt: tU, syncedAt: tU }; }
+    S.cigars = [fk('ui-ac1', 'Charuto Teste Um', '124 x 50'), fk('ui-ac2', iCat ? iCat.name : 'Sem item', ''), fk('ui-ac3', 'Meu Churchill', ''), fk('ui-ac4', 'Sem pista', ''), fk('ui-ac5', 'Charuto Longo', '241 x 50')];
+    S.view = 'home'; S.tab = 'acervo'; S.acvFilter = 'estoque'; S.regua = null; __t.render(); await wait(150);
+    function bAcv(id) { return q('[data-act="regua-acv"][data-id="' + id + '"]'); }
+    var b1 = bAcv('ui-ac1');
+    check('"124 x 50": botão com o rótulo "Ver na régua: Robusto, 124 x 50"', !!b1 && b1.getAttribute('aria-label') === 'Ver na régua: Robusto, 124 x 50' && /Robusto · 124 x 50/.test(b1.textContent) && !/medida típica/.test(b1.textContent));
+    var s1 = b1 && b1.querySelector('svg.rg-icone');
+    check('o ícone de 124 x 50 tem 52 px de largura, aria-hidden', !!s1 && Math.round(s1.getBoundingClientRect().width) === 52 && s1.getAttribute('aria-hidden') === 'true');
+    check('o botão do ícone tem 44 px de altura', !!b1 && b1.getBoundingClientRect().height >= 44 - 0.5);
+    if (iCat) {
+      var b2 = bAcv('ui-ac2');
+      check('sem vitola e com o nome de um item do catálogo, usa a bitola do item', !!b2 && new RegExp(iCat.p.len + ' x ' + iCat.p.ring).test(b2.getAttribute('aria-label')) && !/medida típica/.test(b2.textContent) &&
+        Math.round(b2.querySelector('svg').getBoundingClientRect().width) === Math.round(iCat.p.len * 84 / 200));
+    } else check('sem vitola e com o nome de um item do catálogo, usa a bitola do item (pula: nenhum item único)', true);
+    var b3 = bAcv('ui-ac3');
+    check('"Meu Churchill" sem vitola e sem item mostra "medida típica" e 178 x 47', !!b3 && /medida típica/.test(b3.textContent) && b3.getAttribute('aria-label') === 'Ver na régua: Churchill, 178 x 47');
+    check('"Sem pista" fica sem ícone', !bAcv('ui-ac4'));
+    var b5 = bAcv('ui-ac5');
+    check('"241 x 50": ícone de ~101 px sem rolagem horizontal', !!b5 && Math.round(b5.querySelector('svg').getBoundingClientRect().width) === 101 && document.documentElement.scrollWidth <= innerWidth &&
+      qa('#app .card').every(function (e) { return e.scrollWidth <= e.clientWidth + 0.5; }));
+    var ids = qa('[data-act="regua-acv"] svg defs linearGradient').map(function (g) { return g.id; });
+    check('os ícones não repetem ids de gradiente', ids.length === new Set(ids).size);
+    var idsAll = qa('#app [id]').map(function (e) { return e.id; });
+    check('nenhum id duplicado na tela do Acervo', idsAll.length === new Set(idsAll).size);
+    window.scrollTo(0, 80); await wait(60);
+    var yAcv = window.scrollY;
+    click(bAcv('ui-ac3')); await wait(150);
+    check('tocar no ícone abre a régua com a medida e a forma', S.view === 'regua' && S.regua.len === 178 && S.regua.ring === 47 && S.regua.forma === 'parejo' && S.regua.real == null &&
+      S.regua.de && S.regua.de.tab === 'acervo' && S.regua.de.acvFilter === 'estoque');
+    click(act('regua-voltar')); await wait(150);
+    check('o Voltar devolve ao Acervo no mesmo filtro e na mesma rolagem', S.view === 'home' && S.tab === 'acervo' && S.acvFilter === 'estoque' && Math.abs(window.scrollY - yAcv) <= 40 && !!bAcv('ui-ac3'));
+    S.cigars = [fk('ui-ac6', 'Charuto Gigante', '260 x 50')]; S.acvFilter = 'todos'; __t.render(); await wait(100);
+    click(bAcv('ui-ac6')); await wait(150);
+    check('medida fora dos limites abre limitada, com a nota da medida real', S.view === 'regua' && S.regua.len === 241 && S.regua.ring === 50 && !!S.regua.real && S.regua.real.len === 260 && S.regua.real.ring === 50 && !!q('#regua-real'));
+    click(act('regua-voltar')); await wait(120);
+    S.cigars = [fk('ui-ac7', 'Pirâmide Teste', '156 x 52')]; __t.render(); await wait(100);
+    click(bAcv('ui-ac7')); await wait(120);
+    check('figurado abre com a cabeça de Pirâmide', S.regua.forma === 'piramide');
+    click(act('regua-voltar')); await wait(120);
+    S.cigars = bk.c;
+
     // ---- render() no meio do uso ----
     S.regua = null; S.view = 'home'; S.tab = 'paladar'; __t.render(); await wait(100);
     var l3 = q('details[data-lesson="vitolas"]'); l3.open = true; await wait(80);
@@ -198,7 +244,7 @@
     check('sem exceção no teste: ' + e.message, false);
   } finally {
     if (S.estudo) S.estudo.dim = null;
-    S.estudo = bk.estudo; S.regua = bk.regua; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv;
+    S.cigars = bk.c; S.estudo = bk.estudo; S.regua = bk.regua; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv;
     if (bk.lic === null) localStorage.removeItem('diario-licoes'); else localStorage.setItem('diario-licoes', bk.lic);
     __t.render(); await wait(80);
     var fl = document.getElementById('estudo-folha'), ap = document.getElementById('app');
