@@ -162,7 +162,7 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rg-panel{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; margin:12px 0}
 .rg-panel h2{font-size:19px; font-weight:600; margin:0 0 6px}
 /* Os SVGs vão até a borda do painel (sem o padding de 14 px): a 360 px a escala sobe e os rótulos ficam com pelo menos 10 px reais. */
-.rg-panel svg{display:block; width:calc(100% + 28px); max-width:none; margin:0 -14px; height:auto}
+.rg-panel svg:not(.rg-icone){display:block; width:calc(100% + 28px); max-width:none; margin:0 -14px; height:auto}
 .rg-nota{font-size:13px; color:var(--muted); margin:8px 0 0}
 .rg-real{color:var(--warn)}
 .rg-leit{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:12px 0}
@@ -184,6 +184,17 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .acv-reg{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-height:44px; max-width:100%; min-width:0; padding:4px 0; margin:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer}
 .acv-reg svg{flex:none}
 .acv-reg span{min-width:0; overflow-wrap:anywhere}
+.rg-quadro{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px}
+@media (min-width:640px){.rg-quadro{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rg-vit{display:flex; flex-direction:column; align-items:center; gap:2px; min-height:44px; min-width:0; padding:10px 6px 8px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--fg); text-align:center}
+.rg-vit-ico{display:flex; align-items:center; justify-content:center; width:100%; height:26px; margin-bottom:4px}
+.rg-vit-ico svg{flex:none; display:block; overflow:visible}
+.rg-vit-nome{font-weight:600; font-size:14px; line-height:1.2; overflow-wrap:anywhere}
+.rg-vit-fab{font-size:12px; line-height:1.2; color:var(--muted); overflow-wrap:anywhere}
+.rg-vit-med{margin-top:auto; padding-top:4px; font-family:var(--f-mono); font-size:13px; font-weight:600; color:var(--sand)}
+.rg-vit-mm{font-family:var(--f-mono); font-size:11px; color:var(--muted); overflow-wrap:anywhere}
+.rg-vit[aria-pressed="true"]{border-color:var(--ember); box-shadow:inset 0 0 0 1.5px var(--ember); background:var(--surface)}
+.rg-vit[aria-pressed="true"] .rg-vit-nome{color:var(--ember)}
 .rg-chip small{display:block; font-family:var(--f-mono); font-size:12px; color:var(--muted)}
 .rg-chip[aria-pressed="true"]{background:var(--ember); border-color:var(--ember); color:var(--ember-ink)}
 .rg-chip[aria-pressed="true"] small{color:var(--ember-ink)}
@@ -3030,11 +3041,17 @@ function reguaPertoHtml(r){var c=catalogItems();if(regCatSrc!==c){regCatSrc=c;re
   return '<p class="rg-nota">'+(pr.n?pr.n+(pr.n===1?' charuto do catálogo tem':' charutos do catálogo têm')+' esta bitola (até 3 mm e 1 ring de diferença). Os mais próximos:':'Nenhum charuto do catálogo tem esta bitola. Os mais próximos:')+'</p>'+
     '<ul class="rg-lista">'+pr.top.map(function(it){return '<li><button type="button" class="rg-lin" data-act="regua-cat" data-id="'+esc(it.id)+'"><span>'+esc(it.name)+(it.fig?' (figurado)':'')+'</span><span>'+esc(it.p.len+' mm · ring '+it.p.ring)+'</span></button></li>';}).join('')+'</ul>';}
 function reguaRealHtml(r){return r.real?'<p class="rg-nota rg-real" id="regua-real">Medida real do charuto: '+r.real.len+' mm, ring '+r.real.ring+'. A régua vai de '+REGUA_LIM.lenMin+' a '+REGUA_LIM.lenMax+' mm e de ring '+REGUA_LIM.ringMin+' a '+REGUA_LIM.ringMax+', então mostra o valor limitado.</p>':'';}
-/* Texto de cada chip de vitola: a medida e o nome de galera (sem o parêntese aninhado da Pirâmide; "medida comum" onde não há vitola de galera). */
-function reguaVitolaSub(v){var g=v[1];if(v[5]==='mercado')g='medida comum';else if(g.indexOf(v[0])===0||v[0].indexOf(g)===0)g='';
-  g=g.replace(/\s*\(nome popular:\s*([^)]*)\)/,' ou $1');return v[2]+' x '+v[3]+(g?' ('+g+')':'');}
-function reguaVitolasHtml(r){return REGUA_VITOLAS.map(function(v,i){var on=v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma;
-  return '<button type="button" class="rg-chip" data-act="regua-vitola" data-i="'+i+'" aria-pressed="'+on+'">'+esc(v[0])+'<small>'+esc(reguaVitolaSub(v))+'</small></button>';}).join('');}
+/* Quadro dos tamanhos (2.24.0): escala comum de todos os cartões, em px por 200 mm (o Acervo usa 100). 130 faz o Double Corona (194 mm) caber na coluna a 360 px. */
+var RG_QUADRO_ESC=130;
+/* Nome de fábrica (vitola de galera) do cartão: vazio quando repete o nome do cartão; "medida comum" onde não há vitola de galera; na Pirâmide, o nome popular (Torpedo). */
+function reguaVitolaFabrica(v){var g=v[1];if(v[5]==='mercado')return 'medida comum';if(g.indexOf(v[0])===0||v[0].indexOf(g)===0)return '';
+  return g.replace(/\s*\(nome popular:\s*([^)]*)\)/,' ou $1');}
+/* Um cartão por vitola: silhueta (modo ícone, forma do item), nome, nome de fábrica, "comprimento x ring" e as medidas em mm. O botão leva a medida e a forma à régua. */
+function reguaVitolasHtml(r){return REGUA_VITOLAS.map(function(v,i){var on=v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma,fab=reguaVitolaFabrica(v);
+  return '<button type="button" class="rg-vit" data-act="regua-vitola" data-i="'+i+'" aria-pressed="'+on+'" aria-label="'+esc(v[0]+', '+v[2]+' x '+v[3])+'">'+
+    '<span class="rg-vit-ico">'+reguaSilhuetaSvg(v[2],v[3],v[4],{icone:true,escala:RG_QUADRO_ESC})+'</span>'+
+    '<span class="rg-vit-nome">'+esc(v[0])+'</span>'+(fab?'<span class="rg-vit-fab">'+esc(fab)+'</span>':'')+
+    '<span class="rg-vit-med">'+esc(v[2]+' x '+v[3])+'</span><span class="rg-vit-mm">'+esc(v[2]+' mm · '+fmt1(mmDoRing(v[3]))+' mm')+'</span></button>';}).join('');}
 function reguaFormasHtml(r){return RG_FORMAS.map(function(f){return '<button type="button" class="rg-chip" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+esc(f[1])+'<small>'+esc(f[2])+'</small></button>';}).join('');}
 /* Texto do valor ao lado do controle e aria-valuetext: usados ao desenhar (reguaCtlHtml) e ao redesenhar as partes (reguaAtualiza). */
 function reguaCtlTxt(k,r){return k==='len'?{t:r.len+' mm · '+polegadasTexto(r.len),v:r.len+' milímetros'}:{t:r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm',v:'ring '+r.ring};}
@@ -3062,8 +3079,8 @@ function viewRegua(){var r=reguaGet();
     '<div id="regua-real-c">'+reguaRealHtml(r)+'</div>'+
     '<div class="rg-ctl" role="group" aria-labelledby="regua-forma-t"><div class="rg-lab" id="regua-forma-t">Forma da cabeça</div><div class="rg-chips">'+reguaFormasHtml(r)+'</div></div>'+
     '<p class="rg-nota" id="regua-forma-nota">'+esc(RG_NOTA_FORMA[r.forma]||RG_NOTA_FORMA.parejo)+'</p></section>'+
-    '<section class="rg-panel"><h2>Vitolas clássicas</h2><p class="rg-nota">Toque para levar a medida à régua. Entre parênteses: o nome de fábrica (vitola de galera), "medida comum" (Toro e Gordo) ou, na Pirâmide, o nome popular (Torpedo).</p>'+
-    '<div class="rg-chips" id="regua-vitolas">'+reguaVitolasHtml(r)+'</div>'+
+    '<section class="rg-panel"><h2>Quadro dos tamanhos</h2><p class="rg-nota">Um exemplo de cada tamanho, na mesma escala. Toque para levar à régua.</p>'+
+    '<div class="rg-quadro" id="regua-vitolas">'+reguaVitolasHtml(r)+'</div>'+
     '<p class="rg-nota">Medidas das vitolas de galera: Habanos S.A. e tabela de nomes de fábrica. Toro e Gordo são medidas comuns de mercado.</p></section>'+
     '<section class="rg-panel"><h2>Corte transversal</h2><div id="regua-corte">'+reguaCorteHtml(r)+'</div></section>'+
     '<section class="rg-panel"><h2>Mapa dos formatos</h2><p class="rg-nota">Cada área é um formato pelas regras do app. O ponto é o seu charuto; toque no mapa para mudar (os controles de cima fazem o mesmo).</p>'+
@@ -3683,7 +3700,10 @@ document.addEventListener('click',function(ev){
     case 'regua-passo': {var rPa=state.regua;if(!rPa)break;var ppa=String(id).split(':'),dpa=+ppa[1]||0,nPa=reguaLimita(rPa.len+(ppa[0]==='len'?dpa:0),rPa.ring+(ppa[0]==='ring'?dpa:0));
       var mudou=nPa.len!==rPa.len||nPa.ring!==rPa.ring;rPa.len=nPa.len;rPa.ring=nPa.ring;if(mudou)rPa.real=null;reguaAtualiza();break;}
     case 'regua-forma': {var rFo=state.regua;if(!rFo||!RG_NOTA_FORMA[b.getAttribute('data-v')])break;rFo.forma=b.getAttribute('data-v');reguaAtualiza();break;}
-    case 'regua-vitola': {var rVi=state.regua,vVi=REGUA_VITOLAS[+b.getAttribute('data-i')];if(!rVi||!vVi)break;rVi.len=vVi[2];rVi.ring=vVi[3];rVi.forma=vVi[4];rVi.real=null;reguaAtualiza();break;}
+    case 'regua-vitola': {var rVi=state.regua,vVi=REGUA_VITOLAS[+b.getAttribute('data-i')];if(!rVi||!vVi)break;rVi.len=vVi[2];rVi.ring=vVi[3];rVi.forma=vVi[4];rVi.real=null;reguaAtualiza();
+      /* o foco fica no cartão; só a rolagem leva a silhueta do topo à vista (sem animação se o sistema pede menos movimento) */
+      var sVi=document.getElementById('regua-sil'),rmVi=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if(sVi&&sVi.scrollIntoView)sVi.scrollIntoView({behavior:rmVi?'auto':'smooth',block:'center'});break;}
     /* Da lista "No catálogo" à ficha no Catálogo de estudo. O reguaVolta é o marcador de retorno: o Voltar do Catálogo volta para a régua, e o "de" do Catálogo (Acervo) fica intacto. Os filtros de antes voltam junto. */
     case 'regua-cat': {var iRc=catalogItems().filter(function(x){return x.id===id;})[0];if(!iRc||!state.regua)break;var eRc=estudoGet(),pRc=eRc.reguaVolta;
       eRc.reguaVolta={regua:state.regua,fichaId:iRc.id,scroll:window.scrollY,snap:pRc?pRc.snap:{q:eRc.q,f:eRc.f,linha:eRc.linha,ordem:eRc.ordem,n:eRc.n,ficha:eRc.ficha}};

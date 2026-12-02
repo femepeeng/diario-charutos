@@ -117,6 +117,16 @@ test('reguaSilhuetaSvg: modo ícone sem réguas, aria-hidden, largura = len x 10
   assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, escala: 200}).indexOf('width="124"') > 0, 'escala própria (Início): 200 mm = 200 px');
 });
 
+test('reguaSilhuetaSvg: escala do ícone (px por 200 mm) muda a largura e o padrão continua 100 (Quadro dos tamanhos)', () => {
+  need('reguaSilhuetaSvg');
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, escala: 150}).indexOf('width="93"') > 0, '124 mm com 150 px por 200 mm = 93 px');
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true}).indexOf('width="62"') > 0, 'sem o parâmetro: 62');
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, escala: 0}).indexOf('width="62"') > 0, 'escala inválida volta ao padrão');
+  const a = X.reguaSilhuetaSvg(192, 38, 'parejo', {icone: true, escala: 130}), b = X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, escala: 130});
+  const w = t => +/width="([0-9]+)"/.exec(t)[1];
+  assert.ok(Math.abs(w(a) / w(b) - 192 / 124) * w(b) <= 1, 'mesma escala: a razão das larguras segue a dos comprimentos');
+});
+
 test('reguaSilhuetaSvg: modo completo com réguas em mm e polegadas, role e aria-label', () => {
   const s = X.reguaSilhuetaSvg(124, 50, 'parejo');
   assert.ok(s.indexOf('role="img"') > 0 && s.indexOf('aria-label="') > 0);

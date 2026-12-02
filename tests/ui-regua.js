@@ -1,4 +1,4 @@
-/* Verificações de interface da Régua de bitola (2.23.0): entrada pela Escola e pelo Catálogo de estudo, controles, chips, mapa,
+/* Verificações de interface da Régua de bitola (2.23.0): entrada pela Escola e pelo Catálogo de estudo, controles, Quadro dos tamanhos, mapa,
    lista "No catálogo", Voltar e redesenho no meio do uso, rodadas no navegador com o app aberto.
    Uso no console (ou javascript_tool): eval(await (await fetch('/tests/ui-regua.js?' + Date.now())).text())
    Devolve {ok, falhas, resultados}. Não grava nada: o estado da régua fica só na memória. Abrir a lição "Vitolas e bitola"
@@ -76,21 +76,56 @@
     check('a nota explica a forma escolhida', /Pirâmide afina desde o meio/.test(txt('#regua-forma-nota')));
     click(q('[data-act="regua-forma"][data-v="parejo"]'));
 
-    // ---- Vitolas clássicas ----
+    // ---- Quadro dos tamanhos (2.24.0: substitui os chips de vitolas clássicas) ----
     var cs = qa('[data-act="regua-vitola"]');
-    check('há 13 chips de vitola em 2 colunas', cs.length === 13 && Math.round(cs[0].getBoundingClientRect().top) === Math.round(cs[1].getBoundingClientRect().top) && cs[1].getBoundingClientRect().left > cs[0].getBoundingClientRect().left + 40);
-    var ch = cs.filter(function (c) { return /^Churchill/.test(c.textContent.trim()); })[0];
-    click(ch); await wait(40);
-    check('o chip Churchill leva a 178 x 47 e fica marcado', S.regua.len === 178 && S.regua.ring === 47 && S.regua.forma === 'parejo' && q('#regua-len').value === '178' && q('#regua-ring').value === '47' &&
-      qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 1 && /^Churchill/.test(q('[data-act="regua-vitola"][aria-pressed="true"]').textContent.trim()));
+    var sec = q('#regua-vitolas') && q('#regua-vitolas').closest('section');
+    check('a seção chama "Quadro dos tamanhos" e tem a frase de apoio', !!sec && /Quadro dos tamanhos/.test(sec.querySelector('h2').textContent) && !/Vitolas clássicas/.test(q('#app').textContent) &&
+      sec.textContent.indexOf('Um exemplo de cada tamanho, na mesma escala. Toque para levar à régua.') >= 0);
+    check('há 13 cartões, na ordem de REGUA_VITOLAS, em 2 colunas', cs.length === 13 && Math.round(cs[0].getBoundingClientRect().top) === Math.round(cs[1].getBoundingClientRect().top) && cs[1].getBoundingClientRect().left > cs[0].getBoundingClientRect().left + 40 &&
+      Math.round(cs[2].getBoundingClientRect().top) > Math.round(cs[0].getBoundingClientRect().bottom) - 1 && cs.every(function (c) { return c.tagName === 'BUTTON' && c.hasAttribute('aria-pressed') && c.hasAttribute('aria-label'); }));
+    var nomes13 = ['Petit Corona', 'Corona', 'Coronas Gordas', 'Robusto', 'Toro', 'Churchill', 'Cervantes', 'Lancero', 'Laguito Nº 2', 'Double Corona', 'Gordo', 'Pirâmide', 'Campana'];
+    check('os nomes saem na ordem da lista', cs.every(function (c, i) { var n = c.querySelector('.rg-vit-nome'); return !!n && n.textContent === nomes13[i]; }));
+    function cartao(n) { return cs.filter(function (c) { var e = c.querySelector('.rg-vit-nome'); return e && e.textContent === n; })[0]; }
+    var ok13 = cs.every(function (c) { var sv = c.querySelector('svg.rg-icone'), nm = c.querySelector('.rg-vit-nome'), md = c.querySelector('.rg-vit-med'), mm = c.querySelector('.rg-vit-mm');
+      if (!sv || !nm || !md || !mm) return false;
+      var rs = sv.getBoundingClientRect(), rn = nm.getBoundingClientRect(), rm = md.getBoundingClientRect(), r2 = mm.getBoundingClientRect();
+      return rs.bottom <= rn.top + 0.5 && rn.bottom <= rm.top + 0.5 && rm.bottom <= r2.top + 0.5 && /^\d+ x \d+$/.test(md.textContent) && /^\d+ mm · \d+,\d mm$/.test(mm.textContent); });
+    check('cada cartão tem silhueta, nome, "len x ring" e "len mm · diâmetro mm", nessa ordem de cima para baixo', ok13);
+    var rob = cartao('Robusto'), lan = cartao('Lancero');
+    check('o Robusto diz "124 x 50" e "124 mm · 19,8 mm"', !!rob && rob.querySelector('.rg-vit-med').textContent === '124 x 50' && rob.querySelector('.rg-vit-mm').textContent === '124 mm · 19,8 mm');
+    check('o nome de fábrica sai em linha menor: Mareva; Toro e Gordo "medida comum"; Pirâmide "Pirámide ou Torpedo"', cartao('Petit Corona').textContent.indexOf('Mareva') >= 0 && /medida comum/.test(cartao('Toro').textContent) && /medida comum/.test(cartao('Gordo').textContent) &&
+      /Pirámide ou Torpedo/.test(cartao('Pirâmide').textContent) && !/\(.*\(/.test(cartao('Pirâmide').textContent));
+    check('o aria-label é "<nome>, <len> x <ring>"', cartao('Churchill').getAttribute('aria-label') === 'Churchill, 178 x 47' && cartao('Laguito Nº 2').getAttribute('aria-label') === 'Laguito Nº 2, 152 x 38');
+    var wR = rob.querySelector('svg').getBoundingClientRect().width, wL = lan.querySelector('svg').getBoundingClientRect().width;
+    check('mesma escala: largura do Lancero ÷ a do Robusto = 192 ÷ 124 (1 px)', wR > 40 && Math.abs(wL - wR * 192 / 124) <= 1);
+    var wD = cartao('Double Corona').querySelector('svg').getBoundingClientRect(), cD = cartao('Double Corona').getBoundingClientRect();
+    check('o Double Corona (194 mm) cabe inteiro no cartão, sem corte', wD.left >= cD.left + 2 && wD.right <= cD.right - 2 && wD.width > 100);
+    function pathDe(c) { return c.querySelector('svg path').getAttribute('d'); }
+    check('a Pirâmide e a Campana desenham a forma afinada (curva Q, sem a cabeça redonda C do parejo)', /Q/.test(pathDe(cartao('Pirâmide'))) && !/C/.test(pathDe(cartao('Pirâmide'))) && /Q/.test(pathDe(cartao('Campana'))) && !/C/.test(pathDe(cartao('Campana'))) && /C/.test(pathDe(rob)) && !/Q/.test(pathDe(rob)));
+    check('os desenhos do quadro não emitem id', qa('#regua-vitolas [id]').length === 0);
+    var ch = cartao('Churchill');
+    window.scrollTo(0, document.documentElement.scrollHeight); await wait(120);
+    ch.focus(); click(ch); await wait(900);
+    var sil = q('#regua-sil').getBoundingClientRect();
+    check('tocar em Churchill leva a 178 x 47 e marca só o cartão', S.regua.len === 178 && S.regua.ring === 47 && S.regua.forma === 'parejo' && q('#regua-len').value === '178' && q('#regua-ring').value === '47' &&
+      qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 1 && ch.getAttribute('aria-pressed') === 'true');
+    check('o foco fica no cartão tocado (a rolagem só leva a silhueta à vista)', document.activeElement === ch);
+    check('a silhueta do topo fica visível depois do toque', sil.bottom > 0 && sil.top < innerHeight && sil.height > 30);
     click(act('regua-passo', 'len:1')); await wait(20);
-    check('mexer na medida desmarca o chip', qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 0);
-    var pi = qa('[data-act="regua-vitola"]').filter(function (c) { return /^Pirâmide/.test(c.textContent.trim()); })[0];
-    click(pi); await wait(40);
-    check('o chip Pirâmide leva a 156 x 52 com a cabeça de pirâmide', S.regua.len === 156 && S.regua.ring === 52 && S.regua.forma === 'piramide' && q('[data-act="regua-forma"][data-v="piramide"]').getAttribute('aria-pressed') === 'true');
-    check('o chip da Pirâmide não mostra parêntese aninhado', !/\(.*\(/.test(pi.textContent) && /Torpedo/.test(pi.textContent));
-    click(qa('[data-act="regua-vitola"]').filter(function (c) { return /^Robusto/.test(c.textContent.trim()); })[0]); await wait(40);
-    check('a dica dos chips descreve os parênteses como são', q('#regua-vitolas').previousElementSibling.textContent.indexOf('Entre parênteses: o nome de fábrica (vitola de galera), "medida comum" (Toro e Gordo) ou, na Pirâmide, o nome popular (Torpedo).') >= 0);
+    check('mexer na medida desmarca o cartão', qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 0);
+    click(cartao('Pirâmide')); await wait(300);
+    check('o cartão Pirâmide leva a 156 x 52 com a cabeça de pirâmide', S.regua.len === 156 && S.regua.ring === 52 && S.regua.forma === 'piramide' && q('[data-act="regua-forma"][data-v="piramide"]').getAttribute('aria-pressed') === 'true');
+    click(cartao('Campana')); await wait(300);
+    check('o cartão Campana leva a 140 x 52 com a cabeça de belicoso', S.regua.len === 140 && S.regua.ring === 52 && S.regua.forma === 'belicoso');
+    click(cartao('Robusto')); await wait(300);
+    var colunas = Math.round(cs[0].getBoundingClientRect().left) !== Math.round(cs[1].getBoundingClientRect().left) && Math.round(cs[0].getBoundingClientRect().top) === Math.round(cs[1].getBoundingClientRect().top);
+    check('2 colunas a ' + innerWidth + ' px', colunas && (innerWidth >= 560 || Math.round(cs[2].getBoundingClientRect().left) === Math.round(cs[0].getBoundingClientRect().left)));
+    check('os cartões têm pelo menos 44 px e não saem da seção', cs.every(function (c) { var r = c.getBoundingClientRect(), p = sec.getBoundingClientRect(); return r.height >= 44 - 0.5 && r.left >= p.left - 0.5 && r.right <= p.right + 0.5; }));
+    var tpeq = [];
+    qa('#regua-vitolas .rg-vit-nome, #regua-vitolas .rg-vit-fab, #regua-vitolas .rg-vit-med, #regua-vitolas .rg-vit-mm').forEach(function (e) { var fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 10) tpeq.push(e.textContent + ' ' + fs); });
+    check('textos do quadro com pelo menos 10 px reais' + (tpeq.length ? ' (' + tpeq.join(', ') + ')' : ''), tpeq.length === 0);
+    check('o quadro não rola na horizontal e nenhum texto transborda o cartão', document.documentElement.scrollWidth <= innerWidth && cs.every(function (c) { return Array.prototype.every.call(c.querySelectorAll('.rg-vit-nome,.rg-vit-fab,.rg-vit-med,.rg-vit-mm'), function (e) { return e.scrollWidth <= e.clientWidth + 0.5; }); }));
+    check('a nota de fonte vem depois do quadro', !!q('#regua-vitolas').nextElementSibling && /Medidas das vitolas de galera/.test(q('#regua-vitolas').nextElementSibling.textContent));
 
     // ---- Mapa ----
     var zs = qa('#regua-mapa rect.zona'), zl = zs[4], svg = q('#regua-mapa svg');
