@@ -117,6 +117,40 @@ Sucesso é o Felipe olhar "140 x 52" numa ficha e saber, sem a régua, que é um
 - **Recusada:** tópico novo no Guia de bolso. O Guia é para antes e durante a sessão, e somaria um 14º tópico com selo e pontos, o que mexe nas conquistas.
 - **Recusada:** régua só dentro da ficha do catálogo. Ficaria sem as vitolas clássicas e sem o mapa, que são o que ensina.
 
+## Acréscimos pedidos pelo Felipe na aprovação
+
+Ao aprovar ("Adorei. Siga"), o Felipe pediu mais duas coisas: a régua na Início, depois do Guia de bolso, e, "com base nos desenhos criados para esse módulo", um ícone do tipo de charuto no Acervo.
+
+### Seção "Régua de bitola" na Início
+
+- **Lugar:** uma seção nova entre o Guia de bolso e o Seu diário. A ordem passa a ser herói, Fumando agora, Clube, Guia de bolso, **Régua de bitola** e Seu diário.
+- **Conteúdo** *(escolha do Claude)*:
+  - um cabeçalho de seção como o do Guia, com ícone de régua, o título "Régua de bitola" e o subtítulo "Formatos, medidas e composição";
+  - a silhueta pequena de um Robusto 124 x 50;
+  - a frase "Mexa no comprimento e no ring e veja o formato mudar.";
+  - o botão "Abrir a régua" (44 px).
+- **Comportamento:** a seção aparece sempre, com ou sem diário. O botão abre a régua no Robusto, e o Voltar devolve à Início na mesma rolagem.
+
+### Ícone do tipo de charuto no Acervo
+
+- **O ícone:** cada cartão do Acervo mostra a silhueta do charuto, desenhada pela mesma função da régua no modo "ícone", sem as réguas, ao lado do formato e da bitola. Exemplo: [silhueta] Robusto · 124 x 50.
+- **Escala comum** *(escolha do Claude)*: 200 mm ocupam 84 px. Assim os cartões se comparam: o Lancero aparece comprido e fino, o Gordo curto e grosso. Um charuto maior que 200 mm usa a mesma escala e pode passar um pouco da largura reservada, mas sem rolagem horizontal.
+- **De onde vem a medida** *(escolha do Claude)*, nesta ordem:
+  1. a bitola do próprio charuto (`c.vitola`, lida pelo `parseVitola`);
+  2. a bitola do item do catálogo com o mesmo nome normalizado (`normName`), se houver um só;
+  3. a medida típica do formato deduzido do nome (`fmtFromName`), com o texto "medida típica". As medidas típicas são as das vitolas clássicas da tabela acima: Petit Corona 129 x 42, Corona 142 x 42, Corona Gorda 143 x 46, Robusto 124 x 50, Toro 152 x 50, Churchill 178 x 47, Lancero / Panetela 192 x 38 e Double Corona 194 x 49;
+  4. sem nenhuma delas, o cartão fica sem ícone.
+- **A forma:** figurado (pelo `isFig`) desenha a cabeça de Pirâmide; o resto é parejo.
+- **O toque:** o ícone é um botão (44 px de altura) com o rótulo acessível "Ver na régua: Robusto, 124 x 50". Abre a régua com essa medida e forma, e o Voltar devolve ao Acervo, no mesmo filtro e na mesma rolagem.
+- **A anilha:** a foto da anilha, quando existe, continua no cartão. O ícone entra na linha do formato, abaixo do nome.
+- **Fora do escopo:** o ícone não vai para o Histórico, para a Cesta nem para a folha "Iniciar sessão" nesta versão.
+
+### Testes desses acréscimos
+
+- No `ui-inicio.js`: a ordem das seções e o botão que abre a régua.
+- No `ui-regua.js`: os ícones do Acervo, com charutos falsos só na memória, cobrindo bitola própria, bitola do catálogo, medida típica e nenhuma; o rótulo, o toque e o Voltar ao Acervo.
+- No `regua.test.js`: a função que escolhe a medida do ícone e o SVG no modo ícone.
+
 ## Decisões da revisão do desenho *(escolhas do Claude)*
 
 - **Voltar do Catálogo para a régua.** O `estudo-voltar` de hoje sempre leva ao Acervo, pelo `estudo.de`. Quando a ficha é aberta pela lista "No catálogo", um marcador de retorno próprio leva o Voltar de volta à régua, e o `estudo.de` anterior fica intacto.
