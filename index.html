@@ -161,7 +161,8 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 /* Régua de bitola (2.23.0) */
 .rg-panel{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px; margin:12px 0}
 .rg-panel h2{font-size:19px; font-weight:600; margin:0 0 6px}
-.rg-panel svg{display:block; width:100%; height:auto}
+/* Os SVGs vão até a borda do painel (sem o padding de 14 px): a 360 px a escala sobe e os rótulos ficam com pelo menos 10 px reais. */
+.rg-panel svg{display:block; width:calc(100% + 28px); max-width:none; margin:0 -14px; height:auto}
 .rg-nota{font-size:13px; color:var(--muted); margin:8px 0 0}
 .rg-real{color:var(--warn)}
 .rg-leit{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:12px 0}
@@ -2988,6 +2989,8 @@ function reguaAbrir(len,ring,forma,de){var n=reguaLimita(len,ring),rl=Math.round
   RG_FORMAS.forEach(function(f){if(f[0]===forma)ok=true;});
   state.regua={len:n.len,ring:n.ring,forma:ok?forma:'parejo',de:de||null,real:n.limitado&&isFinite(rl)&&isFinite(rr)?{len:rl,ring:rr}:null};
   state.view='regua';render();window.scrollTo(0,0);}
+/* Saída do Catálogo que não é o Voltar para a régua (Ver no Acervo, abrir de novo): descarta o marcador de retorno e restaura a busca e os filtros de antes. */
+function estudoSaiRegua(e){var rt=e.reguaVolta;if(!rt)return;e.reguaVolta=null;var sn=rt.snap||{};e.q=sn.q||'';e.f=sn.f||{};if(sn.linha)e.linha=sn.linha;else delete e.linha;e.ordem=sn.ordem||'nome';e.n=sn.n||40;e.ficha=sn.ficha||null;}
 function reguaGet(){return state.regua||(state.regua={len:124,ring:50,forma:'parejo',de:null,real:null});}
 function qaAll(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
 /* Seletor do controle da régua que tinha o foco, para o render() devolvê-lo; null se o foco estava em outro lugar. */
@@ -3005,7 +3008,7 @@ var regCatSrc=null,regCatP=[];
 function reguaPertoHtml(r){var c=catalogItems();if(regCatSrc!==c){regCatSrc=c;regCatP=c.filter(function(x){return x.p;});}
   var pr=reguaPerto(regCatP,r.len,r.ring);
   return '<p class="rg-nota">'+(pr.n?pr.n+(pr.n===1?' charuto do catálogo tem':' charutos do catálogo têm')+' esta bitola (até 3 mm e 1 ring de diferença). Os mais próximos:':'Nenhum charuto do catálogo tem esta bitola. Os mais próximos:')+'</p>'+
-    '<ul class="rg-lista">'+pr.top.map(function(it){return '<li><button type="button" class="rg-lin" data-act="regua-cat" data-id="'+esc(it.id)+'"><span>'+esc(it.name)+(it.fig?' (figurado)':'')+'</span><span>'+esc(it.bitola)+'</span></button></li>';}).join('')+'</ul>';}
+    '<ul class="rg-lista">'+pr.top.map(function(it){return '<li><button type="button" class="rg-lin" data-act="regua-cat" data-id="'+esc(it.id)+'"><span>'+esc(it.name)+(it.fig?' (figurado)':'')+'</span><span>'+esc(it.p.len+' mm · ring '+it.p.ring)+'</span></button></li>';}).join('')+'</ul>';}
 function reguaRealHtml(r){return r.real?'<p class="rg-nota rg-real" id="regua-real">Medida real do charuto: '+r.real.len+' mm, ring '+r.real.ring+'. A régua vai de '+REGUA_LIM.lenMin+' a '+REGUA_LIM.lenMax+' mm e de ring '+REGUA_LIM.ringMin+' a '+REGUA_LIM.ringMax+', então mostra o valor limitado.</p>':'';}
 /* Texto de cada chip de vitola: a medida e o nome de galera (sem o parêntese aninhado da Pirâmide; "medida comum" onde não há vitola de galera). */
 function reguaVitolaSub(v){var g=v[1];if(v[5]==='mercado')g='medida comum';else if(g.indexOf(v[0])===0||v[0].indexOf(g)===0)g='';
@@ -3638,7 +3641,7 @@ document.addEventListener('click',function(ev){
   switch(act){
     case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
-    case 'estudo-abrir': {var eA=estudoGet();eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
+    case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';reguaAbrir(124,50,'parejo',dRa);break;}
     case 'regua-item': {var iRi=catalogItems().filter(function(x){return x.id===id;})[0];if(!iRi||!iRi.p)break;var eRi=estudoGet();eRi.dim=null;desenharEstudoFolha();
       reguaAbrir(iRi.p.len,iRi.p.ring,iRi.fig?'piramide':'parejo',{view:'catalogo',ficha:id,scroll:window.scrollY});break;}
@@ -3676,7 +3679,7 @@ document.addEventListener('click',function(ev){
     case 'estudo-linha': {var eLn=estudoGet(),iLn=catalogItems().filter(function(x){return x.id===id;})[0];if(!iLn)break;eLn.linha=iLn.line;eLn.q='';eLn.n=40;var qLn=document.getElementById('estudo-q');if(qLn)qLn.value='';estudoAtualiza();window.scrollTo(0,0);
       var fLn=document.querySelector('#estudo-filtros [data-act="estudo-linha-tira"]');if(fLn)fLn.focus({preventScroll:true});break;}
     case 'estudo-linha-tira': {var eLt=estudoGet();delete eLt.linha;eLt.n=40;estudoAtualiza();var fLt=document.querySelector('#estudo-filtros [data-act="estudo-dim"]');if(fLt)fLt.focus({preventScroll:true});break;}
-    case 'estudo-acervo': {var iAc=catalogItems().filter(function(x){return x.id===id;})[0],cAc=iAc?state.cigars.filter(function(c){return normName(c.name)===normName(iAc.name);})[0]:null;if(!cAc)break;
+    case 'estudo-acervo': {estudoSaiRegua(estudoGet());var iAc=catalogItems().filter(function(x){return x.id===id;})[0],cAc=iAc?state.cigars.filter(function(c){return normName(c.name)===normName(iAc.name);})[0]:null;if(!cAc)break;
       state.view='home';state.tab='acervo';state.acvFilter='todos';state.editCigar=null;state.confirm='';render();
       var sAc=document.querySelector('#app .list [data-act="start"][data-id="'+cAc.id+'"]'),kAc=sAc&&sAc.closest('.card'),hAc=kAc&&kAc.querySelector('h3');
       if(hAc){hAc.tabIndex=-1;hAc.focus({preventScroll:true});kAc.scrollIntoView({block:'center'});}break;}

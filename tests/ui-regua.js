@@ -16,7 +16,7 @@
   var S = window.__t && __t.state;
   check('estado exposto para teste', !!S && !!__t.render && !!__t.rerender && !!__t.catalogItems);
   if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
-  var bk = { tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
+  var bk = { c: S.cigars, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
   try {
     S.estudo = null; S.regua = null; S.view = 'home'; S.tab = 'paladar';
     __t.render(); await wait(150);
@@ -111,6 +111,7 @@
     var rp = txt('#regua-perto'), ls5 = qa('#regua-perto [data-act="regua-cat"]');
     check('"No catálogo" diz a contagem a até 3 mm e 1 ring', (esp === 0 ? /Nenhum charuto do catálogo tem esta bitola\. Os mais próximos:/.test(rp) : rp.indexOf((esp === 1 ? '1 charuto do catálogo tem' : esp + ' charutos do catálogo têm')) >= 0));
     check('"No catálogo" mostra 5 linhas de 44 px com nome e bitola', ls5.length === 5 && ls5.every(function (b) { return b.getBoundingClientRect().height >= 44 - 0.5; }) && ls5.every(function (b) { return b.textContent.trim().length > 6; }));
+    check('cada linha mostra a medida do item nas unidades da régua (mm · ring), vinda de item.p', ls5.every(function (b) { var it = cat.filter(function (i) { return i.id === b.getAttribute('data-id'); })[0]; return !!it && b.querySelector('span:last-child').textContent === it.p.len + ' mm · ring ' + it.p.ring; }));
     var idC = ls5[0].getAttribute('data-id'), itC = cat.filter(function (i) { return i.id === idC; })[0];
     click(ls5[0]); await wait(200);
     check('tocar numa linha abre o Catálogo de estudo com a ficha dela', S.view === 'catalogo' && !!S.estudo && S.estudo.ficha === idC && !!q('#estudo-lista .efc') && !!itC && txt('#estudo-lista .erow h3').indexOf(itC.name) >= 0);
@@ -118,6 +119,25 @@
     click(act('estudo-voltar')); await wait(150);
     check('o Voltar do Catálogo volta para a régua com a mesma medida', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50 && !!q('#regua-len') && q('#regua-len').value === '124');
     check('o retorno não mexe no "de" do Catálogo nem nos filtros do estudo', JSON.stringify(S.estudo.de) === deAntes && S.estudo.q === '' && !S.estudo.ficha);
+
+    // ---- Marcador de retorno velho: sair da ficha por outro caminho ----
+    var idX = act('regua-cat') && qa('#regua-perto [data-act="regua-cat"]')[0].getAttribute('data-id'), itX = cat.filter(function (i) { return i.id === idX; })[0];
+    S.cigars = [{ id: 'ui-rg1', name: itX.name, origin: '', vitola: '', strength: 3, status: 'estoque', updatedAt: 1, syncedAt: 1 }];
+    S.estudo = null; click(qa('#regua-perto [data-act="regua-cat"]')[0]); await wait(200);
+    check('(preparo) a ficha da lista abre com o marcador de retorno', S.view === 'catalogo' && !!S.estudo.reguaVolta && S.estudo.q === itX.name);
+    click(act('estudo-acervo', idX)); await wait(200);
+    check('"Ver no Acervo" limpa o marcador e restaura a busca e os filtros de antes', S.view === 'home' && S.tab === 'acervo' && !S.estudo.reguaVolta && S.estudo.q === '' && !S.estudo.ficha);
+    click(act('estudo-abrir')); await wait(150);
+    check('reabrir o Catálogo abre limpo e o Voltar leva ao Acervo, não à régua antiga', S.view === 'catalogo' && q('#estudo-q').value === '');
+    click(act('estudo-voltar')); await wait(150);
+    check('o Voltar do Catálogo reaberto vai ao Acervo', S.view === 'home' && S.tab === 'acervo');
+    S.regua = { len: 124, ring: 50, forma: 'parejo', de: null, real: null }; S.view = 'regua'; __t.render(); await wait(100);
+    S.estudo = null; click(qa('#regua-perto [data-act="regua-cat"]')[0]); await wait(200);
+    S.view = 'home'; S.tab = 'acervo'; __t.render(); await wait(100); click(act('estudo-abrir')); await wait(150);
+    check('"Catálogo" aberto pelo Acervo descarta o marcador velho e restaura a busca', S.view === 'catalogo' && !S.estudo.reguaVolta && q('#estudo-q').value === '');
+    click(act('estudo-voltar')); await wait(150);
+    check('e o Voltar vai ao Acervo', S.view === 'home' && S.tab === 'acervo');
+    S.cigars = bk.c;
 
     // ---- Catálogo de estudo: Ver na régua ----
     S.view = 'home'; S.tab = 'acervo'; S.acvFilter = 'todos'; S.regua = null; __t.render(); await wait(100);
@@ -171,8 +191,9 @@
     check('os controles deslizantes têm 44 px', q('#regua-len').getBoundingClientRect().height >= 44 - 0.5 && q('#regua-ring').getBoundingClientRect().height >= 44 - 0.5);
     check('sem rolagem horizontal a ' + innerWidth + ' px', document.documentElement.scrollWidth <= innerWidth && qa('#app svg, #app .rg-panel').every(function (e) { return e.getBoundingClientRect().right <= innerWidth + 0.5; }));
     check('nada em SVG sai da largura do mapa e da silhueta', qa('#regua-sil svg, #regua-mapa svg, #regua-corte svg').every(function (s) { var r = s.getBoundingClientRect(); return r.width > 200 && r.right <= innerWidth + 0.5; }));
-    var tamTxt = qa('#regua-mapa svg text, #regua-sil svg text, #regua-corte svg text').map(function (t) { return t.getBoundingClientRect().height; });
-    check('rótulos dos SVGs legíveis (texto renderizado com altura de pelo menos 7 px)', tamTxt.length > 10 && tamTxt.every(function (h) { return h >= 7; }));
+    ['#regua-sil', '#regua-corte', '#regua-mapa'].forEach(function (id) { var sv = q(id + ' svg'), ts = qa(id + ' svg text'), a = sv.getScreenCTM().a;
+      var menor = Math.min.apply(null, ts.map(function (t) { return parseFloat(getComputedStyle(t).fontSize) * a; }));
+      check('rótulos de ' + id + ' com pelo menos 10 px reais (fonte x escala do SVG; menor: ' + menor.toFixed(2) + ')', ts.length > 3 && menor >= 10); });
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
