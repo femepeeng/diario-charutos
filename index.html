@@ -184,17 +184,26 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .acv-reg{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-height:44px; max-width:100%; min-width:0; padding:4px 0; margin:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer}
 .acv-reg svg{flex:none}
 .acv-reg span{min-width:0; overflow-wrap:anywhere}
-.rg-quadro{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px}
-@media (min-width:640px){.rg-quadro{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.rg-vit{display:flex; flex-direction:column; align-items:center; gap:2px; min-height:44px; min-width:0; padding:10px 6px 8px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--fg); text-align:center}
-.rg-vit-ico{display:flex; align-items:center; justify-content:center; width:100%; height:26px; margin-bottom:4px}
-.rg-vit-ico svg{flex:none; display:block; overflow:visible}
-.rg-vit-nome{font-weight:600; font-size:14px; line-height:1.2; overflow-wrap:anywhere}
-.rg-vit-fab{font-size:12px; line-height:1.2; color:var(--muted); overflow-wrap:anywhere}
-.rg-vit-med{margin-top:auto; padding-top:4px; font-family:var(--f-mono); font-size:13px; font-weight:600; color:var(--sand)}
-.rg-vit-mm{font-family:var(--f-mono); font-size:11px; color:var(--muted); overflow-wrap:anywhere}
-.rg-vit[aria-pressed="true"]{border-color:var(--ember); box-shadow:inset 0 0 0 1.5px var(--ember); background:var(--surface)}
-.rg-vit[aria-pressed="true"] .rg-vit-nome{color:var(--ember)}
+.rg-sub{font-size:15px; font-weight:600; margin:16px 0 0}
+/* Fileira em pé: rola só ela (overflow-x), a página não. Altura do corpo = o charuto mais longo (194 mm = 194 px) + folga. */
+.rg-fileira{display:flex; align-items:flex-end; gap:6px; margin-top:10px; overflow-x:auto; overscroll-behavior-x:contain; padding-bottom:6px; scrollbar-width:thin}
+.rg-fileira:focus-visible{outline:2px solid var(--ember); outline-offset:2px}
+.rg-vit{flex:none; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:48px; min-height:44px; padding:6px 4px 4px; border-radius:12px; border:1.5px solid transparent; background:none; color:var(--fg)}
+.rg-vit-corpo{display:flex; align-items:flex-end; gap:3px; height:200px}
+.rg-vit-corpo svg{flex:none; display:block}
+.rg-vit-rot{writing-mode:vertical-rl; transform:rotate(180deg); white-space:nowrap; font-size:12px; line-height:1.1; color:var(--muted); align-self:flex-end}
+.rg-vit-ring{font-family:var(--f-mono); font-size:11px; color:var(--sand); white-space:nowrap}
+.rg-vit[aria-pressed="true"]{border-color:var(--ember); background:var(--surface2)}
+.rg-vit[aria-pressed="true"] .rg-vit-rot{color:var(--fg); font-weight:600}
+.rg-dica{margin:4px 0 0; text-align:right; font-size:12px; color:var(--muted)}
+.rg-dica[hidden]{display:none}
+.rg-capas{list-style:none; padding:0; margin:8px 0 0; display:flex; flex-direction:column; gap:4px}
+.rg-capas li{display:flex; align-items:center; gap:10px; font-size:14px}
+.rg-capa-faixa{flex:none; width:64px; height:22px; border-radius:6px; border:1px solid var(--line)}
+.rg-formas{display:flex; flex-direction:column; gap:8px; margin-top:8px}
+.rg-forma-btn{display:flex; align-items:center; gap:12px; min-height:44px; padding:8px 12px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--fg); font-size:14px; font-weight:500; text-align:left}
+.rg-forma-btn svg{flex:none; display:block}
+.rg-forma-btn[aria-pressed="true"]{border-color:var(--ember); box-shadow:inset 0 0 0 1.5px var(--ember)}
 .rg-chip small{display:block; font-family:var(--f-mono); font-size:12px; color:var(--muted)}
 .rg-chip[aria-pressed="true"]{background:var(--ember); border-color:var(--ember); color:var(--ember-ink)}
 .rg-chip[aria-pressed="true"] small{color:var(--ember-ink)}
@@ -1712,6 +1721,10 @@ function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};len=_num(len,124);ring
   var dm=mmDoRing(ring),uid=esc(opt.uid||'a'),tom='#7A4A26';
   if(opt.icone){
     var esc2=+opt.escala>0?+opt.escala:100,L=Math.max(+len||0,1),w=Math.round(L*esc2/200),h=Math.max(Math.round(dm*esc2/200),1),cp=_reguaCorpo(L,ring,forma,0,dm/2);
+    /* opt.vertical (Quadro dos tamanhos): o mesmo corpo em pé, cabeça para cima e pé embaixo (gira -90 graus); largura = diâmetro, altura = comprimento, na mesma escala. */
+    if(opt.vertical)return '<svg class="rg-icone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+_rn(dm)+' '+_rn(L)+'" width="'+h+'" height="'+w+'" aria-hidden="true" focusable="false" overflow="visible"><g transform="translate(0,'+_rn(L)+') rotate(-90)">'
+      +'<path d="'+cp.d+'" fill="'+tom+'" stroke="#2A180B" stroke-width="0.5"/>'
+      +'<rect x="'+_rn(cp.xa)+'" y="0" width="8" height="'+_rn(dm)+'" style="fill:var(--ember)" opacity="0.9"/></g></svg>';
     return '<svg class="rg-icone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+_rn(L)+' '+_rn(dm)+'" width="'+w+'" height="'+h+'" aria-hidden="true" focusable="false" overflow="visible">'
       +'<path d="'+cp.d+'" fill="'+tom+'" stroke="#2A180B" stroke-width="0.5"/>'
       +'<rect x="'+_rn(cp.xa)+'" y="0" width="8" height="'+_rn(dm)+'" style="fill:var(--ember)" opacity="0.9"/></svg>';}
@@ -2653,6 +2666,7 @@ function render(){
   if(state.tab==='conta')restoreAuthForm();
   if(state.tab==='clube'&&isMember())setTimeout(fetchFeedPhotos,0);
   if(state.tab==='inicio')inicioFeed();
+  if(state.view==='regua')reguaDica();
 }
 function statusLine(){
   if(state.dbError)return '<span class="sdot bad"></span>Este navegador bloqueou o armazenamento. Abra pelo Chrome, fora da aba anônima.';
@@ -3041,17 +3055,27 @@ function reguaPertoHtml(r){var c=catalogItems();if(regCatSrc!==c){regCatSrc=c;re
   return '<p class="rg-nota">'+(pr.n?pr.n+(pr.n===1?' charuto do catálogo tem':' charutos do catálogo têm')+' esta bitola (até 3 mm e 1 ring de diferença). Os mais próximos:':'Nenhum charuto do catálogo tem esta bitola. Os mais próximos:')+'</p>'+
     '<ul class="rg-lista">'+pr.top.map(function(it){return '<li><button type="button" class="rg-lin" data-act="regua-cat" data-id="'+esc(it.id)+'"><span>'+esc(it.name)+(it.fig?' (figurado)':'')+'</span><span>'+esc(it.p.len+' mm · ring '+it.p.ring)+'</span></button></li>';}).join('')+'</ul>';}
 function reguaRealHtml(r){return r.real?'<p class="rg-nota rg-real" id="regua-real">Medida real do charuto: '+r.real.len+' mm, ring '+r.real.ring+'. A régua vai de '+REGUA_LIM.lenMin+' a '+REGUA_LIM.lenMax+' mm e de ring '+REGUA_LIM.ringMin+' a '+REGUA_LIM.ringMax+', então mostra o valor limitado.</p>':'';}
-/* Quadro dos tamanhos (2.24.0): escala comum de todos os cartões, em px por 200 mm (o Acervo usa 100). 130 faz o Double Corona (194 mm) caber na coluna a 360 px. */
-var RG_QUADRO_ESC=130;
-/* Nome de fábrica (vitola de galera) do cartão: vazio quando repete o nome do cartão; "medida comum" onde não há vitola de galera; na Pirâmide, o nome popular (Torpedo). */
-function reguaVitolaFabrica(v){var g=v[1];if(v[5]==='mercado')return 'medida comum';if(g.indexOf(v[0])===0||v[0].indexOf(g)===0)return '';
-  return g.replace(/\s*\(nome popular:\s*([^)]*)\)/,' ou $1');}
-/* Um cartão por vitola: silhueta (modo ícone, forma do item), nome, nome de fábrica, "comprimento x ring" e as medidas em mm. O botão leva a medida e a forma à régua. */
-function reguaVitolasHtml(r){return REGUA_VITOLAS.map(function(v,i){var on=v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma,fab=reguaVitolaFabrica(v);
+/* Quadro dos tamanhos (2.24.0, versão pôster). Fileira de charutos em pé, na mesma escala de 1 px por mm (200 px por 200 mm: o Double Corona de 194 mm tem 194 px de altura),
+   do mais curto ao mais longo (empate pelo ring), cada um com o rótulo vertical "nome · N mm" ao lado e "ring N" embaixo do pé. O botão leva a medida e a forma à régua. */
+var RG_QUADRO_ESC=200;
+var RG_CAPAS=[['Double Claro (Candela)','#8A9A4A'],['Claro (Connecticut)','#C9A46B'],['Colorado Claro','#B07A45'],['Colorado','#8E5630'],['Colorado Maduro','#6E4024'],['Maduro','#4A2A17'],['Oscuro','#2B1A10']];
+var RG_QUADRO_FORMAS=[['parejo','Parejo'],['belicoso','Belicoso'],['piramide','Pirâmide (Torpedo)'],['perfecto','Perfecto']];
+/* Índices de REGUA_VITOLAS ordenados por comprimento e, no empate, por ring. */
+function reguaOrdemQuadro(){var ix=REGUA_VITOLAS.map(function(v,i){return i;});
+  return ix.sort(function(a,b){var x=REGUA_VITOLAS[a],y=REGUA_VITOLAS[b];return x[2]-y[2]||x[3]-y[3]||a-b;});}
+function reguaVitolasHtml(r){return reguaOrdemQuadro().map(function(i){var v=REGUA_VITOLAS[i],on=v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma;
   return '<button type="button" class="rg-vit" data-act="regua-vitola" data-i="'+i+'" aria-pressed="'+on+'" aria-label="'+esc(v[0]+', '+v[2]+' x '+v[3])+'">'+
-    '<span class="rg-vit-ico">'+reguaSilhuetaSvg(v[2],v[3],v[4],{icone:true,escala:RG_QUADRO_ESC})+'</span>'+
-    '<span class="rg-vit-nome">'+esc(v[0])+'</span>'+(fab?'<span class="rg-vit-fab">'+esc(fab)+'</span>':'')+
-    '<span class="rg-vit-med">'+esc(v[2]+' x '+v[3])+'</span><span class="rg-vit-mm">'+esc(v[2]+' mm · '+fmt1(mmDoRing(v[3]))+' mm')+'</span></button>';}).join('');}
+    '<span class="rg-vit-corpo">'+reguaSilhuetaSvg(v[2],v[3],v[4],{icone:true,vertical:true,escala:RG_QUADRO_ESC})+'<span class="rg-vit-rot">'+esc(v[0]+' · '+v[2]+' mm')+'</span></span>'+
+    '<span class="rg-vit-ring">'+esc('ring '+v[3])+'</span></button>';}).join('');}
+function reguaCapasHtml(){return RG_CAPAS.map(function(c){return '<li><span class="rg-capa-faixa" style="background:'+c[1]+'"></span><span>'+esc(c[0])+'</span></li>';}).join('');}
+/* Os quatro formatos de cabeça do app, na horizontal (mesma silhueta), cada um um botão que muda a forma da régua. */
+function reguaFormatosHtml(r){return RG_QUADRO_FORMAS.map(function(f){
+  return '<button type="button" class="rg-forma-btn" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+reguaSilhuetaSvg(90,50,f[0],{icone:true,escala:200})+'<span>'+esc(f[1])+'</span></button>';}).join('');}
+/* Dica "deslize →": só aparece enquanto há mais fileira à direita. */
+function reguaDica(){var f=document.getElementById('regua-vitolas'),d=document.getElementById('regua-dica');if(!f||!d)return;
+  d.hidden=!(f.scrollWidth>f.clientWidth+1&&f.scrollLeft+f.clientWidth<f.scrollWidth-4);}
+document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='regua-vitolas')reguaDica();},true);
+window.addEventListener('resize',reguaDica);
 function reguaFormasHtml(r){return RG_FORMAS.map(function(f){return '<button type="button" class="rg-chip" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+esc(f[1])+'<small>'+esc(f[2])+'</small></button>';}).join('');}
 /* Texto do valor ao lado do controle e aria-valuetext: usados ao desenhar (reguaCtlHtml) e ao redesenhar as partes (reguaAtualiza). */
 function reguaCtlTxt(k,r){return k==='len'?{t:r.len+' mm · '+polegadasTexto(r.len),v:r.len+' milímetros'}:{t:r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm',v:'ring '+r.ring};}
@@ -3079,8 +3103,11 @@ function viewRegua(){var r=reguaGet();
     '<div id="regua-real-c">'+reguaRealHtml(r)+'</div>'+
     '<div class="rg-ctl" role="group" aria-labelledby="regua-forma-t"><div class="rg-lab" id="regua-forma-t">Forma da cabeça</div><div class="rg-chips">'+reguaFormasHtml(r)+'</div></div>'+
     '<p class="rg-nota" id="regua-forma-nota">'+esc(RG_NOTA_FORMA[r.forma]||RG_NOTA_FORMA.parejo)+'</p></section>'+
-    '<section class="rg-panel"><h2>Quadro dos tamanhos</h2><p class="rg-nota">Um exemplo de cada tamanho, na mesma escala. Toque para levar à régua.</p>'+
-    '<div class="rg-quadro" id="regua-vitolas">'+reguaVitolasHtml(r)+'</div>'+
+    '<section class="rg-panel"><h2>Quadro dos tamanhos</h2><h3 class="rg-sub">Comprimento e ring</h3><p class="rg-nota">Na mesma escala, do mais curto ao mais longo. Toque num charuto para levá-lo à régua.</p>'+
+    '<div class="rg-fileira" id="regua-vitolas" role="region" tabindex="0" aria-label="Quadro dos tamanhos, deslize para ver todos">'+reguaVitolasHtml(r)+'</div><p class="rg-dica" id="regua-dica" aria-hidden="true">deslize →</p>'+
+    '<h3 class="rg-sub">Cores de capa</h3><ul class="rg-capas" id="regua-capas">'+reguaCapasHtml()+'</ul>'+
+    '<p class="rg-nota">Tons aproximados. A cor vem da folha e da fermentação; cor escura não quer dizer mais força.</p>'+
+    '<h3 class="rg-sub">Formatos</h3><div class="rg-formas" id="regua-formas" role="group" aria-label="Formatos de cabeça">'+reguaFormatosHtml(r)+'</div>'+
     '<p class="rg-nota">Medidas das vitolas de galera: Habanos S.A. e tabela de nomes de fábrica. Toro e Gordo são medidas comuns de mercado.</p></section>'+
     '<section class="rg-panel"><h2>Corte transversal</h2><div id="regua-corte">'+reguaCorteHtml(r)+'</div></section>'+
     '<section class="rg-panel"><h2>Mapa dos formatos</h2><p class="rg-nota">Cada área é um formato pelas regras do app. O ponto é o seu charuto; toque no mapa para mudar (os controles de cima fazem o mesmo).</p>'+

@@ -127,6 +127,25 @@ test('reguaSilhuetaSvg: escala do ícone (px por 200 mm) muda a largura e o padr
   assert.ok(Math.abs(w(a) / w(b) - 192 / 124) * w(b) <= 1, 'mesma escala: a razão das larguras segue a dos comprimentos');
 });
 
+test('reguaSilhuetaSvg: variante vertical do ícone (Quadro dos tamanhos): em pé, cabeça para cima, largura = diâmetro, altura = comprimento', () => {
+  need('reguaSilhuetaSvg');
+  const s = X.reguaSilhuetaSvg(194, 49, 'parejo', {icone: true, vertical: true, escala: 200});
+  assert.ok(s.indexOf('<svg') === 0 && s.indexOf('aria-hidden="true"') > 0 && s.indexOf('<text') < 0 && s.indexOf('role="img"') < 0);
+  assert.ok(s.indexOf('height="194"') > 0, 'a 200 px por 200 mm, 1 px por mm: ' + s.slice(0, 220));
+  assert.ok(s.indexOf('width="19"') > 0, 'diâmetro de ring 49 = 19,4 mm');
+  assert.ok(/viewBox="0 0 19\.\d+ 194"/.test(s), 'o quadro do SVG é diâmetro x comprimento');
+  assert.ok(s.indexOf('rotate(-90)') > 0 && s.indexOf('translate(0,194)') > 0, 'o corpo horizontal é girado: pé embaixo, cabeça em cima');
+  assert.ok(s.indexOf('var(--ember)') > 0, 'a anilha continua');
+  assert.ok(s.indexOf('id=') < 0, 'o ícone não emite id');
+  const a = X.reguaSilhuetaSvg(192, 38, 'parejo', {icone: true, vertical: true, escala: 200}), b = X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, vertical: true, escala: 200});
+  const h = t => +/height="([0-9]+)"/.exec(t)[1];
+  assert.ok(Math.abs(h(a) / h(b) - 192 / 124) * h(b) <= 1, 'mesma escala: a razão das alturas segue a dos comprimentos');
+  ['parejo', 'piramide', 'belicoso', 'perfecto', 'xyz', undefined].forEach(f => assert.ok(X.reguaSilhuetaSvg(156, 52, f, {icone: true, vertical: true, escala: 200}).indexOf('NaN') < 0, String(f)));
+  assert.notStrictEqual(X.reguaSilhuetaSvg(156, 52, 'piramide', {icone: true, vertical: true}), X.reguaSilhuetaSvg(156, 52, 'parejo', {icone: true, vertical: true}));
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, vertical: true}).indexOf('height="62"') > 0, 'sem escala: o padrão do Acervo, 100');
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true}).indexOf('rotate') < 0, 'sem vertical, o ícone horizontal não muda');
+});
+
 test('reguaSilhuetaSvg: modo completo com réguas em mm e polegadas, role e aria-label', () => {
   const s = X.reguaSilhuetaSvg(124, 50, 'parejo');
   assert.ok(s.indexOf('role="img"') > 0 && s.indexOf('aria-label="') > 0);
