@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','vitolaClass','parseVitola'];
+const NOMES = ['REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','reguaIndiceNomes','normName','vitolaClass','parseVitola'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('regua')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -103,17 +103,18 @@ test('reguaMapaPonto: centro de zona dá medida na faixa; margens e eixos dão n
   eq(X.reguaMapaPonto(320, 8), {len:240, ring:70});
 });
 
-test('reguaSilhuetaSvg: modo ícone sem réguas, aria-hidden, largura = len x 84 / 200', () => {
+test('reguaSilhuetaSvg: modo ícone sem réguas, aria-hidden, largura = len x 100 / 200', () => {
   need('reguaSilhuetaSvg');
   const s = X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true});
   assert.ok(s.indexOf('<svg') === 0 && s.indexOf('</svg>') > 0);
   assert.ok(s.indexOf('aria-hidden="true"') > 0);
-  assert.ok(s.indexOf('width="52"') > 0, s.slice(0, 200));
+  assert.ok(s.indexOf('width="62"') > 0, s.slice(0, 200));
   assert.ok(s.indexOf('viewBox') > 0);
   assert.ok(s.indexOf('<text') < 0, 'o ícone não tem rótulos');
   assert.ok(s.indexOf('role="img"') < 0);
-  assert.ok(X.reguaSilhuetaSvg(192, 38, 'parejo', {icone: true}).indexOf('width="81"') > 0);
-  assert.ok(X.reguaSilhuetaSvg(241, 50, 'parejo', {icone: true}).indexOf('width="101"') > 0);
+  assert.ok(X.reguaSilhuetaSvg(192, 38, 'parejo', {icone: true}).indexOf('width="96"') > 0);
+  assert.ok(X.reguaSilhuetaSvg(241, 50, 'parejo', {icone: true}).indexOf('width="121"') > 0);
+  assert.ok(X.reguaSilhuetaSvg(124, 50, 'parejo', {icone: true, escala: 200}).indexOf('width="124"') > 0, 'escala própria (Início): 200 mm = 200 px');
 });
 
 test('reguaSilhuetaSvg: modo completo com réguas em mm e polegadas, role e aria-label', () => {
@@ -158,7 +159,7 @@ test('reguaCorteSvg: viewBox, três camadas, círculo do ring 64 e legenda da An
 test('reguaMapaSvg: viewBox, as áreas, a medida marcada e rótulos de pelo menos 10 px', () => {
   need('reguaMapaSvg');
   const s = X.reguaMapaSvg(124, 50);
-  assert.ok(s.indexOf('viewBox="0 0 330 236"') > 0 && s.indexOf('role="img"') > 0);
+  assert.ok(s.indexOf('viewBox="0 0 330 240"') > 0 && s.indexOf('role="img"') > 0);
   assert.strictEqual((s.match(/class="zona"/g) || []).length, X.reguaZonas().length);
   assert.strictEqual((s.match(/class="zona"/g) || []).length, 13);
   assert.ok(s.indexOf('<circle') > 0 && s.indexOf('comprimento (mm)') > 0);
@@ -222,6 +223,26 @@ test('reguaMedidaIcone: 2) item do catálogo de mesmo nome, só se houver um', (
   assert.strictEqual(m.fonte, 'tipica', 'item do catálogo sem bitola cai para a medida típica');
   const fg = f({name: 'Partagás Serie P Nº 2'}, [{name: 'Partagás Serie P Nº 2', p: {len: 156, ring: 52}, fig: true}]);
   assert.strictEqual(fg.forma, 'piramide');
+});
+
+test('reguaIndiceNomes: nome normalizado -> itens, uma vez por lista (memo pela identidade do array)', () => {
+  need('reguaIndiceNomes');
+  const cat = [{name: 'Partagás Serie D Nº 4', p: {len: 124, ring: 50}}, {name: 'Outro', p: {len: 150, ring: 40}}, {name: 'partagas serie d nº 4', p: {len: 124, ring: 50}}];
+  const ix = X.reguaIndiceNomes(cat);
+  assert.strictEqual(ix, X.reguaIndiceNomes(cat), 'mesmo array, mesmo índice');
+  assert.notStrictEqual(ix, X.reguaIndiceNomes(cat.slice()), 'array novo, índice novo');
+  assert.strictEqual(ix[X.normName('Partagás Serie D Nº 4')].length, 2);
+  assert.strictEqual(ix[X.normName('Outro')].length, 1);
+  assert.strictEqual(ix['constructor'], undefined, 'sem protótipo: nome "constructor" não vira item');
+  assert.strictEqual(ix['__proto__'], undefined);
+  assert.deepStrictEqual(Object.keys(X.reguaIndiceNomes(null)), []);
+  assert.deepStrictEqual(Object.keys(X.reguaIndiceNomes([null, {name: ''}, {name: 'A'}])), ['a']);
+  // o resultado do ícone é o mesmo da varredura direta (nome com um item, com dois e sem nenhum)
+  const f = X.reguaMedidaIcone, um = f({name: 'Outro'}, cat), dois = f({vitola: '', name: 'Partagás Serie D Nº 4'}, cat), nenhum = f({name: 'Nada Disso'}, cat);
+  assert.ok(um && um.fonte === 'catalogo' && um.len === 150 && um.ring === 40, JSON.stringify(um));
+  assert.strictEqual(dois, null, 'dois itens iguais: não usa o catálogo');
+  assert.strictEqual(nenhum, null);
+  assert.strictEqual(f({name: 'constructor'}, cat), null, 'nome "constructor" não quebra');
 });
 
 test('reguaMedidaIcone: 3) medida típica do formato do nome; 4) sem pista = null', () => {

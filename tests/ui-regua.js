@@ -3,7 +3,7 @@
    Uso no console (ou javascript_tool): eval(await (await fetch('/tests/ui-regua.js?' + Date.now())).text())
    Devolve {ok, falhas, resultados}. Não grava nada: o estado da régua fica só na memória. Abrir a lição "Vitolas e bitola"
    grava a leitura em diario-licoes (o app marca a lição como lida), então a chave é guardada no começo e devolvida no fim
-   (state.tab, state.view, state.acvFilter, state.estudo, state.regua e a rolagem também voltam). */
+   (state.tab, state.view, state.contaSec, state.acvFilter, state.estudo, state.regua e a rolagem também voltam). */
 (async function () {
   var R = [], wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
   function check(nome, cond) { R.push((cond ? 'ok   ' : 'FAIL ') + nome); }
@@ -16,7 +16,7 @@
   var S = window.__t && __t.state;
   check('estado exposto para teste', !!S && !!__t.render && !!__t.rerender && !!__t.catalogItems);
   if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
-  var bk = { c: S.cigars, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
+  var bk = { c: S.cigars, ss: S.sessions, cs: S.contaSec, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
   try {
     S.estudo = null; S.regua = null; S.view = 'home'; S.tab = 'paladar';
     __t.render(); await wait(150);
@@ -37,6 +37,8 @@
     check('as seções existem: silhueta, leitura, corte, mapa e catálogo', ['#regua-sil svg', '#regua-leit', '#regua-corte svg', '#regua-mapa svg', '#regua-perto'].every(function (s) { return !!q(s); }));
     check('as contas e a nota de fonte estão na tela', /ring = diâmetro em mm ÷ 0,397/.test(q('#app').textContent) && /Medidas das vitolas de galera: Habanos S\.A\. e tabela de nomes de fábrica\. Toro e Gordo são medidas comuns de mercado\./.test(q('#app').textContent) &&
       /As faixas são uma simplificação do app: cada fabricante dá o nome que quer\./.test(q('#app').textContent));
+    check('o rótulo do comprimento aparece já ao abrir: 124 mm · 4 7/8"', txt('#regua-len-t') === '124 mm · 4 7/8"' && q('#regua-len').getAttribute('aria-valuetext') === '124 milímetros');
+    check('o rótulo do ring aparece já ao abrir: 50 · 19,8 mm', txt('#regua-ring-t') === '50 · 19,8 mm' && q('#regua-ring').getAttribute('aria-valuetext') === 'ring 50');
     // Voltar para a Escola
     click(act('regua-voltar')); await wait(150);
     var lic2 = q('details[data-lesson="vitolas"]');
@@ -88,6 +90,7 @@
     check('o chip Pirâmide leva a 156 x 52 com a cabeça de pirâmide', S.regua.len === 156 && S.regua.ring === 52 && S.regua.forma === 'piramide' && q('[data-act="regua-forma"][data-v="piramide"]').getAttribute('aria-pressed') === 'true');
     check('o chip da Pirâmide não mostra parêntese aninhado', !/\(.*\(/.test(pi.textContent) && /Torpedo/.test(pi.textContent));
     click(qa('[data-act="regua-vitola"]').filter(function (c) { return /^Robusto/.test(c.textContent.trim()); })[0]); await wait(40);
+    check('a dica dos chips descreve os parênteses como são', q('#regua-vitolas').previousElementSibling.textContent.indexOf('Entre parênteses: o nome de fábrica (vitola de galera), "medida comum" (Toro e Gordo) ou, na Pirâmide, o nome popular (Torpedo).') >= 0);
 
     // ---- Mapa ----
     var zs = qa('#regua-mapa rect.zona'), zl = zs[4], svg = q('#regua-mapa svg');
@@ -185,19 +188,22 @@
     var b1 = bAcv('ui-ac1');
     check('"124 x 50": botão com o rótulo "Ver na régua: Robusto, 124 x 50"', !!b1 && b1.getAttribute('aria-label') === 'Ver na régua: Robusto, 124 x 50' && /Robusto · 124 x 50/.test(b1.textContent) && !/medida típica/.test(b1.textContent));
     var s1 = b1 && b1.querySelector('svg.rg-icone');
-    check('o ícone de 124 x 50 tem 52 px de largura, aria-hidden', !!s1 && Math.round(s1.getBoundingClientRect().width) === 52 && s1.getAttribute('aria-hidden') === 'true');
+    check('o ícone de 124 x 50 tem 62 px de largura (200 mm = 100 px), aria-hidden', !!s1 && Math.round(s1.getBoundingClientRect().width) === 62 && s1.getAttribute('aria-hidden') === 'true');
     check('o botão do ícone tem 44 px de altura', !!b1 && b1.getBoundingClientRect().height >= 44 - 0.5);
     if (iCat) {
       var b2 = bAcv('ui-ac2');
       check('sem vitola e com o nome de um item do catálogo, usa a bitola do item', !!b2 && new RegExp(iCat.p.len + ' x ' + iCat.p.ring).test(b2.getAttribute('aria-label')) && !/medida típica/.test(b2.textContent) &&
-        Math.round(b2.querySelector('svg').getBoundingClientRect().width) === Math.round(iCat.p.len * 84 / 200));
+        Math.round(b2.querySelector('svg').getBoundingClientRect().width) === Math.round(iCat.p.len * 100 / 200));
     } else check('sem vitola e com o nome de um item do catálogo, usa a bitola do item (pula: nenhum item único)', true);
     var b3 = bAcv('ui-ac3');
     check('"Meu Churchill" sem vitola e sem item mostra "medida típica" e 178 x 47', !!b3 && /medida típica/.test(b3.textContent) && b3.getAttribute('aria-label') === 'Ver na régua: Churchill, 178 x 47');
     check('"Sem pista" fica sem ícone', !bAcv('ui-ac4'));
     var b5 = bAcv('ui-ac5');
-    check('"241 x 50": ícone de ~101 px sem rolagem horizontal', !!b5 && Math.round(b5.querySelector('svg').getBoundingClientRect().width) === 101 && document.documentElement.scrollWidth <= innerWidth &&
+    check('"241 x 50": ícone de ~121 px sem rolagem horizontal', !!b5 && Math.round(b5.querySelector('svg').getBoundingClientRect().width) === 121 && document.documentElement.scrollWidth <= innerWidth &&
       qa('#app .card').every(function (e) { return e.scrollWidth <= e.clientWidth + 0.5; }));
+    var sp1 = b1.querySelector('span'), r1s = s1.getBoundingClientRect(), r1t = sp1.getBoundingClientRect();
+    check('o ícone fica empilhado sobre o texto, alinhados à esquerda', r1s.bottom <= r1t.top + 0.5 && Math.abs(r1s.left - r1t.left) <= 1);
+    check('o ícone não emite id nenhum', qa('[data-act="regua-acv"] [id]').length === 0);
     var ids = qa('[data-act="regua-acv"] svg defs linearGradient').map(function (g) { return g.id; });
     check('os ícones não repetem ids de gradiente', ids.length === new Set(ids).size);
     var idsAll = qa('#app [id]').map(function (e) { return e.id; });
@@ -209,15 +215,42 @@
       S.regua.de && S.regua.de.tab === 'acervo' && S.regua.de.acvFilter === 'estoque');
     click(act('regua-voltar')); await wait(150);
     check('o Voltar devolve ao Acervo no mesmo filtro e na mesma rolagem', S.view === 'home' && S.tab === 'acervo' && S.acvFilter === 'estoque' && Math.abs(window.scrollY - yAcv) <= 40 && !!bAcv('ui-ac3'));
+    check('o Voltar do Acervo devolve o foco ao ícone do mesmo charuto', !!bAcv('ui-ac3') && document.activeElement === bAcv('ui-ac3'));
     S.cigars = [fk('ui-ac6', 'Charuto Gigante', '260 x 50')]; S.acvFilter = 'todos'; __t.render(); await wait(100);
     click(bAcv('ui-ac6')); await wait(150);
     check('medida fora dos limites abre limitada, com a nota da medida real', S.view === 'regua' && S.regua.len === 241 && S.regua.ring === 50 && !!S.regua.real && S.regua.real.len === 260 && S.regua.real.ring === 50 && !!q('#regua-real'));
+    var okReal = !!S.regua.real && txt('#regua-real').indexOf('260 mm') >= 0;
+    click(act('regua-passo', 'len:1')); await wait(30);
+    check('o + no limite (241) não muda a medida e mantém a nota da medida real', okReal && S.regua.len === 241 && !!S.regua.real && !!q('#regua-real') && txt('#regua-real').indexOf('260 mm') >= 0);
+    click(act('regua-passo', 'ring:1')); await wait(30);
+    check('um passo que muda a medida tira a nota', S.regua.ring === 51 && S.regua.real == null && !q('#regua-real'));
     click(act('regua-voltar')); await wait(120);
     S.cigars = [fk('ui-ac7', 'Pirâmide Teste', '156 x 52')]; __t.render(); await wait(100);
     click(bAcv('ui-ac7')); await wait(120);
     check('figurado abre com a cabeça de Pirâmide', S.regua.forma === 'piramide');
     click(act('regua-voltar')); await wait(120);
     S.cigars = bk.c;
+
+    // ---- Cartão do Acervo com foto da anilha e nota (só na memória), o pior caso de largura ----
+    var PH = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    __t.photoURL['ui-ph1'] = PH;
+    S.cigars = [fk('ui-ac8', 'Double Corona Extraordinariamente Longa Reserva', '194 x 49'), fk('ui-ac9', 'Churchill', '241 x 50')];
+    S.sessions = [{ id: 'ui-s8', cigarId: 'ui-ac8', cigarName: 'x', status: 'concluida', createdAt: tU, endedAt: tU, rating: 8.5, bandId: 'ui-ph1', thirds: [], updatedAt: tU, syncedAt: tU },
+      { id: 'ui-s9', cigarId: 'ui-ac9', cigarName: 'x', status: 'concluida', createdAt: tU, endedAt: tU, rating: 9, bandId: 'ui-ph1', thirds: [], updatedAt: tU, syncedAt: tU }];
+    S.view = 'home'; S.tab = 'acervo'; S.acvFilter = 'todos'; __t.render(); await wait(200);
+    ['ui-ac8', 'ui-ac9'].forEach(function (id) {
+      var bb = bAcv(id), cd = bb && bb.closest('.card'), spn = bb && bb.querySelector('span'), sv = bb && bb.querySelector('svg');
+      check('cartão ' + id + ' com foto e nota: a foto e a nota estão no cartão', !!cd && !!cd.querySelector('img.band') && !!cd.querySelector('.score'));
+      check('cartão ' + id + ': sem rolagem horizontal no cartão e na página', !!cd && cd.scrollWidth <= cd.clientWidth + 0.5 && document.documentElement.scrollWidth <= innerWidth);
+      var quebrou = false;
+      if (spn) {
+        var tn = spn.firstChild, ws = (tn ? tn.textContent : '').split(/(\s+)/), pos = 0;
+        ws.forEach(function (w) { if (w.trim()) { var rg = document.createRange(); rg.setStart(tn, pos); rg.setEnd(tn, pos + w.length); var tops = {}; Array.prototype.forEach.call(rg.getClientRects(), function (r) { tops[Math.round(r.top)] = 1; }); if (Object.keys(tops).length > 1) quebrou = true; } pos += w.length; });
+      }
+      check('cartão ' + id + ': nenhuma palavra do texto do ícone é quebrada', !!spn && !quebrou);
+      check('cartão ' + id + ': o ícone e o texto cabem no cartão', !!sv && !!cd && sv.getBoundingClientRect().right <= cd.getBoundingClientRect().right + 0.5 && spn.getBoundingClientRect().right <= cd.getBoundingClientRect().right + 0.5);
+    });
+    delete __t.photoURL['ui-ph1']; S.cigars = bk.c; S.sessions = bk.ss;
 
     // ---- render() no meio do uso ----
     S.regua = null; S.view = 'home'; S.tab = 'paladar'; __t.render(); await wait(100);
@@ -226,8 +259,11 @@
     var rg = q('#regua-ring'); rg.focus(); digita(rg, '56'); await wait(40);
     __t.rerender(); await wait(120);
     check('render() com #regua-ring focado em 56 mantém o valor e o foco', S.view === 'regua' && S.regua.ring === 56 && q('#regua-ring').value === '56' && document.activeElement === q('#regua-ring') && /ring 56/.test(txt('#regua-leit')));
+    check('depois do rerender() o rótulo do ring segue (56 · 22,2 ou 22,3 mm) e o aria-valuetext também', /^56 · 22,[23] mm$/.test(txt('#regua-ring-t')) && q('#regua-ring').getAttribute('aria-valuetext') === 'ring 56');
+    check('depois do rerender() o rótulo do comprimento segue (178 mm) e o aria-valuetext também', /^\d+ mm · /.test(txt('#regua-len-t')) && q('#regua-len').getAttribute('aria-valuetext') === S.regua.len + ' milímetros');
     var ln = q('#regua-len'); ln.focus(); digita(ln, '170'); __t.render(); await wait(60);
     check('render() com #regua-len focado em 170 mantém o valor e o foco', q('#regua-len').value === '170' && document.activeElement === q('#regua-len') && S.regua.len === 170);
+    check('e o rótulo do comprimento mostra 170 mm depois do render()', /^170 mm · 6 3\/4"$/.test(txt('#regua-len-t')) && q('#regua-len').getAttribute('aria-valuetext') === '170 milímetros');
     var passo = act('regua-passo', 'ring:1'); passo.focus(); __t.render(); await wait(60);
     check('render() com um botão de passo focado devolve o foco ao mesmo botão', document.activeElement && document.activeElement.getAttribute('data-act') === 'regua-passo' && document.activeElement.getAttribute('data-id') === 'ring:1');
 
@@ -237,6 +273,8 @@
     check('os controles deslizantes têm 44 px', q('#regua-len').getBoundingClientRect().height >= 44 - 0.5 && q('#regua-ring').getBoundingClientRect().height >= 44 - 0.5);
     check('sem rolagem horizontal a ' + innerWidth + ' px', document.documentElement.scrollWidth <= innerWidth && qa('#app svg, #app .rg-panel').every(function (e) { return e.getBoundingClientRect().right <= innerWidth + 0.5; }));
     check('nada em SVG sai da largura do mapa e da silhueta', qa('#regua-sil svg, #regua-mapa svg, #regua-corte svg').every(function (s) { var r = s.getBoundingClientRect(); return r.width > 200 && r.right <= innerWidth + 0.5; }));
+    ['#regua-sil', '#regua-corte', '#regua-mapa'].forEach(function (id) { var sv0 = q(id + ' svg'), vb = sv0.viewBox.baseVal, fora = qa(id + ' svg text').filter(function (t) { var b = t.getBBox(); return b.x < -0.01 || b.y < -0.01 || b.x + b.width > vb.width + 0.01 || b.y + b.height > vb.height + 0.01; }).map(function (t) { return t.textContent; });
+      check('nenhum texto de ' + id + ' é cortado pelo quadro do SVG' + (fora.length ? ' (' + fora.join(', ') + ')' : ''), fora.length === 0); });
     ['#regua-sil', '#regua-corte', '#regua-mapa'].forEach(function (id) { var sv = q(id + ' svg'), ts = qa(id + ' svg text'), a = sv.getScreenCTM().a;
       var menor = Math.min.apply(null, ts.map(function (t) { return parseFloat(getComputedStyle(t).fontSize) * a; }));
       check('rótulos de ' + id + ' com pelo menos 10 px reais (fonte x escala do SVG; menor: ' + menor.toFixed(2) + ')', ts.length > 3 && menor >= 10); });
@@ -244,7 +282,7 @@
     check('sem exceção no teste: ' + e.message, false);
   } finally {
     if (S.estudo) S.estudo.dim = null;
-    S.cigars = bk.c; S.estudo = bk.estudo; S.regua = bk.regua; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv;
+    S.cigars = bk.c; S.sessions = bk.ss; if (__t.photoURL) delete __t.photoURL['ui-ph1']; S.estudo = bk.estudo; S.regua = bk.regua; S.contaSec = bk.cs; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv;
     if (bk.lic === null) localStorage.removeItem('diario-licoes'); else localStorage.setItem('diario-licoes', bk.lic);
     __t.render(); await wait(80);
     var fl = document.getElementById('estudo-folha'), ap = document.getElementById('app');

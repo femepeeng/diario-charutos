@@ -181,7 +181,7 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .ireg-corpo{display:flex; align-items:center; gap:12px; min-width:0}
 .ireg-corpo svg{flex:none; max-width:100%}
 .ireg-corpo p{margin:0; min-width:0; color:var(--muted); font-size:14px}
-.acv-reg{display:flex; align-items:center; gap:10px; min-height:44px; max-width:100%; min-width:0; padding:4px 0; margin:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer}
+.acv-reg{display:flex; flex-direction:column; align-items:flex-start; gap:4px; min-height:44px; max-width:100%; min-width:0; padding:4px 0; margin:0; border:0; background:none; color:var(--muted); font:inherit; font-size:13px; text-align:left; cursor:pointer}
 .acv-reg svg{flex:none}
 .acv-reg span{min-width:0; overflow-wrap:anywhere}
 .rg-chip small{display:block; font-family:var(--f-mono); font-size:12px; color:var(--muted)}
@@ -1695,12 +1695,12 @@ function _reguaCorpo(len,ring,forma,x0,cy){
     }else p='M'+_rn(x0)+','+_rn(cy-r)+' L'+_rn(xs)+','+_rn(cy-r)+cab+' L'+_rn(x0)+','+_rn(cy+r)+' Z';
     xa=forma==='piramide'?x0+L*0.45-12:forma==='belicoso'?x1-Math.min(L*0.2,32)-12:x1-L*0.32-12;}
   return {d:p,xa:xa,r:r,dm:d,x1:x1,perfecto:forma==='perfecto'};}
-/* Silhueta em escala. opt.icone: sem réguas, aria-hidden, largura em px = len x 84 / 200 (escala comum do Acervo). Sem opt.icone: com a régua em mm (embaixo) e em polegadas (em cima),
+/* Silhueta em escala. opt.icone: sem réguas, aria-hidden, largura em px = len x escala / 200 (escala comum do Acervo: 200 mm = 100 px; opt.escala troca, a Início usa 200). Sem opt.icone: com a régua em mm (embaixo) e em polegadas (em cima),
    role="img" e aria-label; rótulos de 8 unidades, que a 360 px (svg de ~328 px) dão uns 10 px reais. Tons de tabaco fixos nos dois temas; o resto, pelos tokens. */
 function reguaSilhuetaSvg(len,ring,forma,opt){opt=opt||{};len=_num(len,124);ring=_num(ring,50);
   var dm=mmDoRing(ring),uid=esc(opt.uid||'a'),tom='#7A4A26';
   if(opt.icone){
-    var L=Math.max(+len||0,1),w=Math.round(L*84/200),h=Math.max(Math.round(dm*84/200),1),cp=_reguaCorpo(L,ring,forma,0,dm/2);
+    var esc2=+opt.escala>0?+opt.escala:100,L=Math.max(+len||0,1),w=Math.round(L*esc2/200),h=Math.max(Math.round(dm*esc2/200),1),cp=_reguaCorpo(L,ring,forma,0,dm/2);
     return '<svg class="rg-icone" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+_rn(L)+' '+_rn(dm)+'" width="'+w+'" height="'+h+'" aria-hidden="true" focusable="false" overflow="visible">'
       +'<path d="'+cp.d+'" fill="'+tom+'" stroke="#2A180B" stroke-width="0.5"/>'
       +'<rect x="'+_rn(cp.xa)+'" y="0" width="8" height="'+_rn(dm)+'" style="fill:var(--ember)" opacity="0.9"/></svg>';}
@@ -1738,10 +1738,10 @@ function reguaCorteSvg(ring){ring=_num(ring,50);
   return s;}
 function _mx(len){var M=REGUA_MAPA;return M.x0+(len-80)/160*M.w;}
 function _my(ring){var M=REGUA_MAPA;return M.y0+(70-ring)/44*M.h;}
-/* Mapa dos formatos (viewBox 330 x 236, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
+/* Mapa dos formatos (viewBox 330 x 240, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
 function reguaMapaSvg(len,ring){len=_num(len,124);ring=_num(ring,50);
   var M=REGUA_MAPA,zs=reguaZonas(),s,i;
-  s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 236" role="img" aria-label="'+esc('Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
+  s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" role="img" aria-label="'+esc('Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
   for(i=0;i<zs.length;i++){var z=zs[i],x=_mx(z.len0),w=_mx(z.len1)-x,y=_my(z.ring1),h=_my(z.ring0)-y;
     s+='<rect class="zona" x="'+_rn(x)+'" y="'+_rn(y)+'" width="'+_rn(w)+'" height="'+_rn(h)+'" style="fill:var('+(i%2?'--z1':'--z2')+');stroke:var(--bg)" stroke-width="1.2"/>';
     if(w>=String(z.curto).length*4.9+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10.2px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
@@ -1765,13 +1765,17 @@ function reguaPerto(itens,len,ring){var n=0,arr=[];
   arr.sort(function(a,b){return a.d-b.d||(String(a.it.name)<String(b.it.name)?-1:String(a.it.name)>String(b.it.name)?1:0);});
   return {n:n,top:arr.slice(0,5).map(function(a){return a.it;})};}
 /* Medida do ícone do Acervo, na ordem: 1) a bitola do próprio charuto; 2) o item do catálogo de mesmo nome (só se houver um); 3) a medida típica do formato do nome; senão null. */
+/* Índice "nome normalizado -> itens", montado uma vez por lista (memo pela identidade do array: o catalogItems() devolve o mesmo array até o catálogo mudar). Sem protótipo, para nome como "constructor" não virar chave herdada. */
+var _rgIx=null,_rgIxSrc=null;
+function reguaIndiceNomes(itens){if(_rgIx&&_rgIxSrc===itens)return _rgIx;var o=Object.create(null);
+  (itens||[]).forEach(function(it){if(!it)return;var k=normName(it.name);if(!k)return;(o[k]||(o[k]=[])).push(it);});
+  _rgIxSrc=itens;return (_rgIx=o);}
 function reguaMedidaIcone(c,itens){c=c||{};
   var ok=function(p){return p&&p.len>=30&&p.len<=400&&p.ring>=8&&p.ring<=100;};
   var forma=function(extra){return isFig(c.name||'',c.vitola||'')||extra?'piramide':'parejo';};
   var p=parseVitola(c.vitola);
   if(ok(p))return {len:p.len,ring:p.ring,forma:forma(false),fonte:'propria',fmt:vitolaClass(p)[0]};
-  var nn=normName(c.name),ig=[];
-  if(nn)(itens||[]).forEach(function(it){if(it&&normName(it.name)===nn)ig.push(it);});
+  var nn=normName(c.name),ig=nn?(reguaIndiceNomes(itens)[nn]||[]):[];
   if(ig.length===1&&ok(ig[0].p))return {len:ig[0].p.len,ring:ig[0].p.ring,forma:forma(ig[0].fig),fonte:'catalogo',fmt:vitolaClass(ig[0].p)[0]};
   var fmt=fmtFromName(c.name||''),t=fmt&&REGUA_TIPICAS[fmt];
   if(t)return {len:t[0],ring:t[1],forma:forma(false),fonte:'tipica',fmt:fmt};
@@ -2752,7 +2756,7 @@ window.__t={guideOfDay:guideOfDay,journey:function(){return journey();},guiaLido
   sessao:function(d){if(d!==undefined){draft=d;state.bebidaOutra=false;state.view=d?'session':'home';state.step=0;rodaReset();render();}return draft;},
   setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},
   /* Teste da Início: diz se o relógio do herói está correndo (só lê). */
-  inicioTick:function(){return !!heroiTimer;},aoVivoTick:function(){aoVivoTick();}};
+  photoURL:photoURL,inicioTick:function(){return !!heroiTimer;},aoVivoTick:function(){aoVivoTick();}};
 function guiaIndex(){var n=GUIDE.length;return (((state.guiaIdx||0)%n)+n)%n;}
 function guiaTool(tool){
   if(tool==='umidor'){var r=humidorStatus(state.umid,state.temp);
@@ -2876,13 +2880,13 @@ function heroiVivoHtml(s){if(!s||!s.live||!aoVivoPode())return '';var mv=cloud.m
 var REGUA_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5"></rect><path d="M6 8v3M10 8v4M14 8v3M18 8v4"></path></svg>';
 function reguaInicioHtml(){
   return '<section class="isec ireg" aria-labelledby="rg-t"><div class="isec-h"><span class="ico">'+REGUA_ICON+'</span><div class="tt"><h2 id="rg-t">Régua de bitola</h2><span>Formatos, medidas e composição</span></div></div>'+
-    '<div class="ireg-corpo">'+reguaSilhuetaSvg(124,50,'parejo',{icone:true,uid:'ini'})+'<p>Mexa no comprimento e no ring e veja o formato mudar.</p></div>'+
+    '<div class="ireg-corpo">'+reguaSilhuetaSvg(124,50,'parejo',{icone:true,uid:'ini',escala:200})+'<p>Mexa no comprimento e no ring e veja o formato mudar.</p></div>'+
     '<button type="button" class="btn" data-act="regua-abrir" data-id="inicio">Abrir a régua</button></section>';}
 function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+guiaInicioHtml()+reguaInicioHtml()+diarioInicioHtml();}
-/* Ícone do tipo de charuto no cartão do Acervo (2.23.0): silhueta em escala comum (200 mm = 84 px) e o formato com a bitola. Sem medida, sem botão. itens = catalogItems(), calculado uma vez por desenho. */
+/* Ícone do tipo de charuto no cartão do Acervo (2.23.0): silhueta em escala comum (200 mm = 100 px) empilhada sobre o formato com a bitola. Sem medida, sem botão. itens = catalogItems(), calculado uma vez por desenho. */
 function acvIconeHtml(c,itens){var m=reguaMedidaIcone(c,itens);if(!m)return '';
-  var med=m.len+' x '+m.ring,uid='acv-'+String(c.id).replace(/[^A-Za-z0-9_-]/g,'-');
-  return '<button type="button" class="acv-reg" data-act="regua-acv" data-id="'+esc(c.id)+'" aria-label="'+esc('Ver na régua: '+m.fmt+', '+med)+'">'+reguaSilhuetaSvg(m.len,m.ring,m.forma,{icone:true,uid:uid})+'<span>'+esc(m.fmt+' · '+med+(m.fonte==='tipica'?' · medida típica':''))+'</span></button>';}
+  var med=m.len+' x '+m.ring;
+  return '<button type="button" class="acv-reg" data-act="regua-acv" data-id="'+esc(c.id)+'" aria-label="'+esc('Ver na régua: '+m.fmt+', '+med)+'">'+reguaSilhuetaSvg(m.len,m.ring,m.forma,{icone:true})+'<span>'+esc(m.fmt+' · '+med+(m.fonte==='tipica'?' · medida típica':''))+'</span></button>';}
 /* ===== Catálogo de estudo (2.19.0): entrada no Acervo, tela, busca e lista ===== */
 function milhar(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
 function estudoGet(){return state.estudo||(state.estudo={q:'',f:{},ordem:'nome',n:40,ficha:null,dim:null,de:{tab:'acervo',acvFilter:'todos',scroll:0}});}
@@ -3032,18 +3036,20 @@ function reguaVitolaSub(v){var g=v[1];if(v[5]==='mercado')g='medida comum';else 
 function reguaVitolasHtml(r){return REGUA_VITOLAS.map(function(v,i){var on=v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma;
   return '<button type="button" class="rg-chip" data-act="regua-vitola" data-i="'+i+'" aria-pressed="'+on+'">'+esc(v[0])+'<small>'+esc(reguaVitolaSub(v))+'</small></button>';}).join('');}
 function reguaFormasHtml(r){return RG_FORMAS.map(function(f){return '<button type="button" class="rg-chip" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+esc(f[1])+'<small>'+esc(f[2])+'</small></button>';}).join('');}
-function reguaCtlHtml(k,rot,min,max,r){var id='regua-'+k,u=k==='len'?'mm':'ring';
-  return '<div class="rg-ctl"><label for="'+id+'">'+rot+' <em id="'+id+'-t"></em></label><div class="rg-row">'+
+/* Texto do valor ao lado do controle e aria-valuetext: usados ao desenhar (reguaCtlHtml) e ao redesenhar as partes (reguaAtualiza). */
+function reguaCtlTxt(k,r){return k==='len'?{t:r.len+' mm · '+polegadasTexto(r.len),v:r.len+' milímetros'}:{t:r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm',v:'ring '+r.ring};}
+function reguaCtlHtml(k,rot,min,max,r){var id='regua-'+k,u=k==='len'?'mm':'ring',tx=reguaCtlTxt(k,r);
+  return '<div class="rg-ctl"><label for="'+id+'">'+rot+' <em id="'+id+'-t">'+esc(tx.t)+'</em></label><div class="rg-row">'+
     '<button type="button" class="rg-b" data-act="regua-passo" data-id="'+k+':-1" aria-label="Diminuir 1 '+u+'">−</button>'+
-    '<input type="range" id="'+id+'" data-regua="'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+r[k]+'">'+
+    '<input type="range" id="'+id+'" data-regua="'+k+'" min="'+min+'" max="'+max+'" step="1" value="'+r[k]+'" aria-valuetext="'+esc(tx.v)+'">'+
     '<button type="button" class="rg-b" data-act="regua-passo" data-id="'+k+':1" aria-label="Aumentar 1 '+u+'">+</button></div></div>';}
 /* Redesenha só as partes da régua (silhueta, leitura, corte, mapa, lista e chips), sem render(): o controle não perde o foco nem o arraste. */
 function reguaAtualiza(){var r=state.regua,g=function(i){return document.getElementById(i);};if(!r||!g('regua-leit'))return;
   g('regua-sil').innerHTML=reguaSilhuetaSvg(r.len,r.ring,r.forma);g('regua-leit').innerHTML=reguaLeituraHtml(r);
   g('regua-corte').innerHTML=reguaCorteHtml(r);g('regua-mapa').innerHTML=reguaMapaSvg(r.len,r.ring);g('regua-perto').innerHTML=reguaPertoHtml(r);
   g('regua-real-c').innerHTML=reguaRealHtml(r);g('regua-forma-nota').textContent=RG_NOTA_FORMA[r.forma]||RG_NOTA_FORMA.parejo;
-  ['len','ring'].forEach(function(k){var inp=g('regua-'+k),t=g('regua-'+k+'-t');if(inp.value!==String(r[k]))inp.value=r[k];
-    t.textContent=k==='len'?r.len+' mm · '+polegadasTexto(r.len):r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm';inp.setAttribute('aria-valuetext',k==='len'?r.len+' milímetros':'ring '+r.ring);});
+  ['len','ring'].forEach(function(k){var inp=g('regua-'+k),t=g('regua-'+k+'-t'),tx=reguaCtlTxt(k,r);if(inp.value!==String(r[k]))inp.value=r[k];
+    t.textContent=tx.t;inp.setAttribute('aria-valuetext',tx.v);});
   qaAll('[data-act="regua-forma"]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===r.forma));});
   qaAll('[data-act="regua-vitola"]').forEach(function(b){var v=REGUA_VITOLAS[+b.getAttribute('data-i')];b.setAttribute('aria-pressed',String(v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma));});}
 function viewRegua(){var r=reguaGet();
@@ -3056,7 +3062,7 @@ function viewRegua(){var r=reguaGet();
     '<div id="regua-real-c">'+reguaRealHtml(r)+'</div>'+
     '<div class="rg-ctl" role="group" aria-labelledby="regua-forma-t"><div class="rg-lab" id="regua-forma-t">Forma da cabeça</div><div class="rg-chips">'+reguaFormasHtml(r)+'</div></div>'+
     '<p class="rg-nota" id="regua-forma-nota">'+esc(RG_NOTA_FORMA[r.forma]||RG_NOTA_FORMA.parejo)+'</p></section>'+
-    '<section class="rg-panel"><h2>Vitolas clássicas</h2><p class="rg-nota">Toque para levar a medida à régua. Entre parênteses, o nome da vitola de galera.</p>'+
+    '<section class="rg-panel"><h2>Vitolas clássicas</h2><p class="rg-nota">Toque para levar a medida à régua. Entre parênteses: o nome de fábrica (vitola de galera), "medida comum" (Toro e Gordo) ou, na Pirâmide, o nome popular (Torpedo).</p>'+
     '<div class="rg-chips" id="regua-vitolas">'+reguaVitolasHtml(r)+'</div>'+
     '<p class="rg-nota">Medidas das vitolas de galera: Habanos S.A. e tabela de nomes de fábrica. Toro e Gordo são medidas comuns de mercado.</p></section>'+
     '<section class="rg-panel"><h2>Corte transversal</h2><div id="regua-corte">'+reguaCorteHtml(r)+'</div></section>'+
@@ -3659,9 +3665,9 @@ document.addEventListener('click',function(ev){
     case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
-    case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';reguaAbrir(124,50,'parejo',dRa);break;}
+    case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';if(id==='inicio')dRa.foco='regua-abrir';reguaAbrir(124,50,'parejo',dRa);break;}
     case 'regua-acv': {var cRa=state.cigars.filter(function(x){return x.id===id;})[0],mRa=cRa?reguaMedidaIcone(cRa,catalogItems()):null;if(!mRa)break;
-      reguaAbrir(mRa.len,mRa.ring,mRa.forma,{view:'home',tab:'acervo',acvFilter:state.acvFilter||'todos',scroll:window.scrollY});break;}
+      reguaAbrir(mRa.len,mRa.ring,mRa.forma,{view:'home',tab:'acervo',acvFilter:state.acvFilter||'todos',scroll:window.scrollY,foco:'regua-acv',focoId:id});break;}
     case 'regua-item': {var iRi=catalogItems().filter(function(x){return x.id===id;})[0];if(!iRi||!iRi.p)break;var eRi=estudoGet();eRi.dim=null;desenharEstudoFolha();
       reguaAbrir(iRi.p.len,iRi.p.ring,iRi.fig?'piramide':'parejo',{view:'catalogo',ficha:id,scroll:window.scrollY});break;}
     case 'regua-voltar': {var rVo=state.regua,dRv=(rVo&&rVo.de)||{view:'home',tab:'inicio',scroll:0};
@@ -3670,10 +3676,12 @@ document.addEventListener('click',function(ev){
       else{state.view='home';state.tab=dRv.tab||'inicio';if(dRv.acvFilter)state.acvFilter=dRv.acvFilter;render();
         /* A lição é um <details>, que fecha a cada render(): reabre a da Escola e devolve o foco ao botão. */
         if(dRv.licao){var dlRv=document.querySelector('details[data-lesson="'+CSS.escape(dRv.licao)+'"]');if(dlRv){dlRv.open=true;var blRv=dlRv.querySelector('[data-act="regua-abrir"]');if(blRv)blRv.focus({preventScroll:true});}}
-        window.scrollTo(0,dRv.scroll||0);}
+        window.scrollTo(0,dRv.scroll||0);
+        /* Acervo: o ícone do mesmo charuto; Início: o botão "Abrir a régua". */
+        if(dRv.foco){var fRv=document.querySelector('[data-act="'+dRv.foco+'"]'+(dRv.focoId?'[data-id="'+CSS.escape(dRv.focoId)+'"]':'[data-id="inicio"]'));if(fRv)fRv.focus({preventScroll:true});}}
       break;}
     case 'regua-passo': {var rPa=state.regua;if(!rPa)break;var ppa=String(id).split(':'),dpa=+ppa[1]||0,nPa=reguaLimita(rPa.len+(ppa[0]==='len'?dpa:0),rPa.ring+(ppa[0]==='ring'?dpa:0));
-      rPa.len=nPa.len;rPa.ring=nPa.ring;rPa.real=null;reguaAtualiza();break;}
+      var mudou=nPa.len!==rPa.len||nPa.ring!==rPa.ring;rPa.len=nPa.len;rPa.ring=nPa.ring;if(mudou)rPa.real=null;reguaAtualiza();break;}
     case 'regua-forma': {var rFo=state.regua;if(!rFo||!RG_NOTA_FORMA[b.getAttribute('data-v')])break;rFo.forma=b.getAttribute('data-v');reguaAtualiza();break;}
     case 'regua-vitola': {var rVi=state.regua,vVi=REGUA_VITOLAS[+b.getAttribute('data-i')];if(!rVi||!vVi)break;rVi.len=vVi[2];rVi.ring=vVi[3];rVi.forma=vVi[4];rVi.real=null;reguaAtualiza();break;}
     /* Da lista "No catálogo" à ficha no Catálogo de estudo. O reguaVolta é o marcador de retorno: o Voltar do Catálogo volta para a régua, e o "de" do Catálogo (Acervo) fica intacto. Os filtros de antes voltam junto. */

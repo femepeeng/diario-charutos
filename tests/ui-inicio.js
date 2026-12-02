@@ -288,6 +288,7 @@
     check('Régua de bitola: textos exatos e silhueta aria-hidden',
       !!rgI && txt(rgI.querySelector('h2')) === 'Régua de bitola' && /Formatos, medidas e composição/.test(txt(rgI.querySelector('.isec-h'))) &&
       /Mexa no comprimento e no ring e veja o formato mudar\./.test(txt(rgI)) && !!rgI.querySelector('.isec-h .ico svg') && !!rgI.querySelector('svg.rg-icone[aria-hidden="true"]'));
+    check('Régua de bitola: a mini silhueta da Início tem escala própria (124 mm = 124 px)', !!rgI && Math.round(rgI.querySelector('svg.rg-icone').getBoundingClientRect().width) === 124 && document.documentElement.scrollWidth <= innerWidth);
     var brI = rgI && rgI.querySelector('[data-act="regua-abrir"][data-id="inicio"]');
     check('Régua de bitola: botão "Abrir a régua" de 44 px', !!brI && /Abrir a régua/.test(txt(brI)) && alto(brI));
     window.scrollTo(0, 60); await wait(50);
@@ -295,6 +296,7 @@
     check('"Abrir a régua" abre em 124 x 50 parejo', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50 && S.regua.forma === 'parejo');
     click(q('[data-act="regua-voltar"]')); await wait(150);
     check('o Voltar leva à Início', S.view === 'home' && S.tab === 'inicio' && !!q('.ireg'));
+    check('o Voltar devolve o foco ao botão "Abrir a régua"', !!q('.ireg [data-act="regua-abrir"]') && document.activeElement === q('.ireg [data-act="regua-abrir"]'));
     S.regua = null;
 
     // ---- Clube na Início ----
