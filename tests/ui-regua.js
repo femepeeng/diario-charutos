@@ -1,0 +1,189 @@
+/* Verificações de interface da Régua de bitola (2.23.0): entrada pela Escola e pelo Catálogo de estudo, controles, chips, mapa,
+   lista "No catálogo", Voltar e redesenho no meio do uso, rodadas no navegador com o app aberto.
+   Uso no console (ou javascript_tool): eval(await (await fetch('/tests/ui-regua.js?' + Date.now())).text())
+   Devolve {ok, falhas, resultados}. Não grava nada: o estado da régua fica só na memória. Abrir a lição "Vitolas e bitola"
+   grava a leitura em diario-licoes (o app marca a lição como lida), então a chave é guardada no começo e devolvida no fim
+   (state.tab, state.view, state.acvFilter, state.estudo, state.regua e a rolagem também voltam). */
+(async function () {
+  var R = [], wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function check(nome, cond) { R.push((cond ? 'ok   ' : 'FAIL ') + nome); }
+  function q(s) { return document.querySelector(s); }
+  function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function click(el) { if (el) el.click(); }
+  function act(a, id) { return q('[data-act="' + a + '"]' + (id != null ? '[data-id="' + id + '"]' : '')); }
+  function txt(s) { var e = q(s); return e ? e.textContent : ''; }
+  function digita(inp, v) { inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+  var S = window.__t && __t.state;
+  check('estado exposto para teste', !!S && !!__t.render && !!__t.rerender && !!__t.catalogItems);
+  if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
+  var bk = { tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
+  try {
+    S.estudo = null; S.regua = null; S.view = 'home'; S.tab = 'paladar';
+    __t.render(); await wait(150);
+
+    // ---- Escola ----
+    var lic = q('details[data-lesson="vitolas"]');
+    check('a lição "Vitolas e bitola" existe', !!lic && /Vitolas e bitola/.test(lic.textContent));
+    var bE = lic && lic.querySelector('[data-act="regua-abrir"][data-id="escola"]');
+    check('a lição tem o botão "Abrir a régua de bitola"', !!bE && /Abrir a régua de bitola/.test(bE.textContent));
+    if (lic) { lic.open = true; await wait(120); }
+    check('o botão da lição tem 44 px', !!bE && bE.getBoundingClientRect().height >= 44 - 0.5);
+    window.scrollTo(0, 120); await wait(60);
+    var yEsc = window.scrollY;
+    click(bE); await wait(150);
+    check('abre a régua em 124 mm, ring 50, parejo', S.view === 'regua' && !!S.regua && S.regua.len === 124 && S.regua.ring === 50 && S.regua.forma === 'parejo' && S.regua.real == null);
+    var leit = txt('#regua-leit');
+    check('a leitura mostra 124 mm, 4 7/8", ring 50, 19,8 mm e Robusto', /124 mm/.test(leit) && leit.indexOf('4 7/8"') >= 0 && /ring 50/.test(leit) && /19,8 mm/.test(leit) && /Robusto/.test(leit));
+    check('as seções existem: silhueta, leitura, corte, mapa e catálogo', ['#regua-sil svg', '#regua-leit', '#regua-corte svg', '#regua-mapa svg', '#regua-perto'].every(function (s) { return !!q(s); }));
+    check('as contas e a nota de fonte estão na tela', /ring = diâmetro em mm ÷ 0,397/.test(q('#app').textContent) && /Medidas das vitolas de galera: Habanos S\.A\. e tabela de nomes de fábrica\. Toro e Gordo são medidas comuns de mercado\./.test(q('#app').textContent) &&
+      /As faixas são uma simplificação do app: cada fabricante dá o nome que quer\./.test(q('#app').textContent));
+    // Voltar para a Escola
+    click(act('regua-voltar')); await wait(150);
+    var lic2 = q('details[data-lesson="vitolas"]');
+    check('o Voltar da Escola leva à Paladar com a lição aberta', S.view === 'home' && S.tab === 'paladar' && !!lic2 && lic2.open === true);
+    check('o Voltar da Escola devolve a rolagem', Math.abs(window.scrollY - yEsc) <= 40);
+    click(lic2.querySelector('[data-act="regua-abrir"]')); await wait(150);
+    check('reabrir pela Escola volta ao Robusto', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50);
+
+    // ---- Controles ----
+    var len = q('#regua-len'), ring = q('#regua-ring');
+    check('os controles têm os limites 76 a 241 e 26 a 70, passo 1', !!len && !!ring && len.min === '76' && len.max === '241' && len.step === '1' && ring.min === '26' && ring.max === '70' && ring.step === '1');
+    len.focus(); digita(len, '152'); await wait(40);
+    check('#regua-len em 152 dá o formato Toro', /Toro/.test(txt('#regua-leit')) && /152 mm/.test(txt('#regua-leit')) && S.regua.len === 152);
+    check('o foco fica no controle e ele é o mesmo elemento', document.activeElement === len && q('#regua-len') === len);
+    var silA = q('#regua-sil').innerHTML;
+    var pas = ['len:1', 'len:-1', 'ring:1', 'ring:-1'];
+    check('os 4 botões de passo têm 44 px', pas.every(function (p) { var b = act('regua-passo', p); return !!b && b.getBoundingClientRect().height >= 44 - 0.5 && b.getBoundingClientRect().width >= 44 - 0.5; }));
+    click(act('regua-passo', 'len:1')); check('+ do comprimento soma 1', S.regua.len === 153 && q('#regua-len').value === '153');
+    click(act('regua-passo', 'len:-1')); click(act('regua-passo', 'len:-1')); check('− do comprimento tira 1 de cada vez', S.regua.len === 151 && q('#regua-len').value === '151');
+    click(act('regua-passo', 'ring:1')); check('+ do ring soma 1', S.regua.ring === 51 && q('#regua-ring').value === '51' && /ring 51/.test(txt('#regua-leit')));
+    click(act('regua-passo', 'ring:-1')); click(act('regua-passo', 'ring:-1')); check('− do ring tira 1', S.regua.ring === 49);
+    S.regua.len = 76; S.regua.ring = 26; __t.render(); await wait(60);
+    click(act('regua-passo', 'len:-1')); click(act('regua-passo', 'ring:-1'));
+    check('os botões respeitam o mínimo (76 mm e ring 26)', S.regua.len === 76 && S.regua.ring === 26);
+    S.regua.len = 152; S.regua.ring = 50; __t.render(); await wait(60);
+
+    // ---- Forma ----
+    var fp = act('regua-forma'), chipsF = qa('[data-act="regua-forma"]');
+    check('há 4 chips de forma, com aria-pressed e só o Parejo marcado', chipsF.length === 4 && chipsF.every(function (c) { return c.hasAttribute('aria-pressed'); }) &&
+      qa('[data-act="regua-forma"][aria-pressed="true"]').length === 1 && q('[data-act="regua-forma"][data-v="parejo"]').getAttribute('aria-pressed') === 'true');
+    var silP = q('#regua-sil').innerHTML, fmtP = /Toro/.test(txt('#regua-leit'));
+    click(q('[data-act="regua-forma"][data-v="piramide"]')); await wait(40);
+    check('Pirâmide marca o chip, muda a silhueta e não muda o formato', q('[data-act="regua-forma"][data-v="piramide"]').getAttribute('aria-pressed') === 'true' && q('[data-act="regua-forma"][data-v="parejo"]').getAttribute('aria-pressed') === 'false' &&
+      q('#regua-sil').innerHTML !== silP && fmtP && /Toro/.test(txt('#regua-leit')) && S.regua.forma === 'piramide');
+    check('a nota explica a forma escolhida', /Pirâmide afina desde o meio/.test(txt('#regua-forma-nota')));
+    click(q('[data-act="regua-forma"][data-v="parejo"]'));
+
+    // ---- Vitolas clássicas ----
+    var cs = qa('[data-act="regua-vitola"]');
+    check('há 13 chips de vitola em 2 colunas', cs.length === 13 && Math.round(cs[0].getBoundingClientRect().top) === Math.round(cs[1].getBoundingClientRect().top) && cs[1].getBoundingClientRect().left > cs[0].getBoundingClientRect().left + 40);
+    var ch = cs.filter(function (c) { return /^Churchill/.test(c.textContent.trim()); })[0];
+    click(ch); await wait(40);
+    check('o chip Churchill leva a 178 x 47 e fica marcado', S.regua.len === 178 && S.regua.ring === 47 && S.regua.forma === 'parejo' && q('#regua-len').value === '178' && q('#regua-ring').value === '47' &&
+      qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 1 && /^Churchill/.test(q('[data-act="regua-vitola"][aria-pressed="true"]').textContent.trim()));
+    click(act('regua-passo', 'len:1')); await wait(20);
+    check('mexer na medida desmarca o chip', qa('[data-act="regua-vitola"][aria-pressed="true"]').length === 0);
+    var pi = qa('[data-act="regua-vitola"]').filter(function (c) { return /^Pirâmide/.test(c.textContent.trim()); })[0];
+    click(pi); await wait(40);
+    check('o chip Pirâmide leva a 156 x 52 com a cabeça de pirâmide', S.regua.len === 156 && S.regua.ring === 52 && S.regua.forma === 'piramide' && q('[data-act="regua-forma"][data-v="piramide"]').getAttribute('aria-pressed') === 'true');
+    check('o chip da Pirâmide não mostra parêntese aninhado', !/\(.*\(/.test(pi.textContent) && /Torpedo/.test(pi.textContent));
+    click(qa('[data-act="regua-vitola"]').filter(function (c) { return /^Robusto/.test(c.textContent.trim()); })[0]); await wait(40);
+
+    // ---- Mapa ----
+    var zs = qa('#regua-mapa rect.zona'), zl = zs[4], svg = q('#regua-mapa svg');
+    function clientDe(x, y) { var p = svg.createSVGPoint(); p.x = x; p.y = y; var c = p.matrixTransform(svg.getScreenCTM()); return { x: c.x, y: c.y }; }
+    function toca(c) { svg.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: c.x, clientY: c.y })); }
+    var rc = zl.getBoundingClientRect();
+    toca({ x: rc.left + rc.width / 2, y: rc.top + rc.height / 2 }); await wait(40);
+    check('um clique no centro da área Lonsdale dá o formato Lonsdale', /Lonsdale/.test(txt('#regua-leit')) && S.regua.len >= 156 && S.regua.ring >= 39 && S.regua.ring <= 44);
+    var ant = S.regua.len + 'x' + S.regua.ring;
+    toca(clientDe(2, 2)); toca(clientDe(10, 100)); toca(clientDe(150, 230)); await wait(30);
+    check('um clique fora da área (eixos e margens) é ignorado', S.regua.len + 'x' + S.regua.ring === ant);
+    check('o mapa mostra o ponto da medida atual', !!q('#regua-mapa circle'));
+    var zc = svg.querySelectorAll('rect.zona'), cores = {};
+    check('as zonas vizinhas têm fundos diferentes (--z1, --z2 definidos)', getComputedStyle(document.documentElement).getPropertyValue('--z1').trim() !== '' && getComputedStyle(document.documentElement).getPropertyValue('--z2').trim() !== '' &&
+      getComputedStyle(document.documentElement).getPropertyValue('--z1').trim() !== getComputedStyle(document.documentElement).getPropertyValue('--z2').trim());
+    click(qa('[data-act="regua-vitola"]').filter(function (c) { return /^Robusto/.test(c.textContent.trim()); })[0]); await wait(40);
+
+    // ---- No catálogo ----
+    var cat = __t.catalogItems(), com = cat.filter(function (i) { return i.p; });
+    var esp = com.filter(function (i) { return Math.abs(i.p.len - 124) <= 3 && Math.abs(i.p.ring - 50) <= 1; }).length;
+    var rp = txt('#regua-perto'), ls5 = qa('#regua-perto [data-act="regua-cat"]');
+    check('"No catálogo" diz a contagem a até 3 mm e 1 ring', (esp === 0 ? /Nenhum charuto do catálogo tem esta bitola\. Os mais próximos:/.test(rp) : rp.indexOf((esp === 1 ? '1 charuto do catálogo tem' : esp + ' charutos do catálogo têm')) >= 0));
+    check('"No catálogo" mostra 5 linhas de 44 px com nome e bitola', ls5.length === 5 && ls5.every(function (b) { return b.getBoundingClientRect().height >= 44 - 0.5; }) && ls5.every(function (b) { return b.textContent.trim().length > 6; }));
+    var idC = ls5[0].getAttribute('data-id'), itC = cat.filter(function (i) { return i.id === idC; })[0];
+    click(ls5[0]); await wait(200);
+    check('tocar numa linha abre o Catálogo de estudo com a ficha dela', S.view === 'catalogo' && !!S.estudo && S.estudo.ficha === idC && !!q('#estudo-lista .efc') && !!itC && txt('#estudo-lista .erow h3').indexOf(itC.name) >= 0);
+    var deAntes = JSON.stringify(S.estudo.de);
+    click(act('estudo-voltar')); await wait(150);
+    check('o Voltar do Catálogo volta para a régua com a mesma medida', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50 && !!q('#regua-len') && q('#regua-len').value === '124');
+    check('o retorno não mexe no "de" do Catálogo nem nos filtros do estudo', JSON.stringify(S.estudo.de) === deAntes && S.estudo.q === '' && !S.estudo.ficha);
+
+    // ---- Catálogo de estudo: Ver na régua ----
+    S.view = 'home'; S.tab = 'acervo'; S.acvFilter = 'todos'; S.regua = null; __t.render(); await wait(100);
+    click(act('estudo-abrir')); await wait(150);
+    var iA = com.filter(function (i) { return !i.fig && i.p.len >= 76 && i.p.len <= 241 && i.p.ring >= 26 && i.p.ring <= 70; })[0],
+      iF = com.filter(function (i) { return i.fig && i.p.len >= 76 && i.p.len <= 241 && i.p.ring >= 26 && i.p.ring <= 70; })[0];
+    S.estudo.q = iA.name; S.estudo.ficha = iA.id; __t.render(); await wait(150);
+    var br = act('regua-item', iA.id);
+    check('a ficha do item tem "Ver na régua" (44 px)', !!br && /Ver na régua/.test(br.textContent) && br.getBoundingClientRect().height >= 44 - 0.5);
+    S.estudo.dim = null; window.scrollTo(0, 0);
+    click(br); await wait(150);
+    check('"Ver na régua" abre a régua com a bitola do item', S.view === 'regua' && S.regua.len === iA.p.len && S.regua.ring === iA.p.ring && S.regua.forma === 'parejo' && S.regua.real == null && !q('#regua-real'));
+    click(act('regua-voltar')); await wait(150);
+    check('o Voltar volta à ficha do mesmo item no Catálogo', S.view === 'catalogo' && S.estudo.ficha === iA.id && !!q('#estudo-lista .efc'));
+    if (iF) {
+      S.estudo.q = iF.name; S.estudo.ficha = iF.id; __t.render(); await wait(120);
+      click(act('regua-item', iF.id)); await wait(150);
+      check('um item figurado abre com a cabeça de Pirâmide', S.view === 'regua' && S.regua.forma === 'piramide');
+      click(act('regua-voltar')); await wait(150);
+    } else check('um item figurado abre com a cabeça de Pirâmide (pula: nenhum no catálogo)', true);
+    // item fora dos limites (Puritos de 70 x 18)
+    var iO = com.filter(function (i) { return i.p.len < 76 || i.p.len > 241 || i.p.ring < 26 || i.p.ring > 70; })[0];
+    if (iO) {
+      S.estudo.q = iO.name; S.estudo.ficha = iO.id; __t.render(); await wait(120);
+      click(act('regua-item', iO.id)); await wait(150);
+      var lim = { len: Math.min(Math.max(iO.p.len, 76), 241), ring: Math.min(Math.max(iO.p.ring, 26), 70) };
+      check('fora dos limites, o valor é limitado e a nota diz a medida real', S.view === 'regua' && S.regua.len === lim.len && S.regua.ring === lim.ring && !!S.regua.real && S.regua.real.len === iO.p.len && S.regua.real.ring === iO.p.ring &&
+        txt('#regua-real').indexOf(iO.p.len + ' mm') >= 0 && txt('#regua-real').indexOf('ring ' + iO.p.ring) >= 0);
+      click(act('regua-passo', 'len:1')); await wait(30);
+      check('mexer na medida tira a nota da medida real', !q('#regua-real') && S.regua.real == null);
+      click(act('regua-voltar')); await wait(150);
+    } else check('fora dos limites, o valor é limitado (pula: nenhum item fora dos limites)', true);
+    click(act('estudo-voltar')); await wait(150);
+    check('o Voltar do Catálogo, sem retorno da régua, vai ao Acervo', S.view === 'home' && S.tab === 'acervo');
+
+    // ---- render() no meio do uso ----
+    S.regua = null; S.view = 'home'; S.tab = 'paladar'; __t.render(); await wait(100);
+    var l3 = q('details[data-lesson="vitolas"]'); l3.open = true; await wait(80);
+    click(l3.querySelector('[data-act="regua-abrir"]')); await wait(150);
+    var rg = q('#regua-ring'); rg.focus(); digita(rg, '56'); await wait(40);
+    __t.rerender(); await wait(120);
+    check('render() com #regua-ring focado em 56 mantém o valor e o foco', S.view === 'regua' && S.regua.ring === 56 && q('#regua-ring').value === '56' && document.activeElement === q('#regua-ring') && /ring 56/.test(txt('#regua-leit')));
+    var ln = q('#regua-len'); ln.focus(); digita(ln, '170'); __t.render(); await wait(60);
+    check('render() com #regua-len focado em 170 mantém o valor e o foco', q('#regua-len').value === '170' && document.activeElement === q('#regua-len') && S.regua.len === 170);
+    var passo = act('regua-passo', 'ring:1'); passo.focus(); __t.render(); await wait(60);
+    check('render() com um botão de passo focado devolve o foco ao mesmo botão', document.activeElement && document.activeElement.getAttribute('data-act') === 'regua-passo' && document.activeElement.getAttribute('data-id') === 'ring:1');
+
+    // ---- Tamanhos e largura ----
+    var bs = qa('#app button');
+    check('todos os botões e chips têm pelo menos 44 px de altura', bs.length > 20 && bs.every(function (b) { return b.getBoundingClientRect().height >= 44 - 0.5; }));
+    check('os controles deslizantes têm 44 px', q('#regua-len').getBoundingClientRect().height >= 44 - 0.5 && q('#regua-ring').getBoundingClientRect().height >= 44 - 0.5);
+    check('sem rolagem horizontal a ' + innerWidth + ' px', document.documentElement.scrollWidth <= innerWidth && qa('#app svg, #app .rg-panel').every(function (e) { return e.getBoundingClientRect().right <= innerWidth + 0.5; }));
+    check('nada em SVG sai da largura do mapa e da silhueta', qa('#regua-sil svg, #regua-mapa svg, #regua-corte svg').every(function (s) { var r = s.getBoundingClientRect(); return r.width > 200 && r.right <= innerWidth + 0.5; }));
+    var tamTxt = qa('#regua-mapa svg text, #regua-sil svg text, #regua-corte svg text').map(function (t) { return t.getBoundingClientRect().height; });
+    check('rótulos dos SVGs legíveis (texto renderizado com altura de pelo menos 7 px)', tamTxt.length > 10 && tamTxt.every(function (h) { return h >= 7; }));
+  } catch (e) {
+    check('sem exceção no teste: ' + e.message, false);
+  } finally {
+    if (S.estudo) S.estudo.dim = null;
+    S.estudo = bk.estudo; S.regua = bk.regua; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv;
+    if (bk.lic === null) localStorage.removeItem('diario-licoes'); else localStorage.setItem('diario-licoes', bk.lic);
+    __t.render(); await wait(80);
+    var fl = document.getElementById('estudo-folha'), ap = document.getElementById('app');
+    if (fl) fl.innerHTML = ''; if (ap) ap.inert = false; document.body.style.overflow = '';
+    window.scrollTo(0, bk.y);
+  }
+  var falhas = R.filter(function (s) { return s.indexOf('FAIL') === 0; }).length;
+  return { ok: falhas === 0, falhas: falhas, resultados: R };
+})();
