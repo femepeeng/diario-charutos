@@ -214,8 +214,8 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rg-formula{font-family:var(--f-mono); font-size:13px; color:var(--sand); margin:4px 0}
 .rg-busca{margin-top:10px}
 .rg-acoes{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
-.rg-cal-box{overflow:hidden; margin:12px -14px 0; padding:0 14px}
-.rg-cal-cartao{box-sizing:border-box; border:2px solid var(--ember)}
+.rg-cal-box{margin:12px 0 0}
+.rg-cal-cartao{box-sizing:border-box; border:2px solid var(--ember); border-bottom:0}
 .rg-med-box{display:flex; align-items:center; justify-content:center; margin-top:10px}
 .rg-med-circ{flex:none; position:relative; box-sizing:border-box; border-radius:50%; border:2px solid var(--ember)}
 .rg-med-circ::before, .rg-med-circ::after{content:""; position:absolute; background:var(--muted); opacity:.6}
@@ -2702,7 +2702,7 @@ function render(){
   if(state.view==='regua'){var ar=document.activeElement,rsel=ar&&app.contains(ar)?reguaFocoSel(ar):null,rfo=document.getElementById('regua-vitolas'),rsl=rfo?rfo.scrollLeft:0;
     var rqs=rsel==='#regua-busca'?[ar.selectionStart,ar.selectionEnd]:null;
     app.innerHTML=viewRegua();var rfn=document.getElementById('regua-vitolas');if(rfn&&rsl)rfn.scrollLeft=rsl;
-    var rf=rsel?app.querySelector(rsel):null;if(rf){rf.focus({preventScroll:true});if(rqs)try{rf.setSelectionRange(rqs[0],rqs[1]);}catch(e){}}reguaDica();return;}
+    var rf=rsel?app.querySelector(rsel):null;if(rf){rf.focus({preventScroll:true});if(rqs)try{rf.setSelectionRange(rqs[0],rqs[1]);}catch(e){}}reguaDica();if(state.regua&&state.regua.tela==='calib')reguaCalAtualiza(state.regua);return;}
   /* Campos que sobrevivem ao redesenho (sincronização, atualização do clube): foco, cursor e seleção voltam ao lugar.
      cesta-texto é o texto do pedido selecionado para copiar à mão quando a cópia falha. */
   var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
@@ -3129,7 +3129,7 @@ function reguaFormatosHtml(r){return RG_QUADRO_FORMAS.map(function(f){
 function reguaDica(){var f=document.getElementById('regua-vitolas'),d=document.getElementById('regua-dica');if(!f||!d)return;
   d.hidden=!(f.scrollWidth>f.clientWidth+1&&f.scrollLeft+f.clientWidth<f.scrollWidth-4);}
 document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='regua-vitolas')reguaDica();},true);
-window.addEventListener('resize',reguaDica);
+window.addEventListener('resize',function(){reguaDica();if(state.regua&&state.regua.tela==='calib')reguaCalAtualiza(state.regua);});
 function reguaFormasHtml(r){return RG_FORMAS.map(function(f){return '<button type="button" class="rg-chip" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+esc(f[1])+'<small>'+esc(f[2])+'</small></button>';}).join('');}
 /* Texto do valor ao lado do controle e aria-valuetext: usados ao desenhar (reguaCtlHtml) e ao redesenhar as partes (reguaAtualiza). */
 function reguaCtlTxt(k,r){return k==='len'?{t:r.len+' mm · '+polegadasTexto(r.len),v:r.len+' milímetros'}:{t:r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm',v:'ring '+r.ring};}
@@ -3155,12 +3155,18 @@ var RG_PXMM_KEY='diario-regua-pxmm',RG_CAL_MIN=135,RG_CAL_MAX=485;
 function reguaPxMmSalvo(){var v=ls(RG_PXMM_KEY);return reguaPxMmValido(v)?+v:null;}
 /* Largura inicial do cartão: a calibração salva ou um palpite (tela de toque ~5,8 px/mm; computador 96 dpi = 3,78). */
 function reguaCalInicial(){var p=reguaPxMmSalvo();if(!p)p=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches?5.8:3.78;
-  return Math.min(Math.max(Math.round(p*RG_CARTAO.h),RG_CAL_MIN),RG_CAL_MAX);}
-function reguaCalLimita(w){w=Math.round(+w);return Math.min(Math.max(isFinite(w)?w:RG_CAL_MIN,RG_CAL_MIN),RG_CAL_MAX);}
+  return reguaCalLimita(p*RG_CARTAO.h);}
+/* O cartão fica a 6 px da borda esquerda da tela, então a largura máxima é a da tela menos 12 px (e nunca passa de 485). */
+function reguaCalMax(){var vw=document.documentElement.clientWidth||window.innerWidth||0;return Math.max(RG_CAL_MIN,Math.min(RG_CAL_MAX,Math.floor(vw-12)));}
+function reguaCalLimita(w){w=Math.round(+w);return Math.min(Math.max(isFinite(w)?w:RG_CAL_MIN,RG_CAL_MIN),reguaCalMax());}
 function reguaCalTxt(w){return w+' px · '+numStr(String(Math.round(reguaPxMmDaLargura(w)*100)/100))+' px por mm';}
-function reguaCalEstilo(w){return 'width:'+w+'px;height:'+_rn(w*RG_CARTAO.w/RG_CARTAO.h)+'px;border-radius:'+_rn(w*RG_CARTAO.raio/RG_CARTAO.h)+'px';}
-function reguaCalAtualiza(r){var c=document.getElementById('regua-cal-cartao'),i=document.getElementById('regua-cal'),t=document.getElementById('regua-cal-t'),w=r.cal||reguaCalInicial();if(!c||!i)return;
-  c.setAttribute('style',reguaCalEstilo(w));if(i.value!==String(w))i.value=w;i.setAttribute('aria-valuetext',reguaCalTxt(w));if(t)t.textContent=reguaCalTxt(w);}
+/* Só a faixa de cima do cartão em pé (25 mm na escala), com os dois cantos de cima arredondados: cabe na tela e deixa os controles à vista. */
+function reguaCalEstilo(w){var rr=_rn(w*RG_CARTAO.raio/RG_CARTAO.h);return 'width:'+w+'px;height:'+_rn(w*25/RG_CARTAO.h)+'px;border-radius:'+rr+'px '+rr+'px 0 0';}
+/* Redesenha o cartão, limita a largura à tela e encosta o cartão a 6 px da borda esquerda da tela (o painel tem margem e borda). */
+function reguaCalAtualiza(r){var c=document.getElementById('regua-cal-cartao'),i=document.getElementById('regua-cal'),t=document.getElementById('regua-cal-t'),b=c&&c.parentNode;if(!c||!i||!b)return;
+  var w=r.cal=reguaCalLimita(r.cal||reguaCalInicial()),mx=String(reguaCalMax());if(i.max!==mx)i.max=mx;
+  c.setAttribute('style',reguaCalEstilo(w));c.style.marginLeft=_rn(6-b.getBoundingClientRect().left)+'px';
+  if(i.value!==String(w))i.value=w;i.setAttribute('aria-valuetext',reguaCalTxt(w));if(t)t.textContent=reguaCalTxt(w);}
 function reguaCircTxt(r){return 'Ring '+r.ring+' = '+fmt1(mmDoRing(r.ring))+' mm';}
 /* A busca usa a base inteira do Catálogo de estudo (sem o filtro de linha) e a mesma consulta (apelidos de marca, sem acento). */
 function reguaBuscaBase(){estudoBaseGet();return estudoBase;}
@@ -3176,12 +3182,12 @@ function reguaFonteOk(r){var o=r.origem;return !!o&&o.len===r.len&&o.ring===r.ri
 function reguaFonteTxt(r){return reguaFonteOk(r)?'Bitola do catálogo: '+r.origem.nome+'.':'';}
 function reguaTelaHtml(r){var px=reguaPxMmSalvo();
   if(r.tela==='calib'){var w=r.cal||reguaCalInicial();
-    return '<p class="rg-nota">Encoste na tela um cartão de tamanho padrão (crédito, débito ou identidade nova: 85,60 x 53,98 mm), em pé, com o canto de cima à esquerda no canto do retângulo. '+
-      'Ajuste a largura até a borda de fora do retângulo coincidir com o lado de 53,98 mm do cartão.</p>'+
+    return '<p class="rg-nota">Encoste na tela um cartão de banco (crédito ou débito, 85,60 x 53,98 mm), em pé: o canto de cima à esquerda do cartão no canto do desenho e a borda de cima do cartão na linha de cima. '+
+      'Ajuste a largura até a borda da direita do desenho coincidir com a borda da direita do cartão.</p>'+
       '<div class="rg-cal-box"><div class="rg-cal-cartao" id="regua-cal-cartao" style="'+reguaCalEstilo(w)+'"></div></div>'+
       '<div class="rg-ctl"><label for="regua-cal">Largura <em id="regua-cal-t">'+esc(reguaCalTxt(w))+'</em></label><div class="rg-row">'+
       '<button type="button" class="rg-b" data-act="regua-cal" data-id="-1" aria-label="Diminuir 1 px">−</button>'+
-      '<input type="range" id="regua-cal" data-regua-cal="1" min="'+RG_CAL_MIN+'" max="'+RG_CAL_MAX+'" step="1" value="'+w+'" aria-valuetext="'+esc(reguaCalTxt(w))+'">'+
+      '<input type="range" id="regua-cal" data-regua-cal="1" min="'+RG_CAL_MIN+'" max="'+reguaCalMax()+'" step="1" value="'+w+'" aria-valuetext="'+esc(reguaCalTxt(w))+'">'+
       '<button type="button" class="rg-b" data-act="regua-cal" data-id="1" aria-label="Aumentar 1 px">+</button></div></div>'+
       '<div class="rg-acoes"><button type="button" class="btn primary" data-act="regua-tela" data-id="salvar">Salvar</button><button type="button" class="btn" data-act="regua-tela" data-id="cancelar">Cancelar</button></div>'+
       '<p class="rg-nota">A calibração fica só neste aparelho. Se mudar o zoom do navegador, calibre de novo.</p>';}
@@ -3848,7 +3854,7 @@ document.addEventListener('click',function(ev){
       else if(id==='salvar'){var vS=reguaPxMmDaLargura(rT.cal||reguaCalInicial());if(!reguaPxMmValido(vS))break;ls(RG_PXMM_KEY,String(Math.round(vS*10000)/10000));rT.tela='medir';}
       else if(id==='pronto')rT.tela=null;
       else break;
-      var bxT=document.getElementById('regua-tela');if(!bxT)break;bxT.innerHTML=reguaTelaHtml(rT);
+      var bxT=document.getElementById('regua-tela');if(!bxT)break;bxT.innerHTML=reguaTelaHtml(rT);if(rT.tela==='calib')reguaCalAtualiza(rT);
       /* O botão tocado sumiu: o foco vai para o controle principal do que abriu. */
       fT=rT.tela==='calib'?'#regua-cal':rT.tela==='medir'?'[data-act="regua-tela-passo"][data-id="1"]':'[data-act="regua-tela"][data-id="abrir"]';
       var eT=bxT.querySelector(fT);if(eT)eT.focus({preventScroll:true});

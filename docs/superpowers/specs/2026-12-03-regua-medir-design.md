@@ -45,16 +45,17 @@ Um painel novo, "Medir o seu charuto", logo depois dos Controles. Tem duas parte
 - **O toque num item:**
   - leva a medida à Régua pelo `reguaLimita`, com a nota de medida real quando a medida é limitada;
   - a forma vem de `fig`: pirâmide ou parejo, como no "Ver na régua" do catálogo;
-  - mostra a nota "Bitola do catálogo: nome". A nota só aparece enquanto a medida da Régua for a do item, então some quando o Felipe mexer em qualquer controle.
+  - mostra a nota "Bitola do catálogo: nome". A nota só aparece enquanto a medida da Régua for a do item, então some quando o comprimento ou o ring mudam (a forma e o corte não apagam a nota).
 - O texto da busca fica em `state.regua.busca` e volta depois de um `render()`. A lista é trocada sem `render()`, para o campo não perder o foco.
 
 ### Sem anilha? Meça o ring na tela
 
 - Botão "Medir o ring na tela". Sem calibração salva, abre a calibração; com ela, abre o medidor.
 - **Calibração:**
-  - o retângulo de um cartão em pé, com o lado curto (53,98 mm) na largura e cantos de raio 3,18 mm;
-  - −/+ de 1 px e um controle deslizante de 135 a 485 px para a largura (2,5 a 9 px/mm);
-  - o texto pede para encostar um cartão de tamanho padrão (crédito, débito, identidade nova), alinhado ao canto de cima à esquerda, e ajustar até as bordas coincidirem;
+  - só a faixa de cima de um cartão em pé: o lado curto (53,98 mm) na largura, 25 mm de altura na escala e os dois cantos de cima com raio de 3,18 mm. O cartão inteiro em pé teria ~520 px num celular e empurraria os controles para fora da tela;
+  - a faixa fica a 6 px da borda esquerda da tela, fora da margem do painel, para caber até em tela de 360 px;
+  - −/+ de 1 px e um controle deslizante de 135 px até a largura da tela menos 12 px, no máximo 485 px (2,5 a 9 px/mm);
+  - o texto pede um cartão de banco (crédito ou débito; o padrão ID-1 é o deles), com o canto de cima à esquerda no canto do desenho e a borda de cima na linha de cima. Depois, ajustar até as bordas da direita coincidirem. A identidade ficou de fora por falta de fonte conferida sobre o tamanho dela;
   - "Salvar" grava px/mm = largura ÷ 53,98 em `localStorage` (`diario-regua-pxmm`, por aparelho, fora do backup e da nuvem); "Cancelar" volta sem gravar.
   - O valor salvo vale só entre 2,5 e 9 px/mm; fora disso conta como sem calibração.
 - **Medidor:**

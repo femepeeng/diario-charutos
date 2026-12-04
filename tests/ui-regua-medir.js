@@ -76,10 +76,14 @@
     var cal = q('#regua-cal'), cart = q('#regua-cal-cartao');
     check('sem calibração salva, abre a calibração', S.regua.tela === 'calib' && !!cal && !!cart && !q('#regua-circ'));
     check('a calibração fala do cartão de tamanho padrão', /cartão/.test(txt('#regua-tela')) && /53,98/.test(txt('#regua-tela')));
-    check('o deslizante vai de 135 a 485 px, passo 1', cal.min === '135' && cal.max === '485' && cal.step === '1');
+    check('o texto fala só de cartão de banco (sem identidade)', /cartão de banco/.test(txt('#regua-tela')) && !/identidade/i.test(txt('#regua-tela')));
+    check('o texto manda alinhar a borda da direita', /borda da direita/.test(txt('#regua-tela')));
+    var vw = document.documentElement.clientWidth, mx = Math.min(485, vw - 12);
+    check('o deslizante vai de 135 até a largura da tela menos 12 px (no máximo 485), passo 1', cal.min === '135' && cal.max === String(mx) && cal.step === '1');
     digita(cal, '300'); await wait(30);
     var rc = cart.getBoundingClientRect();
-    check('o deslizante muda o cartão: 300 px de largura e a altura na proporção do cartão', Math.abs(rc.width - 300) <= 0.6 && Math.abs(rc.height - 300 * 85.6 / 53.98) <= 0.8);
+    check('o deslizante muda o cartão: 300 px de largura e só a faixa de cima (25 mm de altura na escala)', Math.abs(rc.width - 300) <= 0.6 && Math.abs(rc.height - 300 * 25 / 53.98) <= 0.8);
+    check('o cartão começa a 6 px da borda esquerda da tela e cabe nela', Math.abs(rc.left - 6) <= 0.6 && rc.right <= vw);
     check('o foco fica no deslizante', document.activeElement === cal && q('#regua-cal') === cal);
     click(act('regua-cal', '1')); await wait(30);
     check('o + soma 1 px', Math.abs(q('#regua-cal-cartao').getBoundingClientRect().width - 301) <= 0.6 && q('#regua-cal').value === '301');
