@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['RG_CARTAO','reguaPxMmValido','reguaPxMmDaLargura','reguaCirculoPx','reguaBuscaRes','REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','reguaIndiceNomes','normName','vitolaClass','parseVitola'];
+const NOMES = ['RG_CARTAO','RG_CAM_TAN','reguaCamFocalPx','reguaCamDistMm','reguaCamRingMm','reguaCamLenMm','reguaCamLinhasPx','reguaRingDoMm','reguaPxMmValido','reguaPxMmDaLargura','reguaCirculoPx','reguaBuscaRes','REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','reguaIndiceNomes','normName','vitolaClass','parseVitola'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('regua')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -352,6 +352,39 @@ test('reguaBuscaRes: nada, só sem bitola, e com bitola em ordem de nome, até o
   eq(r.itens.map(i => i.name), ['Ábaco', 'beta', 'Gama'], 'ordem sem acento e sem caixa, cortada no máximo');
   assert.strictEqual(f(L, 'qualquer').itens.length, 4, 'sem max: 6 por padrão');
 });
+
+const near = (a, b, tol) => typeof a === 'number' && Math.abs(a - b) <= tol;
+test('reguaCamFocalPx: lado maior x zoom / (2 x 0,66535)', () => {
+  need('reguaCamFocalPx'); need('RG_CAM_TAN');
+  assert.ok(near(X.RG_CAM_TAN, 0.8 * Math.tan(39.75 * Math.PI / 180), 1e-4));
+  assert.ok(near(X.reguaCamFocalPx(1080, 1920, 1), 1442.84, 0.05));
+  assert.ok(near(X.reguaCamFocalPx(1920, 1080), 1442.84, 0.05), 'sem zoom vale 1');
+  assert.ok(near(X.reguaCamFocalPx(1080, 1920, 2), 2885.68, 0.1), 'zoom multiplica');
+});
+test('reguaCamDistMm: f x 85,6 / cartão', () => {
+  need('reguaCamDistMm');
+  assert.ok(near(X.reguaCamDistMm(856, 1442.84), 144.284, 0.01));
+});
+test('reguaCamRingMm e reguaCamLinhasPx: ring 50 com cartão de 856 px, e a ida e volta', () => {
+  need('reguaCamRingMm'); need('reguaCamLinhasPx');
+  assert.ok(near(X.reguaCamRingMm(213.09, 856, 1442.84), 19.844, 0.01));
+  assert.ok(near(X.reguaCamLinhasPx(19.8438, 856, 1442.84), 213.09, 0.02));
+  assert.ok(near(X.reguaCamRingMm(X.reguaCamLinhasPx(15, 700, 2000), 700, 2000), 15, 1e-6));
+});
+test('reguaCamLenMm: 1610,77 px com d = 19,844 mm dá 150 mm', () => {
+  need('reguaCamLenMm');
+  assert.ok(near(X.reguaCamLenMm(1610.77, 856, 1442.84, 19.8438), 150, 0.02));
+});
+test('reguaRingDoMm: mm x 64 / 25,4 arredondado', () => {
+  need('reguaRingDoMm');
+  assert.strictEqual(X.reguaRingDoMm(19.844), 50);
+  assert.strictEqual(X.reguaRingDoMm(23.8), 60);
+});
+test('conta da câmera: entradas inválidas devolvem null', () => {
+  [X.reguaCamFocalPx(0, 0, 1), X.reguaCamDistMm(0, 1000), X.reguaCamRingMm(NaN, 856, 1442), X.reguaCamRingMm(100, -1, 1442),
+   X.reguaCamLenMm(100, 856, 0, 20), X.reguaCamLinhasPx('x', 856, 1442), X.reguaRingDoMm(-3)].forEach((v, i) => assert.strictEqual(v, null, 'caso ' + i));
+});
+
 
 console.log('\n' + pass + ' ok, ' + fail + ' falha(s)');
 process.exit(fail ? 1 : 0);

@@ -46,7 +46,7 @@ O cartão é ajustado de novo em cada passo, porque a escala muda com a distânc
 O cartão fica na mesa. As bordas do charuto deitado, vistas de cima, ficam a cerca de meio diâmetro acima da mesa, mais perto da lente, e por isso parecem maiores. A 12 cm, um ring 50 (19,8 mm) parece uns 8% maior: ring 54. A correção usa a distância H da lente até a mesa, estimada pelo próprio cartão:
 
 - `s` = px por mm no plano do cartão = largura do cartão em px ÷ 85,6.
-- `f` = distância focal em px do quadro de vídeo, a partir de um campo de visão nominal da câmera principal equivalente a 26 mm. O vídeo é pedido em **4:3** (a proporção do sensor), porque o 16:9 corta o sensor e deixaria o f calculado pela diagonal uns 8% baixo. f = diagonal do quadro 4:3 ÷ (2 · tan 39,75°). Se o celular devolver outra proporção, f sai do **lado maior** do quadro, que no 16:9 é o mesmo lado maior do sensor: f = lado maior ÷ (2 · tan 34,4°), com 34,4° = metade do campo de visão do lado de 36 mm equivalente (2·atan(18/26)). *(achado da revisão)*
+- `f` = distância focal em px do quadro de vídeo, a partir de um campo de visão nominal da câmera principal equivalente a 26 mm (diagonal de 79,5°). O lado maior do quadro nunca é cortado, nem no 4:3 nem no 16:9 (o 16:9 corta o sensor 4:3 só no lado menor), então f = lado maior × zoom ÷ (2 × 0,66535), com 0,66535 = 0,8 × tan 39,75° (meia abertura de 33,6° no lado maior). O vídeo é pedido em 4:3. *(achado da revisão; fórmula corrigida no plano)*
 - `H` = f · 85,6 ÷ largura do cartão em px (no quadro de vídeo).
 - Ring: com `a` = largura entre as linhas ÷ s (mm aparentes), o diâmetro é `d = a ÷ (1 + a ÷ (2H))`. As bordas estão na altura d/2.
 - Comprimento: com `c` = distância entre as pontas ÷ s, o comprimento é `L = c · (H − d/2) ÷ H`. Usa o d do passo 2 se já existir; senão, o ring atual da Régua.
@@ -103,7 +103,7 @@ No passo 1, o cartão tem só ~100 px na tela. Errar 1 px já dá ±1%, ou ±1,5
 
 ### Funções puras (no `@pure:regua`)
 
-- `reguaCamFocalPx(vw, vh)` → f em px do quadro: pela diagonal quando o quadro é 4:3, senão pelo lado maior (ver "Correção do ângulo").
+- `reguaCamFocalPx(vw, vh, zoom)` → f em px do quadro, pelo lado maior (ver "Correção do ângulo").
 - `reguaCamDistMm(cartaoPx, f)` → H em mm.
 - `reguaCamRingMm(linhasPx, cartaoPx, f)` → d corrigido, em mm.
 - `reguaCamLenMm(pontasPx, cartaoPx, f, dMm)` → L corrigido, em mm.

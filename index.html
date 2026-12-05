@@ -1854,6 +1854,20 @@ function reguaBuscaRes(lista,q,max){max=max>0?max:6;if(normName(q).length<2)retu
   if(!com.length)return {estado:sem?'sem':'nada',itens:[],sem:sem,total:0};
   com.sort(function(a,b){var x=normName(a.name),y=normName(b.name);return x<y?-1:x>y?1:0;});
   return {estado:'ok',itens:com.slice(0,max),sem:sem,total:com.length};}
+/* Gabarito pela câmera (2.26.0). O cartão (85,6 mm) dá a escala s no plano da mesa e a distância H da lente; as bordas do charuto ficam
+   meio diâmetro acima da mesa, mais perto da lente, e a conta desfaz esse aumento (paralaxe). f vem de um campo de visão nominal: câmera
+   principal equivalente a 26 mm (diagonal 79,5°), cujo lado maior, nunca cortado em 4:3 nem 16:9, tem meia abertura atan(0,66535) = 33,6°. */
+var RG_CAM_TAN=0.66535;
+function _camN(v){v=+v;return isFinite(v)&&v>0?v:null;}
+function reguaCamFocalPx(vw,vh,zoom){var a=_camN(vw),b=_camN(vh),z=zoom==null?1:_camN(zoom);if(!a||!b||!z)return null;return Math.max(a,b)*z/(2*RG_CAM_TAN);}
+function reguaCamDistMm(cartaoPx,f){var c=_camN(cartaoPx),F=_camN(f);if(!c||!F)return null;return F*RG_CARTAO.w/c;}
+function reguaCamRingMm(linhasPx,cartaoPx,f){var l=_camN(linhasPx),c=_camN(cartaoPx),H=reguaCamDistMm(cartaoPx,f);if(!l||!c||!H)return null;
+  var a=l*RG_CARTAO.w/c;return a/(1+a/(2*H));}
+function reguaCamLinhasPx(dMm,cartaoPx,f){var d=_camN(dMm),c=_camN(cartaoPx),H=reguaCamDistMm(cartaoPx,f);if(!d||!c||!H||d>=2*H)return null;
+  return d*H/(H-d/2)*c/RG_CARTAO.w;}
+function reguaCamLenMm(pontasPx,cartaoPx,f,dMm){var p=_camN(pontasPx),c=_camN(cartaoPx),d=_camN(dMm),H=reguaCamDistMm(cartaoPx,f);if(!p||!c||!d||!H||d>=2*H)return null;
+  return p*RG_CARTAO.w/c*(H-d/2)/H;}
+function reguaRingDoMm(mm){var m=_camN(mm);return m?Math.round(m*64/25.4):null;}
 /* @end:regua */
 /* ===== Cesta: pedido montado pela afinidade (2.10.0) ===== */
 /* @pure:cesta */
