@@ -234,11 +234,15 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rc-ponta::before{content:""; position:absolute; left:50%; top:6px; bottom:6px; width:2px; margin-left:-1px; background:var(--sand)}
 .rc-linhas{position:absolute; box-sizing:border-box; border-top:2px solid var(--sand); border-bottom:2px solid var(--sand); touch-action:none; cursor:ns-resize}
 .rc-linhas::after{content:""; position:absolute; left:0; right:0; top:-22px; bottom:-22px}
-.rc-ctl{padding:8px 16px 20px; max-width:560px; margin:0 auto}
-.rc-leit{font-family:var(--f-mono); font-size:17px; margin:8px 0 2px; min-height:24px}
+.rc-ctl{padding:8px 16px 12px; max-width:560px; margin:0 auto}
+.rc-ctl .rg-nota{font-size:13px; margin:0}
+.rc-leit{font-family:var(--f-mono); font-size:17px; margin:6px 0 0; min-height:24px}
+.rc-leit.dica{font-family:inherit; font-size:14px; color:var(--muted)}
 .rc-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px}
 .rc-row .btn{min-height:44px}
-.rc-rot{min-width:104px; color:var(--muted); font-size:14px}
+.rc-ajustes{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px}
+.rc-aj > div{display:flex; gap:8px; margin-top:2px}
+.rc-rot{color:var(--muted); font-size:13px}
 .rg-busca{margin-top:10px}
 .rg-acoes{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
 #regua-mapa{cursor:crosshair; touch-action:manipulation}
@@ -3235,12 +3239,12 @@ function reguaCamFoco(c){var k=c.cartao,b=c.barra,l=c.linhas;
 /* Desenha posições, tamanhos e a leitura (sem recriar elementos: o arrasto mantém a captura do ponteiro). */
 function reguaCamPinta(){var c=reguaCamGet(),L=reguaCamEl('regua-cam');if(!c||!L)return;
   var qd=reguaCamEl('regua-cam-quadro'),pl=reguaCamEl('regua-cam-palco'),lt=reguaCamEl('regua-cam-leit');
-  if(lt)lt.textContent=c.erro?'':(c.vw?reguaCamLeitTxt(c):'Abrindo a câmera…');
+  if(lt){lt.textContent=c.erro?'':(c.vw?reguaCamLeitTxt(c):'Abrindo a câmera…');lt.classList.toggle('dica',!reguaCamLeitura(c));}
   var us=L.querySelector('[data-act="regua-cam"][data-id="usar"]');if(us)us.disabled=!(c.lenMed||c.dMm||reguaCamLeitura(c));
   var nv=reguaCamEl('regua-cam-nivel');if(nv){nv.hidden=c.nivel==null;if(c.nivel){nv.classList.toggle('ok',c.nivel.ok);
     nv.firstChild.style.transform='translate('+_rn(Math.max(-1,Math.min(1,c.nivel.g/10))*12)+'px,'+_rn(Math.max(-1,Math.min(1,c.nivel.b/10))*12)+'px)';}}
   if(!qd||!pl)return;qd.hidden=!c.vw||!!c.erro;if(!c.vw||c.erro)return;
-  var W=Math.min(L.clientWidth,560),Hm=Math.max(240,window.innerHeight*0.58),e=Math.min(W/c.vw,Hm/c.vh),dw=c.vw*e,dh=c.vh*e,a=c.amp||1,fo=reguaCamFoco(c);
+  var W=Math.min(L.clientWidth,560),tp=L.querySelector('.rc-top'),ct=reguaCamEl('regua-cam-ctl'),ih=window.innerHeight,Hm=Math.max(240,Math.min(ih*0.62,ih-(tp?tp.offsetHeight:56)-(ct?ct.offsetHeight:320)-4)),e=Math.min(W/c.vw,Hm/c.vh),dw=c.vw*e,dh=c.vh*e,a=c.amp||1,fo=reguaCamFoco(c);
   qd.style.width=_rn(dw)+'px';qd.style.height=_rn(dh)+'px';pl.style.width=_rn(dw)+'px';pl.style.height=_rn(dh)+'px';
   pl.style.transformOrigin=_rn(fo[0]*e)+'px '+_rn(fo[1]*e)+'px';pl.style.transform=a>1?'scale('+a+')':'';
   var bw=_rn(2/a)+'px',k=c.cartao,kh=k.w*RG_CARTAO.h/RG_CARTAO.w,ke=reguaCamEl('regua-cam-cartao'),len=c.passo==='len';
@@ -3257,14 +3261,14 @@ function reguaCamCtlHtml(c){var B=function(id,t,al,cls){return '<button type="bu
       sem:'Sem câmera disponível: este aparelho ou navegador não dá acesso a uma câmera.'}[c.erro]||'Não foi possível abrir a câmera.';
     return '<p class="rg-nota">'+esc(m)+' Sem câmera, a busca pelo nome da anilha continua valendo.</p><div class="rc-row">'+B('fechar','Fechar',null,'btn primary')+'</div>';}
   var len=c.passo==='len',z=c.temZoom;
-  var txt=len?'Deite o charuto ao lado do cartão, os dois na horizontal. Segure o celular paralelo à mesa, a uns 30 cm, com os dois inteiros na imagem. Ajuste o contorno laranja até cobrir o cartão e leve as pontas da barra às pontas do charuto.'
-    :'Encoste o charuto na borda de cima do cartão. Aproxime até os dois encherem a imagem ('+(z?'uns 20 cm, com o zoom 2×':'uns 15 cm')+'), com o celular paralelo à mesa. Ajuste o contorno do cartão de novo e as duas linhas nas bordas do charuto.';
+  var txt=len?'Charuto e cartão deitados lado a lado; celular paralelo à mesa, a uns 30 cm, com os dois inteiros na imagem. Congele, cubra o cartão com o contorno laranja e leve as pontas da barra às do charuto.'
+    :'Charuto encostado na borda de cima do cartão; celular paralelo à mesa, a '+(z?'uns 20 cm (zoom 2×)':'uns 15 cm')+'. Congele, cubra o cartão de novo e leve as duas linhas às bordas do charuto.';
   return '<p class="rg-nota">'+esc(txt)+'</p><p class="rc-leit" id="regua-cam-leit"></p>'+
     '<div class="rc-row">'+B('congelar',c.ao?'Congelar':'Voltar ao vivo',null,'btn')+B('ampliar',c.amp>1?c.amp+'×':'Ampliar',c.ao?'Ampliar (congele antes)':'Ampliar, agora '+(c.amp||1)+'×','btn')+
       ((c.traseiras||[]).length>1?B('lente','Trocar lente',null,'btn'):'')+'</div>'+
-    '<div class="rc-row"><span class="rc-rot">Cartão</span>'+B('cartao-','−','Diminuir o cartão')+B('cartao+','+','Aumentar o cartão')+'</div>'+
-    (len?'<div class="rc-row"><span class="rc-rot">Comprimento</span>'+B('len-','−','Diminuir 1 mm')+B('len+','+','Aumentar 1 mm')+'</div>'
-       :'<div class="rc-row"><span class="rc-rot">Ring</span>'+B('ring-','−','Diminuir 1 ring')+B('ring+','+','Aumentar 1 ring')+'</div>')+
+    '<div class="rc-ajustes"><div class="rc-aj"><span class="rc-rot">Cartão</span><div>'+B('cartao-','−','Diminuir o cartão')+B('cartao+','+','Aumentar o cartão')+'</div></div>'+
+    (len?'<div class="rc-aj"><span class="rc-rot">Comprimento</span><div>'+B('len-','−','Diminuir 1 mm')+B('len+','+','Aumentar 1 mm')+'</div></div>'
+       :'<div class="rc-aj"><span class="rc-rot">Ring</span><div>'+B('ring-','−','Diminuir 1 ring')+B('ring+','+','Aumentar 1 ring')+'</div></div>')+'</div>'+
     '<div class="rc-row">'+(len?B('proximo','Próximo: ring',null,'btn primary')+B('pular','Pular',null,'btn')
        :B('usar','Usar na régua',null,'btn primary')+B('voltar','Voltar ao comprimento',null,'btn'))+'</div>';}
 /* Redesenha os controles (devolvendo o foco ao mesmo botão) e o gabarito. */

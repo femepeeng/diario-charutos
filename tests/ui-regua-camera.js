@@ -24,7 +24,8 @@
   function enuFalso() { return Promise.resolve([{ kind: 'videoinput', deviceId: 'a', label: 'camera2 0, facing back' },
     { kind: 'videoinput', deviceId: 'b', label: 'camera2 2, facing back' }, { kind: 'audioinput', deviceId: 'm', label: 'mic' }]); }
   md.getUserMedia = gumFalso; md.enumerateDevices = enuFalso;
-  async function abre() { click(act('regua-cam', 'abrir')); await wait(400); }
+  async function abre() { click(act('regua-cam', 'abrir')); await wait(150);
+    for (var i = 0; i < 20 && cam() && !cam().vw && !cam().erro; i++) await wait(100); await wait(50); }
   function cam() { return S.regua && S.regua.cam; }
   try {
     S.regua = null; S.view = 'home'; S.tab = 'inicio'; __t.render(); await wait(100);
@@ -37,9 +38,10 @@
     check('abrir: troca para a traseira principal (camera2 0)', chamadas.some(function (c) { return c.video && c.video.deviceId && c.video.deviceId.exact === 'a'; }));
     check('o vídeo tem as medidas do quadro', cam().vw === 1080 && cam().vh === 1920);
     check('Fechar tem 44 px', alto44(act('regua-cam', 'fechar')));
-    check('sem número antes de mexer no cartão', !/\d+ mm/.test(txt('#regua-cam-leit')) && /cartão/.test(txt('#regua-cam-leit')));
+    check('sem número antes de mexer no cartão (aviso em texto comum)', !/\d+ mm/.test(txt('#regua-cam-leit')) && /cartão/.test(txt('#regua-cam-leit')) && q('#regua-cam-leit').classList.contains('dica'));
+    if (window.innerWidth <= 400 && window.innerHeight >= 740) check('celular de 740 px de altura: a camada cabe sem rolar', L.scrollHeight <= L.clientHeight + 1);
     click(act('regua-cam', 'cartao+')); await wait(40);
-    check('cartão+ marca o cartão como ajustado e a leitura mostra mm', cam().mexeu === true && /\d+ mm/.test(txt('#regua-cam-leit')));
+    check('cartão+ marca o cartão como ajustado e a leitura mostra mm', cam().mexeu === true && /\d+ mm/.test(txt('#regua-cam-leit')) && !q('#regua-cam-leit').classList.contains('dica'));
     var c = cam(), p0 = __t.reguaCamPara(c.cartao.x, c.cartao.y), rc = q('[data-cam-drag="cartao"]').getBoundingClientRect();
     check('o canto do cartão na tela casa com a conversão do vídeo', Math.abs(p0.left - rc.left) <= 1 && Math.abs(p0.top - rc.top) <= 1);
     click(act('regua-cam', 'congelar')); await wait(60);
