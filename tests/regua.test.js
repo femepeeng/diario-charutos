@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['RG_CARTAO','RG_CAM_TAN','reguaCamFocalPx','reguaCamDistMm','reguaCamRingMm','reguaCamLenMm','reguaCamLinhasPx','reguaRingDoMm','reguaPxMmValido','reguaPxMmDaLargura','reguaCirculoPx','reguaBuscaRes','REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','reguaIndiceNomes','normName','vitolaClass','parseVitola'];
+const NOMES = ['RG_CARTAO','RG_CAM_TAN','reguaCamFocalPx','reguaCamDistMm','reguaCamRingMm','reguaCamLenMm','reguaCamLinhasPx','reguaRingDoMm','reguaBuscaRes','REGUA_LIM','REGUA_VITOLAS','REGUA_TIPICAS','REGUA_ZONAS_DEF','REGUA_MAPA','mmDoRing','polegadasTexto','reguaLimita','reguaZonas','reguaSilhuetaSvg','reguaCorteSvg','reguaMapaSvg','reguaMapaPonto','reguaPerto','reguaMedidaIcone','reguaIndiceNomes','normName','vitolaClass','parseVitola'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('regua')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -306,29 +306,6 @@ test('SVGs com len/ring não numéricos não imprimem NaN nem undefined', () => 
 test('RG_CARTAO: cartão ISO/IEC 7810 ID-1, 85,60 x 53,98 mm, cantos de 3,18 mm', () => {
   need('RG_CARTAO');
   eq(X.RG_CARTAO, {w:85.6, h:53.98, raio:3.18});
-});
-
-test('reguaPxMmValido: só número de 2,5 a 9', () => {
-  need('reguaPxMmValido');
-  const f = X.reguaPxMmValido;
-  [2.5, 3.78, 6.04, 9, '5.5'].forEach(v => assert.strictEqual(f(v), true, String(v)));
-  [2.49, 9.01, 0, -4, NaN, Infinity, null, undefined, '', 'abc', {}].forEach(v => assert.strictEqual(f(v), false, String(v)));
-});
-
-test('reguaPxMmDaLargura: largura do lado curto (53,98 mm) em px dividida por 53,98', () => {
-  need('reguaPxMmDaLargura');
-  assert.strictEqual(X.reguaPxMmDaLargura(53.98), 1);
-  assert.strictEqual(Math.round(X.reguaPxMmDaLargura(326) * 1000) / 1000, 6.039);
-  assert.ok(!isFinite(X.reguaPxMmDaLargura('x')));
-});
-
-test('reguaCirculoPx: diâmetro do ring em px, arredondado a 0,1', () => {
-  need('reguaCirculoPx');
-  assert.strictEqual(X.reguaCirculoPx(50, 6), 119.1);   // 19,84375 mm x 6
-  assert.strictEqual(X.reguaCirculoPx(64, 5), 127);     // 25,4 mm x 5
-  assert.strictEqual(X.reguaCirculoPx(26, 2.5), 25.8);  // 10,31875 mm x 2,5
-  assert.strictEqual(X.reguaCirculoPx(50, 'x'), null, 'sem calibração válida não há círculo');
-  assert.strictEqual(X.reguaCirculoPx(50, 12), null, 'calibração fora da faixa');
 });
 
 const fk = (name, p, id) => ({it: {id: id || name, name, p}, a: {}});

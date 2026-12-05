@@ -214,15 +214,6 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rg-formula{font-family:var(--f-mono); font-size:13px; color:var(--sand); margin:4px 0}
 .rg-busca{margin-top:10px}
 .rg-acoes{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
-.rg-cal-box{margin:12px 0 0}
-.rg-cal-cartao{box-sizing:border-box; border:2px solid var(--ember); border-bottom:0}
-.rg-med-box{display:flex; align-items:center; justify-content:center; margin-top:10px}
-.rg-med-circ{flex:none; position:relative; box-sizing:border-box; border-radius:50%; border:2px solid var(--ember)}
-.rg-med-circ::before, .rg-med-circ::after{content:""; position:absolute; background:var(--muted); opacity:.6}
-.rg-med-circ::before{left:50%; top:25%; bottom:25%; width:1px; transform:translateX(-50%)}
-.rg-med-circ::after{top:50%; left:25%; right:25%; height:1px; transform:translateY(-50%)}
-.rg-med-t{text-align:center; font-family:var(--f-mono); font-size:15px; margin:6px 0 0}
-.rg-med-row{justify-content:center; gap:16px; margin-top:8px}
 #regua-mapa{cursor:crosshair; touch-action:manipulation}
 .efc .ficha p{margin:0; font-size:14px}
 .efa{gap:8px}
@@ -1843,10 +1834,6 @@ function reguaMedidaIcone(c,itens){c=c||{};
 /* Medir o seu charuto (2.25.0). Cartão de tamanho padrão ISO/IEC 7810 ID-1 (crédito, débito, identidade nova): 85,60 x 53,98 mm, cantos de raio 3,18 mm.
    A calibração da tela mede o lado curto (53,98 mm) em px; px/mm vale de 2,5 a 9 (fora disso, é como não ter calibração). */
 var RG_CARTAO={w:85.6,h:53.98,raio:3.18};
-function reguaPxMmValido(v){if(v===null||v===undefined||v===''||typeof v==='boolean')return false;v=+v;return isFinite(v)&&v>=2.5&&v<=9;}
-function reguaPxMmDaLargura(px){return +px/RG_CARTAO.h;}
-/* Diâmetro do círculo do ring em px de CSS, a 0,1 px; null sem calibração válida. */
-function reguaCirculoPx(ring,pxmm){if(!reguaPxMmValido(pxmm))return null;return Math.round(mmDoRing(+ring)*(+pxmm)*10)/10;}
 /* Busca pelo nome da anilha: lista = saída do estudoFiltra ({it}). 'curta' com menos de 2 letras, 'nada' sem resultado, 'sem' quando nenhum tem bitola, senão 'ok'
    com até max itens com bitola (6 por padrão), em ordem de nome sem acento; total = quantos têm bitola, sem = quantos não têm. */
 function reguaBuscaRes(lista,q,max){max=max>0?max:6;if(normName(q).length<2)return {estado:'curta',itens:[],sem:0,total:0};
@@ -2716,7 +2703,7 @@ function render(){
   if(state.view==='regua'){var ar=document.activeElement,rsel=ar&&app.contains(ar)?reguaFocoSel(ar):null,rfo=document.getElementById('regua-vitolas'),rsl=rfo?rfo.scrollLeft:0;
     var rqs=rsel==='#regua-busca'?[ar.selectionStart,ar.selectionEnd]:null;
     app.innerHTML=viewRegua();var rfn=document.getElementById('regua-vitolas');if(rfn&&rsl)rfn.scrollLeft=rsl;
-    var rf=rsel?app.querySelector(rsel):null;if(rf){rf.focus({preventScroll:true});if(rqs)try{rf.setSelectionRange(rqs[0],rqs[1]);}catch(e){}}reguaDica();if(state.regua&&state.regua.tela==='calib')reguaCalAtualiza(state.regua);return;}
+    var rf=rsel?app.querySelector(rsel):null;if(rf){rf.focus({preventScroll:true});if(rqs)try{rf.setSelectionRange(rqs[0],rqs[1]);}catch(e){}}reguaDica();return;}
   /* Campos que sobrevivem ao redesenho (sincronização, atualização do clube): foco, cursor e seleção voltam ao lugar.
      cesta-texto é o texto do pedido selecionado para copiar à mão quando a cópia falha. */
   var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
@@ -3106,7 +3093,7 @@ function reguaGet(){return state.regua||(state.regua={len:124,ring:50,forma:'par
 function qaAll(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
 /* Seletor do controle da régua que tinha o foco, para o render() devolvê-lo; null se o foco estava em outro lugar.
    O chip de forma dos controles e o botão de Formatos do quadro têm o mesmo data-act e data-v: o contêiner (.rg-chips ou #regua-formas) separa os dois. */
-function reguaFocoSel(el){if(el.id==='regua-len'||el.id==='regua-ring'||el.id==='regua-vitolas'||el.id==='regua-busca'||el.id==='regua-cal')return '#'+el.id;
+function reguaFocoSel(el){if(el.id==='regua-len'||el.id==='regua-ring'||el.id==='regua-vitolas'||el.id==='regua-busca')return '#'+el.id;
   var a=el.tagName==='BUTTON'?el.getAttribute('data-act'):null;if(!a||a.indexOf('regua-')!==0)return null;
   var box=el.closest('#regua-formas')?'#regua-formas ':el.closest('.rg-chips')?'.rg-chips ':'';
   return box+'button[data-act="'+a+'"]'+['data-id','data-v','data-i'].map(function(k){return el.hasAttribute(k)?'['+k+'="'+CSS.escape(el.getAttribute(k))+'"]':'';}).join('');}
@@ -3143,7 +3130,7 @@ function reguaFormatosHtml(r){return RG_QUADRO_FORMAS.map(function(f){
 function reguaDica(){var f=document.getElementById('regua-vitolas'),d=document.getElementById('regua-dica');if(!f||!d)return;
   d.hidden=!(f.scrollWidth>f.clientWidth+1&&f.scrollLeft+f.clientWidth<f.scrollWidth-4);}
 document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='regua-vitolas')reguaDica();},true);
-window.addEventListener('resize',function(){reguaDica();if(state.regua&&state.regua.tela==='calib')reguaCalAtualiza(state.regua);});
+window.addEventListener('resize',reguaDica);
 function reguaFormasHtml(r){return RG_FORMAS.map(function(f){return '<button type="button" class="rg-chip" data-act="regua-forma" data-v="'+f[0]+'" aria-pressed="'+(r.forma===f[0])+'">'+esc(f[1])+'<small>'+esc(f[2])+'</small></button>';}).join('');}
 /* Texto do valor ao lado do controle e aria-valuetext: usados ao desenhar (reguaCtlHtml) e ao redesenhar as partes (reguaAtualiza). */
 function reguaCtlTxt(k,r){return k==='len'?{t:r.len+' mm · '+polegadasTexto(r.len),v:r.len+' milímetros'}:{t:r.ring+' · '+fmt1(mmDoRing(r.ring))+' mm',v:'ring '+r.ring};}
@@ -3161,32 +3148,14 @@ function reguaAtualiza(){var r=state.regua,g=function(i){return document.getElem
     t.textContent=tx.t;inp.setAttribute('aria-valuetext',tx.v);});
   qaAll('[data-act="regua-forma"]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-v')===r.forma));});
   qaAll('[data-act="regua-vitola"]').forEach(function(b){var v=REGUA_VITOLAS[+b.getAttribute('data-i')];b.setAttribute('aria-pressed',String(v[2]===r.len&&v[3]===r.ring&&v[4]===r.forma));});
-  var fo=g('regua-fonte');if(fo){fo.hidden=!reguaFonteOk(r);fo.textContent=reguaFonteTxt(r);}
-  var ci=g('regua-circ'),pxA=reguaPxMmSalvo();if(ci&&pxA){var dA=reguaCirculoPx(r.ring,pxA);ci.style.width=dA+'px';ci.style.height=dA+'px';g('regua-circ-t').textContent=reguaCircTxt(r);}}
-/* Medir o seu charuto (2.25.0): busca pelo nome da anilha e medidor de ring na tela. A calibração (px por mm de CSS, medida com um cartão) fica em
-   localStorage diario-regua-pxmm, só neste aparelho (fora do backup e do clube). Estado na memória: state.regua.busca, .origem {nome,len,ring}, .tela (null|'calib'|'medir') e .cal (largura em px). */
-var RG_PXMM_KEY='diario-regua-pxmm',RG_CAL_MIN=135,RG_CAL_MAX=485;
-function reguaPxMmSalvo(){var v=ls(RG_PXMM_KEY);return reguaPxMmValido(v)?+v:null;}
-/* Largura inicial do cartão: a calibração salva ou um palpite (tela de toque ~5,8 px/mm; computador 96 dpi = 3,78). */
-function reguaCalInicial(){var p=reguaPxMmSalvo();if(!p)p=window.matchMedia&&window.matchMedia('(pointer: coarse)').matches?5.8:3.78;
-  return reguaCalLimita(p*RG_CARTAO.h);}
-/* O cartão fica a 6 px da borda esquerda da tela, então a largura máxima é a da tela menos 12 px (e nunca passa de 485). */
-function reguaCalMax(){var vw=document.documentElement.clientWidth||window.innerWidth||0;return Math.max(RG_CAL_MIN,Math.min(RG_CAL_MAX,Math.floor(vw-12)));}
-function reguaCalLimita(w){w=Math.round(+w);return Math.min(Math.max(isFinite(w)?w:RG_CAL_MIN,RG_CAL_MIN),reguaCalMax());}
-function reguaCalTxt(w){return w+' px · '+numStr(String(Math.round(reguaPxMmDaLargura(w)*100)/100))+' px por mm';}
-/* Só a faixa de cima do cartão em pé (25 mm na escala), com os dois cantos de cima arredondados: cabe na tela e deixa os controles à vista. */
-function reguaCalEstilo(w){var rr=_rn(w*RG_CARTAO.raio/RG_CARTAO.h);return 'width:'+w+'px;height:'+_rn(w*25/RG_CARTAO.h)+'px;border-radius:'+rr+'px '+rr+'px 0 0';}
-/* Redesenha o cartão, limita a largura à tela e encosta o cartão a 6 px da borda esquerda da tela (o painel tem margem e borda). */
-function reguaCalAtualiza(r){var c=document.getElementById('regua-cal-cartao'),i=document.getElementById('regua-cal'),t=document.getElementById('regua-cal-t'),b=c&&c.parentNode;if(!c||!i||!b)return;
-  var w=r.cal=reguaCalLimita(r.cal||reguaCalInicial()),mx=String(reguaCalMax());if(i.max!==mx)i.max=mx;
-  c.setAttribute('style',reguaCalEstilo(w));c.style.marginLeft=_rn(6-b.getBoundingClientRect().left)+'px';
-  if(i.value!==String(w))i.value=w;i.setAttribute('aria-valuetext',reguaCalTxt(w));if(t)t.textContent=reguaCalTxt(w);}
-function reguaCircTxt(r){return 'Ring '+r.ring+' = '+fmt1(mmDoRing(r.ring))+' mm';}
+  var fo=g('regua-fonte');if(fo){fo.hidden=!reguaFonteOk(r);fo.textContent=reguaFonteTxt(r);}}
+/* Medir o seu charuto (2.25.0; câmera desde a 2.26.0): busca pelo nome da anilha e gabarito pela câmera. Estado na memória: state.regua.busca,
+   .origem {nome,len,ring,cam} e .cam (a camada da câmera). */
 /* A busca usa a base inteira do Catálogo de estudo (sem o filtro de linha) e a mesma consulta (apelidos de marca, sem acento). */
 function reguaBuscaBase(){estudoBaseGet();return estudoBase;}
 function reguaBuscaHtml(r){var qv=r.busca||'',res=reguaBuscaRes(normName(qv).length<2?[]:estudoFiltra(reguaBuscaBase(),{},qv),qv,6);
   if(res.estado==='curta')return '<p class="rg-nota">Digite pelo menos 2 letras do nome que está na anilha.</p>';
-  if(res.estado==='nada')return '<p class="rg-nota">Nenhum charuto do catálogo com esse nome. Sem anilha, ou fora do catálogo? Meça o ring na tela, logo abaixo.</p>';
+  if(res.estado==='nada')return '<p class="rg-nota">Nenhum charuto do catálogo com esse nome. Sem anilha, ou fora do catálogo? Meça pela câmera, logo abaixo.</p>';
   if(res.estado==='sem')return '<p class="rg-nota">'+(res.sem===1?'1 charuto do catálogo tem esse nome, mas sem bitola registrada.':res.sem+' charutos do catálogo têm esse nome, mas sem bitola registrada.')+'</p>';
   return '<ul class="rg-lista">'+res.itens.map(function(it){return '<li><button type="button" class="rg-lin" data-act="regua-busca-item" data-id="'+esc(it.id)+'"><span>'+esc(it.name)+(it.fig?' (figurado)':'')+'</span><span>'+esc(it.p.len+' mm · ring '+it.p.ring)+'</span></button></li>';}).join('')+'</ul>'+
     (res.total>res.itens.length?'<p class="rg-nota">Mostrando '+res.itens.length+' de '+res.total+'. Escreva mais do nome para achar o seu.</p>':'')+
@@ -3194,27 +3163,9 @@ function reguaBuscaHtml(r){var qv=r.busca||'',res=reguaBuscaRes(normName(qv).len
 /* A nota da origem só vale enquanto a medida da régua for a do item escolhido. */
 function reguaFonteOk(r){var o=r.origem;return !!o&&o.len===r.len&&o.ring===r.ring;}
 function reguaFonteTxt(r){return reguaFonteOk(r)?'Bitola do catálogo: '+r.origem.nome+'.':'';}
-function reguaTelaHtml(r){var px=reguaPxMmSalvo();
-  if(r.tela==='calib'){var w=r.cal||reguaCalInicial();
-    return '<p class="rg-nota">Encoste na tela um cartão de banco (crédito ou débito, 85,60 x 53,98 mm), em pé: o canto de cima à esquerda do cartão no canto do desenho e a borda de cima do cartão na linha de cima. '+
-      'Ajuste a largura até a borda da direita do desenho coincidir com a borda da direita do cartão.</p>'+
-      '<div class="rg-cal-box"><div class="rg-cal-cartao" id="regua-cal-cartao" style="'+reguaCalEstilo(w)+'"></div></div>'+
-      '<div class="rg-ctl"><label for="regua-cal">Largura <em id="regua-cal-t">'+esc(reguaCalTxt(w))+'</em></label><div class="rg-row">'+
-      '<button type="button" class="rg-b" data-act="regua-cal" data-id="-1" aria-label="Diminuir 1 px">−</button>'+
-      '<input type="range" id="regua-cal" data-regua-cal="1" min="'+RG_CAL_MIN+'" max="'+reguaCalMax()+'" step="1" value="'+w+'" aria-valuetext="'+esc(reguaCalTxt(w))+'">'+
-      '<button type="button" class="rg-b" data-act="regua-cal" data-id="1" aria-label="Aumentar 1 px">+</button></div></div>'+
-      '<div class="rg-acoes"><button type="button" class="btn primary" data-act="regua-tela" data-id="salvar">Salvar</button><button type="button" class="btn" data-act="regua-tela" data-id="cancelar">Cancelar</button></div>'+
-      '<p class="rg-nota">A calibração fica só neste aparelho. Se mudar o zoom do navegador, calibre de novo.</p>';}
-  if(r.tela==='medir'&&px){var d=reguaCirculoPx(r.ring,px),hb=Math.ceil(reguaCirculoPx(REGUA_LIM.ringMax,px))+16;
-    return '<p class="rg-nota">Encoste o pé do charuto de leve no círculo, sem apertar a tela, e ajuste o ring até a borda de fora do círculo coincidir com a borda do pé. O ring da régua muda junto.</p>'+
-      '<div class="rg-med-box" style="height:'+hb+'px"><div class="rg-med-circ" id="regua-circ" style="width:'+d+'px;height:'+d+'px" aria-hidden="true"></div></div>'+
-      '<p class="rg-med-t" id="regua-circ-t" aria-live="polite">'+esc(reguaCircTxt(r))+'</p>'+
-      '<div class="rg-row rg-med-row"><button type="button" class="rg-b" data-act="regua-tela-passo" data-id="-1" aria-label="Diminuir 1 ring">−</button>'+
-      '<button type="button" class="rg-b" data-act="regua-tela-passo" data-id="1" aria-label="Aumentar 1 ring">+</button></div>'+
-      '<p class="rg-nota">Na Pirâmide e no Belicoso, o pé é a parte mais grossa e vale a medida. No Perfecto o pé é fino e o ring é o do meio: assim não dá para medir. O comprimento não cabe na tela; use uma régua.</p>'+
-      '<div class="rg-acoes"><button type="button" class="btn primary" data-act="regua-tela" data-id="pronto">Pronto</button><button type="button" class="btn" data-act="regua-tela" data-id="recalibrar">Recalibrar</button></div>';}
-  return '<p class="rg-nota">Meça o ring encostando o pé do charuto num círculo em tamanho real na tela. A tela é calibrada uma vez, com um cartão.</p>'+
-    '<button type="button" class="btn" data-act="regua-tela" data-id="abrir">Medir o ring na tela</button>';}
+function reguaTelaHtml(r){
+  return '<p class="rg-nota">Meça o comprimento e o ring pela câmera traseira, com um cartão de banco ao lado do charuto.</p>'+
+    '<button type="button" class="btn" data-act="regua-cam" data-id="abrir">Medir com a câmera</button>';}
 function reguaMedirHtml(r){
   return '<section class="rg-panel" id="regua-medir" aria-label="Medir o seu charuto"><h2>Medir o seu charuto</h2>'+
     '<h3 class="rg-sub">Tem a anilha?</h3><p class="rg-nota">A bitola provavelmente já está no catálogo. Busque pelo nome e toque para trazer a medida à régua.</p>'+
@@ -3861,22 +3812,6 @@ document.addEventListener('click',function(ev){
       rBi.real=nBi.limitado?{len:Math.round(iBi.p.len),ring:Math.round(iBi.p.ring)}:null;rBi.origem={nome:iBi.name,len:nBi.len,ring:nBi.ring};reguaAtualiza();
       var sBi=document.getElementById('regua-sil'),rmBi=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(sBi&&sBi.scrollIntoView)sBi.scrollIntoView({behavior:rmBi?'auto':'smooth',block:'center'});break;}
-    case 'regua-tela': {var rT=state.regua;if(!rT)break;var pxT=reguaPxMmSalvo(),fT;
-      if(id==='abrir'){rT.tela=pxT?'medir':'calib';rT.cal=reguaCalInicial();}
-      else if(id==='recalibrar'){rT.tela='calib';rT.cal=reguaCalInicial();}
-      else if(id==='cancelar')rT.tela=pxT?'medir':null;
-      else if(id==='salvar'){var vS=reguaPxMmDaLargura(rT.cal||reguaCalInicial());if(!reguaPxMmValido(vS))break;ls(RG_PXMM_KEY,String(Math.round(vS*10000)/10000));rT.tela='medir';}
-      else if(id==='pronto')rT.tela=null;
-      else break;
-      var bxT=document.getElementById('regua-tela');if(!bxT)break;bxT.innerHTML=reguaTelaHtml(rT);if(rT.tela==='calib')reguaCalAtualiza(rT);
-      /* O botão tocado sumiu: o foco vai para o controle principal do que abriu. */
-      fT=rT.tela==='calib'?'#regua-cal':rT.tela==='medir'?'[data-act="regua-tela-passo"][data-id="1"]':'[data-act="regua-tela"][data-id="abrir"]';
-      var eT=bxT.querySelector(fT);if(eT)eT.focus({preventScroll:true});
-      if(id==='pronto'){var sT=document.getElementById('regua-sil'),rmT=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;if(sT&&sT.scrollIntoView)sT.scrollIntoView({behavior:rmT?'auto':'smooth',block:'center'});}
-      else bxT.scrollIntoView&&bxT.scrollIntoView({block:'nearest'});
-      break;}
-    case 'regua-cal': {var rC=state.regua;if(!rC)break;rC.cal=reguaCalLimita((rC.cal||reguaCalInicial())+(+id||0));reguaCalAtualiza(rC);break;}
-    case 'regua-tela-passo': {var rTp=state.regua;if(!rTp)break;var nTp=reguaLimita(rTp.len,rTp.ring+(+id||0));if(nTp.ring!==rTp.ring){rTp.ring=nTp.ring;rTp.real=null;}reguaAtualiza();break;}
     case 'regua-forma': {var rFo=state.regua;if(!rFo||!RG_NOTA_FORMA[b.getAttribute('data-v')])break;rFo.forma=b.getAttribute('data-v');reguaAtualiza();break;}
     case 'regua-vitola': {var rVi=state.regua,vVi=REGUA_VITOLAS[+b.getAttribute('data-i')];if(!rVi||!vVi)break;rVi.len=vVi[2];rVi.ring=vVi[3];rVi.forma=vVi[4];rVi.real=null;reguaAtualiza();
       /* o foco fica no cartão; só a rolagem leva a silhueta do topo à vista (sem animação se o sistema pede menos movimento) */
@@ -4082,10 +4017,9 @@ document.addEventListener('input',function(ev){var el=ev.target;if(!el||!el.hasA
 /* Régua de bitola: o controle deslizante e o toque no mapa mudam a medida e redesenham só as partes da régua, sem render() (o controle não perde o foco nem o arraste). */
 document.addEventListener('input',function(ev){var el=ev.target,k=el&&el.getAttribute&&el.getAttribute('data-regua'),r=state.regua;if(!k||!r||state.view!=='regua')return;
   var n=reguaLimita(k==='len'?el.value:r.len,k==='ring'?el.value:r.ring);r.len=n.len;r.ring=n.ring;r.real=null;reguaAtualiza();});
-/* Medir o seu charuto: a busca troca só a lista, e o deslizante da calibração só o cartão, sem render() (o campo não perde o foco). */
+/* Medir o seu charuto: a busca troca só a lista, sem render() (o campo não perde o foco). */
 document.addEventListener('input',function(ev){var el=ev.target,r=state.regua;if(!el||!r||state.view!=='regua')return;
-  if(el.id==='regua-busca'){r.busca=el.value;var o=document.getElementById('regua-busca-res');if(o)o.innerHTML=reguaBuscaHtml(r);}
-  else if(el.id==='regua-cal'){r.cal=reguaCalLimita(el.value);reguaCalAtualiza(r);}});
+  if(el.id==='regua-busca'){r.busca=el.value;var o=document.getElementById('regua-busca-res');if(o)o.innerHTML=reguaBuscaHtml(r);}});
 document.addEventListener('click',function(ev){var m=ev.target&&ev.target.closest?ev.target.closest('#regua-mapa'):null,r=state.regua;if(!m||!r||state.view!=='regua')return;
   var svg=m.querySelector('svg'),ctm=svg&&svg.getScreenCTM&&svg.getScreenCTM();if(!ctm)return;
   var pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;var p=pt.matrixTransform(ctm.inverse()),med=reguaMapaPonto(p.x,p.y);
@@ -4147,6 +4081,8 @@ function init(){
   render();aoVivoTimer=setInterval(aoVivoTick,15000);
   openDB().then(function(d){idb=d;return loadAll();}).catch(function(){state.dbError=true;state.loaded=true;}).then(function(){render();cloudInit();});
   try{if(navigator.storage&&navigator.storage.persisted){navigator.storage.persisted().then(function(p){busy.persisted=p;if(!p&&navigator.storage.persist)return navigator.storage.persist().then(function(v){busy.persisted=v;});}).then(function(){if(state.tab==='conta'&&state.view==='home')render();}).catch(function(){});}}catch(e){}
+  /* 2.26.0: o medidor na tela saiu; apaga a calibração que ele guardava. */
+  try{localStorage.removeItem('diario-regua-pxmm');}catch(e){}
   if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(function(){});}
   /* Os rótulos da roda são medidos com a fonte do app: mede de novo quando as fontes terminam de carregar. */
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){if(state.view==='session')rodaFit();});
