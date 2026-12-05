@@ -34,7 +34,7 @@
     await abre();
     var L = q('#regua-cam');
     check('abrir: camada visível, #app inerte, passo comprimento', !!L && !L.hidden && L.innerHTML.length > 0 && document.getElementById('app').inert === true && cam() && cam().passo === 'len');
-    check('abrir: getUserMedia pediu a câmera traseira', !!chamadas[0] && chamadas[0].video && chamadas[0].video.facingMode === 'environment');
+    check('abrir: getUserMedia pediu a câmera traseira', !!chamadas[0] && chamadas[0].video && chamadas[0].video.facingMode === 'environment' && chamadas[0].video.zoom === true);
     check('abrir: troca para a traseira principal (camera2 0)', chamadas.some(function (c) { return c.video && c.video.deviceId && c.video.deviceId.exact === 'a'; }));
     check('o vídeo tem as medidas do quadro', cam().vw === 1080 && cam().vh === 1920);
     check('Fechar tem 44 px', alto44(act('regua-cam', 'fechar')));
@@ -52,6 +52,12 @@
     check('Ampliar 2×: o cartão continua sobre o mesmo ponto do quadro', c.amp === 2 && Math.abs(p0.left - rc.left) <= 1.5 && Math.abs(p0.top - rc.top) <= 1.5);
     click(act('regua-cam', 'congelar')); await wait(60);
     check('Voltar ao vivo: vídeo de volta e ampliação desfeita', cam().ao === true && !q('#regua-cam-video').hidden && cam().amp === 1);
+    click(act('regua-cam', 'ampliar')); await wait(60);
+    check('Ampliar ao vivo congela e amplia 2×', cam().ao === false && cam().amp === 2 && !q('#regua-cam-canvas').hidden);
+    click(act('regua-cam', 'congelar')); await wait(60);
+    q('#regua-cam-leit').textContent = 'X'; var evo = new Event('deviceorientation'); evo.beta = 1; evo.gamma = -1; window.dispatchEvent(evo); await wait(60);
+    check('nível: só o indicador muda, sem redesenhar a leitura', !q('#regua-cam-nivel').hidden && q('#regua-cam-nivel').classList.contains('ok') && txt('#regua-cam-leit') === 'X');
+    __t.reguaCamDesenha();
     c = cam(); c.cartao.w = 428; c.barra.x1 = 100; c.barra.x2 = 100 + 776.71; __t.reguaCamDesenha(); await wait(30);
     check('cartão de 428 px e barra de 776,71 px com ring 50 na régua: 150 mm', /150 mm/.test(txt('#regua-cam-leit')));
     click(act('regua-cam', 'len+')); await wait(30);
@@ -81,6 +87,19 @@
     click(act('regua-cam', 'cartao+')); await wait(30);
     c = cam(); c.cartao.w = 856; c.linhas.gap = 213.09; __t.reguaCamDesenha(); click(act('regua-cam', 'usar')); await wait(120);
     check('Pular o comprimento: só o ring muda', S.regua.len === 140 && S.regua.ring === 50);
+    check('Pular: a nota fala só do ring medido', /Ring medido pela câmera: 50/.test(txt('#regua-fonte')) && !/140/.test(txt('#regua-fonte')));
+
+    S.regua.len = 124; S.regua.ring = 44; __t.rerender(); await wait(40);
+    await abre(); click(act('regua-cam', 'cartao+')); await wait(30);
+    c = cam(); c.cartao.w = 428; c.barra.x1 = 100; c.barra.x2 = 100 + 776.71; __t.reguaCamDesenha();
+    click(act('regua-cam', 'proximo')); await wait(150); click(act('regua-cam', 'cartao+')); await wait(30);
+    c = cam(); c.cartao.w = 856; c.linhas.gap = 213.09; __t.reguaCamDesenha();
+    click(act('regua-cam', 'voltar')); await wait(150);
+    check('Voltar ao comprimento: mostra o comprimento já medido', cam().passo === 'len' && /Comprimento medido: 150 mm/.test(txt('#regua-cam-leit')));
+    click(act('regua-cam', 'proximo')); await wait(150);
+    check('de volta ao ring: o ring medido continua guardado', /Ring medido: 50/.test(txt('#regua-cam-leit')));
+    click(act('regua-cam', 'usar')); await wait(120);
+    check('Voltar e Próximo sem medir de novo: a régua leva 150 mm e ring 50', S.regua.len === 150 && S.regua.ring === 50);
 
     await abre(); st = __t.reguaCamStream();
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'hidden'; } });
@@ -94,7 +113,22 @@
 
     await abre(); cam().mexeu = true; cv.width = 1920; cv.height = 1080; pinta(); await wait(700);
     check('vídeo mudou de proporção: gabarito volta ao padrão', cam().vw === 1920 && cam().vh === 1080 && cam().mexeu === false);
+    click(act('regua-cam', 'proximo')); await wait(150); var kk = cam().cartao;
+    check('paisagem: o cartão do passo do ring cabe no quadro', kk.y >= 0 && kk.y + kk.w * 53.98 / 85.6 <= cam().vh && kk.x >= 0 && kk.x + kk.w <= cam().vw);
     click(act('regua-cam', 'fechar')); await wait(60); cv.width = 1080; cv.height = 1920;
+
+    var emitidos = [], vivos = function () { return emitidos.filter(function (st) { return st.getTracks().some(function (t) { return t.readyState === 'live'; }); }).length; };
+    md.getUserMedia = function (cn) { chamadas.push(cn); if (vivos()) { var e = new Error('ocupada'); e.name = 'NotReadableError'; return Promise.reject(e); }
+      var st2 = cv.captureStream(10); emitidos.push(st2); return Promise.resolve(st2); };
+    await abre(); await wait(400);
+    check('Android que não abre duas câmeras: troca para a principal sem erro', !cam().erro && cam().lente === 'a' && vivos() === 1);
+    click(act('regua-cam', 'lente')); await wait(600);
+    check('Trocar lente: a outra traseira, sem erro e com uma câmera só', !cam().erro && cam().lente === 'b' && vivos() === 1);
+    var gumOk = md.getUserMedia; md.getUserMedia = function (cn) { if (cn.video.deviceId) { chamadas.push(cn); var e = new Error('x'); e.name = 'OverconstrainedError'; return Promise.reject(e); } return gumOk(cn); };
+    click(act('regua-cam', 'lente')); await wait(600);
+    check('troca que falha: volta à traseira padrão, sem erro', !cam().erro && vivos() === 1 && !!chamadas[chamadas.length - 1].video.facingMode);
+    click(act('regua-cam', 'fechar')); await wait(40);
+    check('fechar: nenhuma câmera ligada', vivos() === 0);
 
     md.getUserMedia = function () { var e = new Error('negado'); e.name = 'NotAllowedError'; return Promise.reject(e); };
     await abre();

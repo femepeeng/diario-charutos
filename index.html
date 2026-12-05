@@ -3196,7 +3196,9 @@ function reguaBuscaHtml(r){var qv=r.busca||'',res=reguaBuscaRes(normName(qv).len
     (res.sem?'<p class="rg-nota">'+(res.sem===1?'1 outro, sem bitola no catálogo, ficou de fora.':res.sem+' outros, sem bitola no catálogo, ficaram de fora.')+'</p>':'');}
 /* A nota da origem só vale enquanto a medida da régua for a do item escolhido. */
 function reguaFonteOk(r){var o=r.origem;return !!o&&o.len===r.len&&o.ring===r.ring;}
-function reguaFonteTxt(r){if(!reguaFonteOk(r))return '';return r.origem.cam?'Medida pela câmera: '+r.len+' mm x ring '+r.ring+' (estimativa).':'Bitola do catálogo: '+r.origem.nome+'.';}
+function reguaFonteTxt(r){if(!reguaFonteOk(r))return '';var o=r.origem;if(!o.cam)return 'Bitola do catálogo: '+o.nome+'.';
+  if(o.camLen===false)return 'Ring medido pela câmera: '+r.ring+' (estimativa).';if(o.camRing===false)return 'Comprimento medido pela câmera: '+r.len+' mm (estimativa).';
+  return 'Medida pela câmera: '+r.len+' mm x ring '+r.ring+' (estimativa).';}
 function reguaTelaHtml(r){
   return '<p class="rg-nota">Meça o comprimento e o ring pela câmera traseira, com um cartão de banco ao lado do charuto.</p>'+
     '<button type="button" class="btn" data-act="regua-cam" data-id="abrir">Medir com a câmera</button>';}
@@ -3210,21 +3212,24 @@ function reguaMedirHtml(r){
 /* ---------- Gabarito pela câmera (2.26.0): camada #regua-cam, fora do #app (que fica inert). O gabarito guarda tudo em px do vídeo
    (state.regua.cam); a tela só converte (escala e e ampliação amp). O stream fica em reguaCamS, nunca no state, e é parado ao fechar,
    ao sair da Régua (render) e com a página oculta. A imagem nunca é gravada nem enviada. ---------- */
-var reguaCamS=null,reguaCamArr=null,reguaCamOri=null;
+var reguaCamS=null,reguaCamArr=null,reguaCamOri=null,reguaCamGen=0;
 function reguaCamGet(){return state.regua&&state.regua.cam||null;}
 function reguaCamEl(id){return document.getElementById(id);}
 function reguaCamParaTrilhas(){if(reguaCamS){reguaCamS.getTracks().forEach(function(t){try{t.stop();}catch(e){}});reguaCamS=null;}
   var v=reguaCamEl('regua-cam-video');if(v){try{v.srcObject=null;}catch(e){}}}
 /* Gabarito padrão do passo (px do vídeo). */
-function reguaCamPadrao(c){var vw=c.vw,vh=c.vh,w=(c.passo==='ring'?0.55:0.30)*vw;
-  c.cartao={x:(vw-w)/2,y:vh*(c.passo==='ring'?0.55:0.62),w:w};
+function reguaCamPadrao(c){var vw=c.vw,vh=c.vh,w=Math.min((c.passo==='ring'?0.55:0.30)*vw,vh*0.4*RG_CARTAO.w/RG_CARTAO.h),kh=w*RG_CARTAO.h/RG_CARTAO.w;
+  c.cartao={x:(vw-w)/2,y:Math.min(vh*(c.passo==='ring'?0.55:0.62),vh*0.95-kh),w:w};
   c.barra={x1:vw*0.1,x2:vw*0.9,y:vh*0.38};c.linhas={y:vh*0.3,gap:vw*0.12};c.mexeu=false;c.amp=1;c.foco='cartao';}
 function reguaCamF(c){return reguaCamFocalPx(c.vw,c.vh,c.zoom||1);}
 /* Medida do passo atual, ou null antes de mexer no cartão. */
 function reguaCamLeitura(c){if(!c||!c.vw||!c.mexeu)return null;var f=reguaCamF(c),cw=c.cartao.w;
   if(c.passo==='len'){var d=c.dMm||mmDoRing(state.regua.ring),L=reguaCamLenMm(Math.abs(c.barra.x2-c.barra.x1),cw,f,d);return L==null?null:{len:L};}
   var dm=reguaCamRingMm(c.linhas.gap,cw,f);return dm==null?null:{d:dm,ring:reguaRingDoMm(dm)};}
-function reguaCamLeitTxt(c){var m=reguaCamLeitura(c);if(!m)return 'Ajuste o cartão primeiro: o contorno laranja precisa cobrir o cartão real.';
+function reguaCamLeitTxt(c){var m=reguaCamLeitura(c);
+  if(!m){if(c.passo==='ring'&&c.dMm)return 'Ring medido: '+reguaRingDoMm(c.dMm)+'. Para medir de novo, ajuste o cartão.';
+    if(c.passo==='len'&&c.lenMed){var Lm=reguaCamLenMm(c.lenMed.px,c.lenMed.cw,c.lenMed.f,c.dMm||mmDoRing(state.regua.ring));if(Lm!=null)return 'Comprimento medido: '+Math.round(Lm)+' mm. Para medir de novo, ajuste o cartão.';}
+    return 'Ajuste o cartão primeiro: o contorno laranja precisa cobrir o cartão real.';}
   return c.passo==='len'?'Comprimento: '+Math.round(m.len)+' mm':'Ring '+m.ring+' ('+fmt1(m.d)+' mm)';}
 /* Ponto (x, y) do vídeo em px de tela: o retângulo do palco já inclui a ampliação. */
 function reguaCamPara(x,y){var c=reguaCamGet(),p=reguaCamEl('regua-cam-palco');if(!c||!p||!c.vw)return null;var r=p.getBoundingClientRect();
@@ -3241,8 +3246,7 @@ function reguaCamPinta(){var c=reguaCamGet(),L=reguaCamEl('regua-cam');if(!c||!L
   var qd=reguaCamEl('regua-cam-quadro'),pl=reguaCamEl('regua-cam-palco'),lt=reguaCamEl('regua-cam-leit');
   if(lt){lt.textContent=c.erro?'':(c.vw?reguaCamLeitTxt(c):'Abrindo a câmera…');lt.classList.toggle('dica',!reguaCamLeitura(c));}
   var us=L.querySelector('[data-act="regua-cam"][data-id="usar"]');if(us)us.disabled=!(c.lenMed||c.dMm||reguaCamLeitura(c));
-  var nv=reguaCamEl('regua-cam-nivel');if(nv){nv.hidden=c.nivel==null;if(c.nivel){nv.classList.toggle('ok',c.nivel.ok);
-    nv.firstChild.style.transform='translate('+_rn(Math.max(-1,Math.min(1,c.nivel.g/10))*12)+'px,'+_rn(Math.max(-1,Math.min(1,c.nivel.b/10))*12)+'px)';}}
+  reguaCamPintaNivel(c);
   if(!qd||!pl)return;qd.hidden=!c.vw||!!c.erro;if(!c.vw||c.erro)return;
   var W=Math.min(L.clientWidth,560),tp=L.querySelector('.rc-top'),ct=reguaCamEl('regua-cam-ctl'),ih=window.innerHeight,Hm=Math.max(240,Math.min(ih*0.62,ih-(tp?tp.offsetHeight:56)-(ct?ct.offsetHeight:320)-4)),e=Math.min(W/c.vw,Hm/c.vh),dw=c.vw*e,dh=c.vh*e,a=c.amp||1,fo=reguaCamFoco(c);
   qd.style.width=_rn(dw)+'px';qd.style.height=_rn(dh)+'px';pl.style.width=_rn(dw)+'px';pl.style.height=_rn(dh)+'px';
@@ -3264,7 +3268,7 @@ function reguaCamCtlHtml(c){var B=function(id,t,al,cls){return '<button type="bu
   var txt=len?'Charuto e cartão deitados lado a lado; celular paralelo à mesa, a uns 30 cm, com os dois inteiros na imagem. Congele, cubra o cartão com o contorno laranja e leve as pontas da barra às do charuto.'
     :'Charuto encostado na borda de cima do cartão; celular paralelo à mesa, a '+(z?'uns 20 cm (zoom 2×)':'uns 15 cm')+'. Congele, cubra o cartão de novo e leve as duas linhas às bordas do charuto.';
   return '<p class="rg-nota">'+esc(txt)+'</p><p class="rc-leit" id="regua-cam-leit"></p>'+
-    '<div class="rc-row">'+B('congelar',c.ao?'Congelar':'Voltar ao vivo',null,'btn')+B('ampliar',c.amp>1?c.amp+'×':'Ampliar',c.ao?'Ampliar (congele antes)':'Ampliar, agora '+(c.amp||1)+'×','btn')+
+    '<div class="rc-row">'+B('congelar',c.ao?'Congelar':'Voltar ao vivo',null,'btn')+B('ampliar',c.amp>1?c.amp+'×':'Ampliar',c.ao?'Congelar e ampliar 2×':'Ampliar, agora '+(c.amp||1)+'×','btn')+
       ((c.traseiras||[]).length>1?B('lente','Trocar lente',null,'btn'):'')+'</div>'+
     '<div class="rc-ajustes"><div class="rc-aj"><span class="rc-rot">Cartão</span><div>'+B('cartao-','−','Diminuir o cartão')+B('cartao+','+','Aumentar o cartão')+'</div></div>'+
     (len?'<div class="rc-aj"><span class="rc-rot">Comprimento</span><div>'+B('len-','−','Diminuir 1 mm')+B('len+','+','Aumentar 1 mm')+'</div></div>'
@@ -3288,18 +3292,24 @@ function reguaCamZoom(){var c=reguaCamGet(),t=reguaCamS&&reguaCamS.getVideoTrack
   t.applyConstraints({advanced:[{zoom:alvo}]}).then(fim,fim);}
 function reguaCamTraseiras(l){return l.filter(function(d){return d.kind==='videoinput'&&/back|rear|trase|environment/i.test(d.label||'');})
   .sort(function(a,b){var n=function(d){var m=/camera2? ?(\d+)/i.exec(d.label||'');return m?+m[1]:99;};return n(a)-n(b);}).map(function(d){return d.deviceId;});}
-function reguaCamLiga(devId){var md=navigator.mediaDevices,v={aspectRatio:4/3,width:{ideal:1920}};
-  if(devId)v.deviceId={exact:devId};else v.facingMode='environment';
-  md.getUserMedia({video:v,audio:false}).then(function(st){var c=reguaCamGet();if(!c){st.getTracks().forEach(function(t){t.stop();});return;}
+/* Liga a câmera. Muitos Android não abrem uma segunda câmera com outra ligada: para trocar de lente, a atual para antes; se a troca falhar,
+   volta à traseira padrão (semTroca). A geração (reguaCamGen) descarta respostas de pedidos velhos ou de uma camada já fechada. */
+function reguaCamLiga(devId,semTroca){var md=navigator.mediaDevices,v={aspectRatio:4/3,width:{ideal:1920},zoom:true},g=++reguaCamGen;
+  if(devId){v.deviceId={exact:devId};reguaCamParaTrilhas();}else v.facingMode='environment';
+  md.getUserMedia({video:v,audio:false}).then(function(st){var c=reguaCamGet();if(!c||g!==reguaCamGen){st.getTracks().forEach(function(t){t.stop();});return;}
     reguaCamParaTrilhas();reguaCamS=st;var t=st.getVideoTracks()[0],s=t&&t.getSettings?t.getSettings():{};c.lente=devId||s.deviceId||null;
     var vi=reguaCamEl('regua-cam-video');if(vi){vi.srcObject=st;var p=vi.play&&vi.play();if(p&&p.catch)p.catch(function(){});}
-    if(!devId&&md.enumerateDevices)return md.enumerateDevices().then(function(l){var c2=reguaCamGet();if(!c2)return;c2.traseiras=reguaCamTraseiras(l);
-      if(c2.traseiras.length&&c2.traseiras[0]!==c2.lente)return reguaCamLiga(c2.traseiras[0]);reguaCamZoom();});
+    if(!devId&&!semTroca&&md.enumerateDevices)return md.enumerateDevices().then(function(l){var c2=reguaCamGet();if(!c2||g!==reguaCamGen)return;c2.traseiras=reguaCamTraseiras(l);
+      if(c2.traseiras.length&&c2.traseiras[0]!==c2.lente)return reguaCamLiga(c2.traseiras[0]);reguaCamZoom();},function(){if(g===reguaCamGen)reguaCamZoom();});
     reguaCamZoom();
-  }).catch(function(e){var c=reguaCamGet();if(!c)return;var n=e&&e.name;
+  }).catch(function(e){var c=reguaCamGet();if(!c||g!==reguaCamGen)return;reguaCamParaTrilhas();
+    if(devId){c.vw=0;c.vh=0;reguaCamLiga(null,true);return;}var n=e&&e.name;
     c.erro=n==='NotAllowedError'||n==='SecurityError'?'negada':n==='NotReadableError'||n==='AbortError'?'ocupada':'sem';reguaCamDesenha();});}
+/* O nível chega a ~60 Hz: só o indicador muda (sem ler o layout nem redesenhar o gabarito). */
+function reguaCamPintaNivel(c){var nv=reguaCamEl('regua-cam-nivel');if(!nv)return;nv.hidden=c.nivel==null;if(!c.nivel)return;nv.classList.toggle('ok',c.nivel.ok);
+  nv.firstChild.style.transform='translate('+_rn(Math.max(-1,Math.min(1,c.nivel.g/10))*12)+'px,'+_rn(Math.max(-1,Math.min(1,c.nivel.b/10))*12)+'px)';}
 function reguaCamNivel(ev){var c=reguaCamGet();if(!c||ev.beta==null||ev.gamma==null)return;
-  c.nivel={b:ev.beta,g:ev.gamma,ok:Math.abs(ev.beta)<=2&&Math.abs(ev.gamma)<=2};reguaCamPinta();}
+  c.nivel={b:ev.beta,g:ev.gamma,ok:Math.abs(ev.beta)<=2&&Math.abs(ev.gamma)<=2};reguaCamPintaNivel(c);}
 function reguaCamAbrir(){var r=reguaGet(),L=reguaCamEl('regua-cam');if(!L)return;
   r.cam={passo:'len',ao:true,amp:1,vw:0,vh:0,zoom:1,temZoom:false,cartao:null,barra:null,linhas:null,mexeu:false,foco:'cartao',lenMed:null,dMm:null,erro:null,nivel:null,lente:null,traseiras:[]};
   L.innerHTML='<div class="rc-top"><h2 id="regua-cam-t">Medir com a câmera</h2><span class="rc-nivel" id="regua-cam-nivel" hidden title="Nível"><i></i></span>'+
@@ -3319,13 +3329,15 @@ function reguaCamAbrir(){var r=reguaGet(),L=reguaCamEl('regua-cam');if(!L)return
   if(window.DeviceOrientationEvent){reguaCamOri=reguaCamNivel;window.addEventListener('deviceorientation',reguaCamOri);}
   var md=navigator.mediaDevices;if(!md||!md.getUserMedia){r.cam.erro='sem';reguaCamDesenha();return;}
   reguaCamLiga(null);}
-function reguaCamFechar(semFoco){reguaCamParaTrilhas();reguaCamArr=null;
+function reguaCamFechar(semFoco){reguaCamGen++;reguaCamParaTrilhas();reguaCamArr=null;
   if(reguaCamOri){window.removeEventListener('deviceorientation',reguaCamOri);reguaCamOri=null;}
   var L=reguaCamEl('regua-cam');if(L){L.innerHTML='';L.hidden=true;}if(state.regua)state.regua.cam=null;
   document.body.style.overflow='';var app=reguaCamEl('app');if(app)app.inert=false;
   if(!semFoco){var b=document.querySelector('[data-act="regua-cam"][data-id="abrir"]');if(b)b.focus({preventScroll:true});}}
 /* Troca de passo: guarda a medida do comprimento e põe o gabarito do passo novo. */
-function reguaCamPasso(c,p){if(c.passo==='len'&&p==='ring'){var m=reguaCamLeitura(c);c.lenMed=m?{px:Math.abs(c.barra.x2-c.barra.x1),cw:c.cartao.w,f:reguaCamF(c)}:c.lenMed;}
+function reguaCamPasso(c,p){var m=reguaCamLeitura(c);
+  if(c.passo==='len'&&p==='ring'&&m)c.lenMed={px:Math.abs(c.barra.x2-c.barra.x1),cw:c.cartao.w,f:reguaCamF(c)};
+  if(c.passo==='ring'&&p==='len'&&m)c.dMm=m.d;
   c.passo=p;c.ao=true;reguaCamPadrao(c);reguaCamZoom();reguaCamDesenha();
   reguaCamAviso(p==='ring'?'Passo 2 de 2: ring.':'Passo 1 de 2: comprimento.');}
 function reguaCamUsar(){var r=state.regua,c=reguaCamGet();if(!r||!c)return;
@@ -3334,18 +3346,19 @@ function reguaCamUsar(){var r=state.regua,c=reguaCamGet();if(!r||!c)return;
   var d=c.dMm||mmDoRing(r.ring),L=c.lenMed?reguaCamLenMm(c.lenMed.px,c.lenMed.cw,c.lenMed.f,d):null,G=c.dMm?reguaRingDoMm(c.dMm):null;
   if(L==null&&G==null)return;
   var lenV=L!=null?L:r.len,ringV=G!=null?G:r.ring,n=reguaLimita(lenV,ringV);
-  r.len=n.len;r.ring=n.ring;r.real=n.limitado?{len:Math.round(lenV),ring:Math.round(ringV)}:null;r.origem={nome:'',cam:true,len:n.len,ring:n.ring};
+  var pr=r.real,rl={len:L!=null?Math.round(L):(pr?pr.len:r.len),ring:G!=null?G:(pr?pr.ring:r.ring)};
+  r.len=n.len;r.ring=n.ring;r.real=rl.len!==n.len||rl.ring!==n.ring?rl:null;r.origem={nome:'',cam:true,camLen:L!=null,camRing:G!=null,len:n.len,ring:n.ring};
   reguaCamFechar();reguaAtualiza();
   var sU=reguaCamEl('regua-sil'),rmU=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(sU&&sU.scrollIntoView)sU.scrollIntoView({behavior:rmU?'auto':'smooth',block:'center'});}
+function reguaCamCongela(c){var cn=reguaCamEl('regua-cam-canvas'),vi=reguaCamEl('regua-cam-video');cn.width=c.vw;cn.height=c.vh;try{cn.getContext('2d').drawImage(vi,0,0,c.vw,c.vh);}catch(e){}c.ao=false;}
 /* Botões da camada. */
 function reguaCamAcao(id){var c=reguaCamGet();if(id==='abrir'){reguaCamAbrir();return;}if(!c)return;if(id==='fechar'){reguaCamFechar();return;}
   if(c.erro||!c.vw)return;var pr=reguaCamEl('regua-cam-palco').getBoundingClientRect(),px=c.vw/pr.width,f=reguaCamF(c);
   switch(id){
     case 'congelar':
-      if(c.ao){var cn=reguaCamEl('regua-cam-canvas'),vi=reguaCamEl('regua-cam-video');cn.width=c.vw;cn.height=c.vh;try{cn.getContext('2d').drawImage(vi,0,0,c.vw,c.vh);}catch(e){}c.ao=false;}
-      else{c.ao=true;c.amp=1;}break;
-    case 'ampliar': if(c.ao)return;c.amp=c.amp>=3?1:c.amp+1;break;
+      if(c.ao)reguaCamCongela(c);else{c.ao=true;c.amp=1;}break;
+    case 'ampliar': if(c.ao){reguaCamCongela(c);c.amp=2;}else c.amp=c.amp>=3?1:c.amp+1;break;
     case 'lente': {var tr=c.traseiras||[],i=tr.indexOf(c.lente);if(tr.length>1){c.vw=0;c.vh=0;reguaCamLiga(tr[(i+1)%tr.length]);}break;}
     case 'cartao-': case 'cartao+': {var k=c.cartao;k.w+=(id==='cartao+'?1:-1)*px;c.mexeu=true;c.foco='cartao';reguaCamLimites(c);break;}
     case 'len-': case 'len+': {var d=c.dMm||mmDoRing(state.regua.ring),mmPx=reguaCamLenMm(1000,c.cartao.w,f,d)/1000;if(!mmPx)break;
