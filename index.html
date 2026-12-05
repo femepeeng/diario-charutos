@@ -212,6 +212,33 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 .rg-lin span:first-child{min-width:0; overflow-wrap:anywhere}
 .rg-lin span:last-child{flex:none; font-family:var(--f-mono); color:var(--sand); white-space:nowrap}
 .rg-formula{font-family:var(--f-mono); font-size:13px; color:var(--sand); margin:4px 0}
+#regua-cam{position:fixed; inset:0; z-index:45; background:var(--bg); color:var(--fg); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain}
+#regua-cam[hidden]{display:none}
+.rc-top{display:flex; align-items:center; gap:10px; padding:6px 10px 6px 16px}
+.rc-top h2{flex:1; margin:0; font-size:18px}
+.rc-nivel{width:30px; height:30px; border-radius:50%; border:1.5px solid var(--warn); display:flex; align-items:center; justify-content:center; flex:none}
+.rc-nivel i{width:8px; height:8px; border-radius:50%; background:var(--warn)}
+.rc-nivel.ok{border-color:var(--ok)} .rc-nivel.ok i{background:var(--ok)}
+.rc-nivel[hidden]{display:none}
+.rc-quadro{position:relative; overflow:hidden; margin:0 auto; background:#000}
+.rc-quadro[hidden]{display:none}
+.rc-palco{position:absolute; left:0; top:0}
+.rc-palco video, .rc-palco canvas{position:absolute; inset:0; width:100%; height:100%; display:block}
+.rc-palco video[hidden], .rc-palco canvas[hidden]{display:none}
+.rc-cartao{position:absolute; box-sizing:border-box; border:2px solid var(--ember); touch-action:none; cursor:move}
+.rc-cw{position:absolute; right:-22px; bottom:-22px; width:44px; height:44px; touch-action:none; cursor:nwse-resize}
+.rc-cw::before{content:""; position:absolute; left:50%; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--ember)}
+.rc-barra{position:absolute; height:0; border-top:2px solid var(--sand); pointer-events:none}
+.rc-barra[hidden], .rc-ponta[hidden], .rc-linhas[hidden]{display:none}
+.rc-ponta{position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; touch-action:none; cursor:ew-resize}
+.rc-ponta::before{content:""; position:absolute; left:50%; top:6px; bottom:6px; width:2px; margin-left:-1px; background:var(--sand)}
+.rc-linhas{position:absolute; box-sizing:border-box; border-top:2px solid var(--sand); border-bottom:2px solid var(--sand); touch-action:none; cursor:ns-resize}
+.rc-linhas::after{content:""; position:absolute; left:0; right:0; top:-22px; bottom:-22px}
+.rc-ctl{padding:8px 16px 20px; max-width:560px; margin:0 auto}
+.rc-leit{font-family:var(--f-mono); font-size:17px; margin:8px 0 2px; min-height:24px}
+.rc-row{display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px}
+.rc-row .btn{min-height:44px}
+.rc-rot{min-width:104px; color:var(--muted); font-size:14px}
 .rg-busca{margin-top:10px}
 .rg-acoes{display:flex; flex-wrap:wrap; gap:10px; margin-top:12px}
 #regua-mapa{cursor:crosshair; touch-action:manipulation}
@@ -605,6 +632,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 </div>
 <div id="inicio-folha"></div>
 <div id="estudo-folha"></div>
+<div id="regua-cam" hidden></div>
 <div class="toast" id="toast" hidden></div>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
@@ -613,7 +641,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.25.0', APP_BUILD='03/12/2026';
+var APP_VERSION='2.26.0', APP_BUILD='04/12/2026';
 /* @pure:base */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 /* @end:base */
@@ -2686,6 +2714,7 @@ function inicioFeed(){if(!isMember()||isSuspended()||cloud.feedLoading||document
 var aoVivoAg=null;function aoVivoAgenda(){if(!aoVivoAg)aoVivoAg=setTimeout(function(){aoVivoAg=null;aoVivoTick();},0);}
 function render(){
   var app=document.getElementById('app');
+  if(state.view!=='regua'&&reguaCamGet())reguaCamFechar(true);
   if(ritmo.on&&!(state.view==='guia'&&GUIDE_TOOL[guiaIndex()]==='ritmo'))ritmoStop();
   inicioTick();aoVivoAgenda();
   if(state.view==='session'&&draft){var fz=rodaFocoAntes();app.innerHTML=viewSession();state.rodaAnim='';rodaFit();rodaFocoDepois(fz);
@@ -2835,6 +2864,7 @@ window.__t={guideOfDay:guideOfDay,journey:function(){return journey();},guiaLido
   setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},
   /* Teste da Início: diz se o relógio do herói está correndo (só lê). */
   photoURL:photoURL,inicioTick:function(){return !!heroiTimer;},aoVivoTick:function(){aoVivoTick();}};
+window.__t.reguaCamStream=function(){return reguaCamS;};window.__t.reguaCamPara=reguaCamPara;window.__t.reguaCamDesenha=reguaCamDesenha;
 function guiaIndex(){var n=GUIDE.length;return (((state.guiaIdx||0)%n)+n)%n;}
 function guiaTool(tool){
   if(tool==='umidor'){var r=humidorStatus(state.umid,state.temp);
@@ -3162,7 +3192,7 @@ function reguaBuscaHtml(r){var qv=r.busca||'',res=reguaBuscaRes(normName(qv).len
     (res.sem?'<p class="rg-nota">'+(res.sem===1?'1 outro, sem bitola no catálogo, ficou de fora.':res.sem+' outros, sem bitola no catálogo, ficaram de fora.')+'</p>':'');}
 /* A nota da origem só vale enquanto a medida da régua for a do item escolhido. */
 function reguaFonteOk(r){var o=r.origem;return !!o&&o.len===r.len&&o.ring===r.ring;}
-function reguaFonteTxt(r){return reguaFonteOk(r)?'Bitola do catálogo: '+r.origem.nome+'.':'';}
+function reguaFonteTxt(r){if(!reguaFonteOk(r))return '';return r.origem.cam?'Medida pela câmera: '+r.len+' mm x ring '+r.ring+' (estimativa).':'Bitola do catálogo: '+r.origem.nome+'.';}
 function reguaTelaHtml(r){
   return '<p class="rg-nota">Meça o comprimento e o ring pela câmera traseira, com um cartão de banco ao lado do charuto.</p>'+
     '<button type="button" class="btn" data-act="regua-cam" data-id="abrir">Medir com a câmera</button>';}
@@ -3173,6 +3203,175 @@ function reguaMedirHtml(r){
     '<div id="regua-busca-res">'+reguaBuscaHtml(r)+'</div>'+
     '<p class="rg-nota rg-real" id="regua-fonte" aria-live="polite"'+(reguaFonteOk(r)?'':' hidden')+'>'+esc(reguaFonteTxt(r))+'</p>'+
     '<h3 class="rg-sub">Sem anilha?</h3><div id="regua-tela">'+reguaTelaHtml(r)+'</div></section>';}
+/* ---------- Gabarito pela câmera (2.26.0): camada #regua-cam, fora do #app (que fica inert). O gabarito guarda tudo em px do vídeo
+   (state.regua.cam); a tela só converte (escala e e ampliação amp). O stream fica em reguaCamS, nunca no state, e é parado ao fechar,
+   ao sair da Régua (render) e com a página oculta. A imagem nunca é gravada nem enviada. ---------- */
+var reguaCamS=null,reguaCamArr=null,reguaCamOri=null;
+function reguaCamGet(){return state.regua&&state.regua.cam||null;}
+function reguaCamEl(id){return document.getElementById(id);}
+function reguaCamParaTrilhas(){if(reguaCamS){reguaCamS.getTracks().forEach(function(t){try{t.stop();}catch(e){}});reguaCamS=null;}
+  var v=reguaCamEl('regua-cam-video');if(v){try{v.srcObject=null;}catch(e){}}}
+/* Gabarito padrão do passo (px do vídeo). */
+function reguaCamPadrao(c){var vw=c.vw,vh=c.vh,w=(c.passo==='ring'?0.55:0.30)*vw;
+  c.cartao={x:(vw-w)/2,y:vh*(c.passo==='ring'?0.55:0.62),w:w};
+  c.barra={x1:vw*0.1,x2:vw*0.9,y:vh*0.38};c.linhas={y:vh*0.3,gap:vw*0.12};c.mexeu=false;c.amp=1;c.foco='cartao';}
+function reguaCamF(c){return reguaCamFocalPx(c.vw,c.vh,c.zoom||1);}
+/* Medida do passo atual, ou null antes de mexer no cartão. */
+function reguaCamLeitura(c){if(!c||!c.vw||!c.mexeu)return null;var f=reguaCamF(c),cw=c.cartao.w;
+  if(c.passo==='len'){var d=c.dMm||mmDoRing(state.regua.ring),L=reguaCamLenMm(Math.abs(c.barra.x2-c.barra.x1),cw,f,d);return L==null?null:{len:L};}
+  var dm=reguaCamRingMm(c.linhas.gap,cw,f);return dm==null?null:{d:dm,ring:reguaRingDoMm(dm)};}
+function reguaCamLeitTxt(c){var m=reguaCamLeitura(c);if(!m)return 'Ajuste o cartão primeiro: o contorno laranja precisa cobrir o cartão real.';
+  return c.passo==='len'?'Comprimento: '+Math.round(m.len)+' mm':'Ring '+m.ring+' ('+fmt1(m.d)+' mm)';}
+/* Ponto (x, y) do vídeo em px de tela: o retângulo do palco já inclui a ampliação. */
+function reguaCamPara(x,y){var c=reguaCamGet(),p=reguaCamEl('regua-cam-palco');if(!c||!p||!c.vw)return null;var r=p.getBoundingClientRect();
+  return {left:r.left+x*r.width/c.vw,top:r.top+y*r.height/c.vh};}
+function reguaCamLimites(c){var vw=c.vw,vh=c.vh,k=c.cartao,b=c.barra,l=c.linhas,cl=function(v,a,z){return Math.min(Math.max(v,a),z);};
+  k.w=cl(k.w,vw*0.1,vw);k.x=cl(k.x,-k.w*0.5,vw-k.w*0.5);k.y=cl(k.y,0,vh-10);
+  b.x1=cl(b.x1,0,vw);b.x2=cl(b.x2,0,vw);b.y=cl(b.y,0,vh);l.gap=cl(l.gap,4,vh*0.8);l.y=cl(l.y,0,vh-l.gap);}
+/* Ponto de origem da ampliação: o centro do que foi mexido por último. */
+function reguaCamFoco(c){var k=c.cartao,b=c.barra,l=c.linhas;
+  if(c.foco==='p1')return [b.x1,b.y];if(c.foco==='p2')return [b.x2,b.y];if(c.foco==='linhas')return [c.vw/2,l.y+l.gap/2];
+  return [k.x+k.w/2,k.y+k.w*RG_CARTAO.h/RG_CARTAO.w/2];}
+/* Desenha posições, tamanhos e a leitura (sem recriar elementos: o arrasto mantém a captura do ponteiro). */
+function reguaCamPinta(){var c=reguaCamGet(),L=reguaCamEl('regua-cam');if(!c||!L)return;
+  var qd=reguaCamEl('regua-cam-quadro'),pl=reguaCamEl('regua-cam-palco'),lt=reguaCamEl('regua-cam-leit');
+  if(lt)lt.textContent=c.erro?'':(c.vw?reguaCamLeitTxt(c):'Abrindo a câmera…');
+  var us=L.querySelector('[data-act="regua-cam"][data-id="usar"]');if(us)us.disabled=!(c.lenMed||c.dMm||reguaCamLeitura(c));
+  var nv=reguaCamEl('regua-cam-nivel');if(nv){nv.hidden=c.nivel==null;if(c.nivel){nv.classList.toggle('ok',c.nivel.ok);
+    nv.firstChild.style.transform='translate('+_rn(Math.max(-1,Math.min(1,c.nivel.g/10))*12)+'px,'+_rn(Math.max(-1,Math.min(1,c.nivel.b/10))*12)+'px)';}}
+  if(!qd||!pl)return;qd.hidden=!c.vw||!!c.erro;if(!c.vw||c.erro)return;
+  var W=Math.min(L.clientWidth,560),Hm=Math.max(240,window.innerHeight*0.58),e=Math.min(W/c.vw,Hm/c.vh),dw=c.vw*e,dh=c.vh*e,a=c.amp||1,fo=reguaCamFoco(c);
+  qd.style.width=_rn(dw)+'px';qd.style.height=_rn(dh)+'px';pl.style.width=_rn(dw)+'px';pl.style.height=_rn(dh)+'px';
+  pl.style.transformOrigin=_rn(fo[0]*e)+'px '+_rn(fo[1]*e)+'px';pl.style.transform=a>1?'scale('+a+')':'';
+  var bw=_rn(2/a)+'px',k=c.cartao,kh=k.w*RG_CARTAO.h/RG_CARTAO.w,ke=reguaCamEl('regua-cam-cartao'),len=c.passo==='len';
+  ke.style.cssText='left:'+_rn(k.x*e)+'px;top:'+_rn(k.y*e)+'px;width:'+_rn(k.w*e)+'px;height:'+_rn(kh*e)+'px;border-width:'+bw+';border-radius:'+_rn(k.w*e*RG_CARTAO.raio/RG_CARTAO.w)+'px';
+  var cw=reguaCamEl('regua-cam-cw');cw.style.transform=a>1?'scale('+_rn(1/a)+')':'';
+  var b=c.barra,ba=reguaCamEl('regua-cam-barra'),p1=reguaCamEl('regua-cam-p1'),p2=reguaCamEl('regua-cam-p2'),li=reguaCamEl('regua-cam-linhas');
+  ba.hidden=p1.hidden=p2.hidden=!len;li.hidden=len;
+  if(len){var xa=Math.min(b.x1,b.x2);ba.style.cssText='left:'+_rn(xa*e)+'px;top:'+_rn(b.y*e)+'px;width:'+_rn(Math.abs(b.x2-b.x1)*e)+'px;border-top-width:'+bw;
+    [[p1,b.x1],[p2,b.x2]].forEach(function(z){z[0].style.cssText='left:'+_rn(z[1]*e)+'px;top:'+_rn(b.y*e)+'px;transform:scale('+_rn(1/a)+')';});}
+  else{var l=c.linhas;li.style.cssText='left:'+_rn(c.vw*0.2*e)+'px;width:'+_rn(c.vw*0.6*e)+'px;top:'+_rn(l.y*e)+'px;height:'+_rn(l.gap*e)+'px;border-top-width:'+bw+';border-bottom-width:'+bw;}}
+function reguaCamCtlHtml(c){var B=function(id,t,al,cls){return '<button type="button" class="'+(cls||'rg-b')+'" data-act="regua-cam" data-id="'+id+'"'+(al?' aria-label="'+al+'"':'')+'>'+t+'</button>';};
+  if(c.erro){var m={negada:'O navegador não deu permissão para usar a câmera. Libere a câmera para este site nas configurações do Chrome e tente de novo.',
+      ocupada:'A câmera está em uso por outro app. Feche esse app e tente de novo.',
+      sem:'Sem câmera disponível: este aparelho ou navegador não dá acesso a uma câmera.'}[c.erro]||'Não foi possível abrir a câmera.';
+    return '<p class="rg-nota">'+esc(m)+' Sem câmera, a busca pelo nome da anilha continua valendo.</p><div class="rc-row">'+B('fechar','Fechar',null,'btn primary')+'</div>';}
+  var len=c.passo==='len',z=c.temZoom;
+  var txt=len?'Deite o charuto ao lado do cartão, os dois na horizontal. Segure o celular paralelo à mesa, a uns 30 cm, com os dois inteiros na imagem. Ajuste o contorno laranja até cobrir o cartão e leve as pontas da barra às pontas do charuto.'
+    :'Encoste o charuto na borda de cima do cartão. Aproxime até os dois encherem a imagem ('+(z?'uns 20 cm, com o zoom 2×':'uns 15 cm')+'), com o celular paralelo à mesa. Ajuste o contorno do cartão de novo e as duas linhas nas bordas do charuto.';
+  return '<p class="rg-nota">'+esc(txt)+'</p><p class="rc-leit" id="regua-cam-leit"></p>'+
+    '<div class="rc-row">'+B('congelar',c.ao?'Congelar':'Voltar ao vivo',null,'btn')+B('ampliar',c.amp>1?c.amp+'×':'Ampliar',c.ao?'Ampliar (congele antes)':'Ampliar, agora '+(c.amp||1)+'×','btn')+
+      ((c.traseiras||[]).length>1?B('lente','Trocar lente',null,'btn'):'')+'</div>'+
+    '<div class="rc-row"><span class="rc-rot">Cartão</span>'+B('cartao-','−','Diminuir o cartão')+B('cartao+','+','Aumentar o cartão')+'</div>'+
+    (len?'<div class="rc-row"><span class="rc-rot">Comprimento</span>'+B('len-','−','Diminuir 1 mm')+B('len+','+','Aumentar 1 mm')+'</div>'
+       :'<div class="rc-row"><span class="rc-rot">Ring</span>'+B('ring-','−','Diminuir 1 ring')+B('ring+','+','Aumentar 1 ring')+'</div>')+
+    '<div class="rc-row">'+(len?B('proximo','Próximo: ring',null,'btn primary')+B('pular','Pular',null,'btn')
+       :B('usar','Usar na régua',null,'btn primary')+B('voltar','Voltar ao comprimento',null,'btn'))+'</div>';}
+/* Redesenha os controles (devolvendo o foco ao mesmo botão) e o gabarito. */
+function reguaCamDesenha(){var c=reguaCamGet(),ct=reguaCamEl('regua-cam-ctl');if(!c||!ct)return;var ae=document.activeElement,
+  fs=ae&&ct.contains(ae)&&ae.getAttribute('data-id')?'[data-act="regua-cam"][data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':null;
+  ct.innerHTML=reguaCamCtlHtml(c);var cn=reguaCamEl('regua-cam-canvas'),vi=reguaCamEl('regua-cam-video');if(cn&&vi){cn.hidden=c.ao;vi.hidden=!c.ao;}
+  reguaCamPinta();if(fs){var nf=ct.querySelector(fs);if(nf&&!nf.disabled)nf.focus({preventScroll:true});}}
+function reguaCamAviso(t){var a=reguaCamEl('regua-cam-aviso');if(a)a.textContent=t;}
+/* Medidas do vídeo: no início e quando mudam (celular girado), o gabarito volta ao padrão do passo. */
+function reguaCamDims(){var c=reguaCamGet(),v=reguaCamEl('regua-cam-video');if(!c||!v||!v.videoWidth)return;
+  if(v.videoWidth!==c.vw||v.videoHeight!==c.vh){c.vw=v.videoWidth;c.vh=v.videoHeight;c.ao=true;reguaCamPadrao(c);reguaCamDesenha();}}
+function reguaCamZoom(){var c=reguaCamGet(),t=reguaCamS&&reguaCamS.getVideoTracks()[0];if(!c||!t)return;
+  var caps=t.getCapabilities?t.getCapabilities():{},zc=caps&&caps.zoom;
+  var fim=function(){var s=t.getSettings?t.getSettings():{};c.zoom=zc&&isFinite(s.zoom)&&s.zoom>0?s.zoom:1;reguaCamDesenha();};
+  c.temZoom=!!zc;if(!zc){c.zoom=1;fim();return;}
+  var alvo=c.passo==='ring'?Math.min(2,zc.max):Math.min(Math.max(1,zc.min),zc.max);
+  t.applyConstraints({advanced:[{zoom:alvo}]}).then(fim,fim);}
+function reguaCamTraseiras(l){return l.filter(function(d){return d.kind==='videoinput'&&/back|rear|trase|environment/i.test(d.label||'');})
+  .sort(function(a,b){var n=function(d){var m=/camera2? ?(\d+)/i.exec(d.label||'');return m?+m[1]:99;};return n(a)-n(b);}).map(function(d){return d.deviceId;});}
+function reguaCamLiga(devId){var md=navigator.mediaDevices,v={aspectRatio:4/3,width:{ideal:1920}};
+  if(devId)v.deviceId={exact:devId};else v.facingMode='environment';
+  md.getUserMedia({video:v,audio:false}).then(function(st){var c=reguaCamGet();if(!c){st.getTracks().forEach(function(t){t.stop();});return;}
+    reguaCamParaTrilhas();reguaCamS=st;var t=st.getVideoTracks()[0],s=t&&t.getSettings?t.getSettings():{};c.lente=devId||s.deviceId||null;
+    var vi=reguaCamEl('regua-cam-video');if(vi){vi.srcObject=st;var p=vi.play&&vi.play();if(p&&p.catch)p.catch(function(){});}
+    if(!devId&&md.enumerateDevices)return md.enumerateDevices().then(function(l){var c2=reguaCamGet();if(!c2)return;c2.traseiras=reguaCamTraseiras(l);
+      if(c2.traseiras.length&&c2.traseiras[0]!==c2.lente)return reguaCamLiga(c2.traseiras[0]);reguaCamZoom();});
+    reguaCamZoom();
+  }).catch(function(e){var c=reguaCamGet();if(!c)return;var n=e&&e.name;
+    c.erro=n==='NotAllowedError'||n==='SecurityError'?'negada':n==='NotReadableError'||n==='AbortError'?'ocupada':'sem';reguaCamDesenha();});}
+function reguaCamNivel(ev){var c=reguaCamGet();if(!c||ev.beta==null||ev.gamma==null)return;
+  c.nivel={b:ev.beta,g:ev.gamma,ok:Math.abs(ev.beta)<=2&&Math.abs(ev.gamma)<=2};reguaCamPinta();}
+function reguaCamAbrir(){var r=reguaGet(),L=reguaCamEl('regua-cam');if(!L)return;
+  r.cam={passo:'len',ao:true,amp:1,vw:0,vh:0,zoom:1,temZoom:false,cartao:null,barra:null,linhas:null,mexeu:false,foco:'cartao',lenMed:null,dMm:null,erro:null,nivel:null,lente:null,traseiras:[]};
+  L.innerHTML='<div class="rc-top"><h2 id="regua-cam-t">Medir com a câmera</h2><span class="rc-nivel" id="regua-cam-nivel" hidden title="Nível"><i></i></span>'+
+    '<button type="button" class="ifx" data-act="regua-cam" data-id="fechar" aria-label="Fechar">'+FECHAR_ICON+'</button></div>'+
+    '<p class="sr" id="regua-cam-aviso" aria-live="polite"></p>'+
+    '<div class="rc-quadro" id="regua-cam-quadro" hidden><div class="rc-palco" id="regua-cam-palco">'+
+      '<video id="regua-cam-video" playsinline muted autoplay></video><canvas id="regua-cam-canvas" hidden></canvas>'+
+      '<div class="rc-cartao" id="regua-cam-cartao" data-cam-drag="cartao"><span class="rc-cw" id="regua-cam-cw" data-cam-drag="cw"></span></div>'+
+      '<div class="rc-barra" id="regua-cam-barra"></div><span class="rc-ponta" id="regua-cam-p1" data-cam-drag="p1"></span><span class="rc-ponta" id="regua-cam-p2" data-cam-drag="p2"></span>'+
+      '<div class="rc-linhas" id="regua-cam-linhas" data-cam-drag="linhas"></div></div></div>'+
+    '<div class="rc-ctl" id="regua-cam-ctl"></div>';
+  L.hidden=false;L.setAttribute('role','dialog');L.setAttribute('aria-modal','true');L.setAttribute('aria-labelledby','regua-cam-t');
+  document.body.style.overflow='hidden';var app=reguaCamEl('app');if(app)app.inert=true;
+  var vi=reguaCamEl('regua-cam-video');vi.addEventListener('loadedmetadata',reguaCamDims);vi.addEventListener('resize',reguaCamDims);
+  reguaCamDesenha();var fx=L.querySelector('[data-id="fechar"]');if(fx)fx.focus({preventScroll:true});
+  reguaCamAviso('Passo 1 de 2: comprimento.');
+  if(window.DeviceOrientationEvent){reguaCamOri=reguaCamNivel;window.addEventListener('deviceorientation',reguaCamOri);}
+  var md=navigator.mediaDevices;if(!md||!md.getUserMedia){r.cam.erro='sem';reguaCamDesenha();return;}
+  reguaCamLiga(null);}
+function reguaCamFechar(semFoco){reguaCamParaTrilhas();reguaCamArr=null;
+  if(reguaCamOri){window.removeEventListener('deviceorientation',reguaCamOri);reguaCamOri=null;}
+  var L=reguaCamEl('regua-cam');if(L){L.innerHTML='';L.hidden=true;}if(state.regua)state.regua.cam=null;
+  document.body.style.overflow='';var app=reguaCamEl('app');if(app)app.inert=false;
+  if(!semFoco){var b=document.querySelector('[data-act="regua-cam"][data-id="abrir"]');if(b)b.focus({preventScroll:true});}}
+/* Troca de passo: guarda a medida do comprimento e põe o gabarito do passo novo. */
+function reguaCamPasso(c,p){if(c.passo==='len'&&p==='ring'){var m=reguaCamLeitura(c);c.lenMed=m?{px:Math.abs(c.barra.x2-c.barra.x1),cw:c.cartao.w,f:reguaCamF(c)}:c.lenMed;}
+  c.passo=p;c.ao=true;reguaCamPadrao(c);reguaCamZoom();reguaCamDesenha();
+  reguaCamAviso(p==='ring'?'Passo 2 de 2: ring.':'Passo 1 de 2: comprimento.');}
+function reguaCamUsar(){var r=state.regua,c=reguaCamGet();if(!r||!c)return;
+  if(c.passo==='len'){var m0=reguaCamLeitura(c);if(m0)c.lenMed={px:Math.abs(c.barra.x2-c.barra.x1),cw:c.cartao.w,f:reguaCamF(c)};}
+  else{var m1=reguaCamLeitura(c);if(m1)c.dMm=m1.d;}
+  var d=c.dMm||mmDoRing(r.ring),L=c.lenMed?reguaCamLenMm(c.lenMed.px,c.lenMed.cw,c.lenMed.f,d):null,G=c.dMm?reguaRingDoMm(c.dMm):null;
+  if(L==null&&G==null)return;
+  var lenV=L!=null?L:r.len,ringV=G!=null?G:r.ring,n=reguaLimita(lenV,ringV);
+  r.len=n.len;r.ring=n.ring;r.real=n.limitado?{len:Math.round(lenV),ring:Math.round(ringV)}:null;r.origem={nome:'',cam:true,len:n.len,ring:n.ring};
+  reguaCamFechar();reguaAtualiza();
+  var sU=reguaCamEl('regua-sil'),rmU=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(sU&&sU.scrollIntoView)sU.scrollIntoView({behavior:rmU?'auto':'smooth',block:'center'});}
+/* Botões da camada. */
+function reguaCamAcao(id){var c=reguaCamGet();if(id==='abrir'){reguaCamAbrir();return;}if(!c)return;if(id==='fechar'){reguaCamFechar();return;}
+  if(c.erro||!c.vw)return;var pr=reguaCamEl('regua-cam-palco').getBoundingClientRect(),px=c.vw/pr.width,f=reguaCamF(c);
+  switch(id){
+    case 'congelar':
+      if(c.ao){var cn=reguaCamEl('regua-cam-canvas'),vi=reguaCamEl('regua-cam-video');cn.width=c.vw;cn.height=c.vh;try{cn.getContext('2d').drawImage(vi,0,0,c.vw,c.vh);}catch(e){}c.ao=false;}
+      else{c.ao=true;c.amp=1;}break;
+    case 'ampliar': if(c.ao)return;c.amp=c.amp>=3?1:c.amp+1;break;
+    case 'lente': {var tr=c.traseiras||[],i=tr.indexOf(c.lente);if(tr.length>1){c.vw=0;c.vh=0;reguaCamLiga(tr[(i+1)%tr.length]);}break;}
+    case 'cartao-': case 'cartao+': {var k=c.cartao;k.w+=(id==='cartao+'?1:-1)*px;c.mexeu=true;c.foco='cartao';reguaCamLimites(c);break;}
+    case 'len-': case 'len+': {var d=c.dMm||mmDoRing(state.regua.ring),mmPx=reguaCamLenMm(1000,c.cartao.w,f,d)/1000;if(!mmPx)break;
+      var s1=c.barra.x2>=c.barra.x1?1:-1;c.barra.x2+=s1*(id==='len+'?1:-1)/mmPx;c.foco='p2';reguaCamLimites(c);break;}
+    case 'ring-': case 'ring+': {var m=reguaCamLeitura(c),g0=m?m.ring:state.regua.ring,g1=Math.min(Math.max(g0+(id==='ring+'?1:-1),REGUA_LIM.ringMin),REGUA_LIM.ringMax),
+      gp=reguaCamLinhasPx(mmDoRing(g1),c.cartao.w,f);if(gp){var meio=c.linhas.y+c.linhas.gap/2;c.linhas.gap=gp;c.linhas.y=meio-gp/2;}c.foco='linhas';reguaCamLimites(c);break;}
+    case 'proximo': case 'pular': if(id==='pular')c.lenMed=null;reguaCamPasso(c,'ring');return;
+    case 'voltar': reguaCamPasso(c,'len');return;
+    case 'usar': reguaCamUsar();return;
+    default: return;}
+  reguaCamDesenha();}
+/* Arrasto do gabarito (Pointer Events): o deslocamento na tela vira px do vídeo pelo tamanho do palco (já com a ampliação). */
+document.addEventListener('pointerdown',function(ev){var t=ev.target&&ev.target.closest?ev.target.closest('[data-cam-drag]'):null,c=reguaCamGet();if(!t||!c||!c.vw)return;
+  ev.preventDefault();ev.stopPropagation();var pr=reguaCamEl('regua-cam-palco').getBoundingClientRect();
+  reguaCamArr={tipo:t.getAttribute('data-cam-drag'),x:ev.clientX,y:ev.clientY,k:c.vw/pr.width,
+    ini:{k:{x:c.cartao.x,y:c.cartao.y,w:c.cartao.w},b:{x1:c.barra.x1,x2:c.barra.x2,y:c.barra.y},l:{y:c.linhas.y}}};
+  try{t.setPointerCapture(ev.pointerId);}catch(e){}});
+document.addEventListener('pointermove',function(ev){var a=reguaCamArr,c=reguaCamGet();if(!a||!c)return;ev.preventDefault();
+  var dx=(ev.clientX-a.x)*a.k,dy=(ev.clientY-a.y)*a.k,i=a.ini;
+  if(a.tipo==='cartao'){c.cartao.x=i.k.x+dx;c.cartao.y=i.k.y+dy;c.mexeu=true;c.foco='cartao';}
+  else if(a.tipo==='cw'){c.cartao.w=i.k.w+dx;c.mexeu=true;c.foco='cartao';}
+  else if(a.tipo==='p1'){c.barra.x1=i.b.x1+dx;c.barra.y=i.b.y+dy;c.foco='p1';}
+  else if(a.tipo==='p2'){c.barra.x2=i.b.x2+dx;c.barra.y=i.b.y+dy;c.foco='p2';}
+  else if(a.tipo==='linhas'){c.linhas.y=i.l.y+dy;c.foco='linhas';}
+  reguaCamLimites(c);reguaCamPinta();});
+function reguaCamSolta(){if(reguaCamArr){reguaCamArr=null;reguaCamPinta();}}
+document.addEventListener('pointerup',reguaCamSolta);document.addEventListener('pointercancel',reguaCamSolta);
+document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&reguaCamGet()){ev.preventDefault();reguaCamFechar();}});
+window.addEventListener('resize',function(){if(reguaCamGet())reguaCamPinta();});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden'&&reguaCamGet())reguaCamFechar(true);});
 function viewRegua(){var r=reguaGet();
   return '<header class="top"><div class="estudo-head"><button class="btn ghost" data-act="regua-voltar">Voltar</button><h1>Régua de bitola</h1></div></header>'+
     '<p class="faint" style="margin:8px 0 0">Mexa no comprimento e no ring e veja o charuto mudar, em escala real de proporção.</p>'+
@@ -3812,6 +4011,7 @@ document.addEventListener('click',function(ev){
       rBi.real=nBi.limitado?{len:Math.round(iBi.p.len),ring:Math.round(iBi.p.ring)}:null;rBi.origem={nome:iBi.name,len:nBi.len,ring:nBi.ring};reguaAtualiza();
       var sBi=document.getElementById('regua-sil'),rmBi=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if(sBi&&sBi.scrollIntoView)sBi.scrollIntoView({behavior:rmBi?'auto':'smooth',block:'center'});break;}
+    case 'regua-cam': reguaCamAcao(id); break;
     case 'regua-forma': {var rFo=state.regua;if(!rFo||!RG_NOTA_FORMA[b.getAttribute('data-v')])break;rFo.forma=b.getAttribute('data-v');reguaAtualiza();break;}
     case 'regua-vitola': {var rVi=state.regua,vVi=REGUA_VITOLAS[+b.getAttribute('data-i')];if(!rVi||!vVi)break;rVi.len=vVi[2];rVi.ring=vVi[3];rVi.forma=vVi[4];rVi.real=null;reguaAtualiza();
       /* o foco fica no cartão; só a rolagem leva a silhueta do topo à vista (sem animação se o sistema pede menos movimento) */
