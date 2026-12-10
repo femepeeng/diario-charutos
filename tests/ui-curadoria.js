@@ -22,6 +22,8 @@
   function rec(o) { return Object.assign({}, T, o); }
   function ses(id, cid, nm, r, st, d) { return rec({ id: id, cigarId: cid, cigarName: nm, status: 'concluida', visibility: 'private', rating: r, strength: st, createdAt: d, thirds: [{}, {}, {}] }); }
   /* Tudo dentro do try: o finally restaura o estado mesmo quando uma verificação quebra no meio. */
+  /* 2.29.0: este teste confere a Cesta clássica (CESTA_MODO), devolvida no finally */
+  var modoCesta = window.__t && __t.cestaModo ? __t.cestaModo() : null; if (modoCesta) __t.cestaModo('classica');
   try {
     S.cigars = [
       rec({ id: 'ui-c1', name: 'Montecristo #4', origin: 'Cuba', vitola: '129 x 42', strength: 3, status: 'estoque' }),
@@ -113,6 +115,7 @@
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    if (window.__t && __t.cestaModo) __t.cestaModo(modoCesta); /* 2.29.0: volta ao modo da Cesta de antes */
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.contaSec = bk.sec; S.view = bk.view; S.histMode = bk.hist; S.catQ = bk.q; S.catN = bk.n; S.cmpA = bk.a; S.cmpB = bk.b; S.estudo = bk.estudo;
     if (temCesta) __t.cesta(JSON.parse(bk.cesta));
     if (bk.ls == null) localStorage.removeItem(LS); else localStorage.setItem(LS, bk.ls);

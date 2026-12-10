@@ -18,6 +18,8 @@
   var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo };
   var T = { updatedAt: 1, syncedAt: 1 };
   function rec(o) { return Object.assign({}, T, o); }
+  /* 2.29.0: este teste confere a Cesta clássica (CESTA_MODO), devolvida no finally */
+  var modoCesta = window.__t && __t.cestaModo ? __t.cestaModo() : null; if (modoCesta) __t.cestaModo('classica');
   try {
     var cat = __t.catalogItems();
     var provado = cat.filter(function (i) { return /^Cohiba Behike/.test(i.name); })[0];
@@ -340,6 +342,7 @@
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    if (window.__t && __t.cestaModo) __t.cestaModo(modoCesta); /* 2.29.0: volta ao modo da Cesta de antes */
     S.estudo && (S.estudo.dim = null); // fecha a folha antes de restaurar
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv; S.estudo = bk.estudo;
     __t.render(); await wait(80);

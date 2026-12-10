@@ -235,10 +235,11 @@ test('topNotes ignora terços, notas e sabores que não são lista ou texto', as
 // ---- Troca de conta ----
 test('Apagar os registros do aparelho também zera a Cesta', async () => {
   const sb = app(() => Promise.resolve());
-  montar(sb); sb.cesta.fora = ['x']; sb.cesta.size = 7; sb.T.lsMap['diario-cesta'] = '{"v":1,"size":7}';
+  montar(sb); sb.cesta.fora = ['x']; sb.cesta.size = 7; sb.T.lsMap['diario-cesta'] = '{"v":1,"size":7}'; sb.T.lsMap['diario-cesta-tour'] = '{"n":7}';
   await sb.wipeLocalForAccount(); await flush();
   assert.deepStrictEqual(plain(sb.cesta), { v: 1, size: 5, seg: 'todos', fora: [], enviados: [] });
   assert.ok(!('diario-cesta' in sb.T.lsMap), 'diario-cesta continuou no localStorage');
+  assert.ok(!('diario-cesta-tour' in sb.T.lsMap), 'diario-cesta-tour continuou no localStorage');
   assert.strictEqual(sb.T.lsMap['clube-owner'], 'u2');
 });
 

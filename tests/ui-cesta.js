@@ -42,6 +42,8 @@
   function chip(c) { var x = c.querySelector('.chip'); return x ? x.textContent : ''; }
   function grande(b) { var r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }
 
+  /* 2.29.0: este teste confere a Cesta clássica (CESTA_MODO), devolvida no finally */
+  var modoCesta = window.__t && __t.cestaModo ? __t.cestaModo() : null; if (modoCesta) __t.cestaModo('classica');
   try {
     S.cigars = [
       rec({ id: 'uc-k1', name: 'Cohiba Siglo II', origin: 'Cuba', vitola: '129 x 42', strength: 4, status: 'cesta', order: 1 }),
@@ -185,6 +187,7 @@
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    if (window.__t && __t.cestaModo) __t.cestaModo(modoCesta); /* 2.29.0: volta ao modo da Cesta de antes */
     if (dShare) Object.defineProperty(navigator, 'share', dShare); else delete navigator.share;
     if (dClip) Object.defineProperty(navigator, 'clipboard', dClip); else delete navigator.clipboard;
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.contaSec = bk.sec; S.view = bk.view; S.catQ = bk.q; S.catN = bk.n; S.confirm = bk.confirm; S.pedOpen = bk.pedOpen; S.cestaCopia = bk.copia;
