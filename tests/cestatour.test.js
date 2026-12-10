@@ -25,5 +25,64 @@ t('motor embutido', () => {
   assert.ok(Tour.montaBase(TOUR_DADOS.abas, [], TOUR_DADOS.lojas).cands.length > 0);
 });
 
+/* Blocos puros do app (base, curadoria, cestatour) num vm, com o motor do Tour ao lado. */
+const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]).join('\n');
+const TT = carregaTour(), P = { console }; vm.createContext(P);
+for (const b of ['base', 'curadoria', 'cestatour']) vm.runInContext(pick(b), P);
+const { Tour, Mapas: M, TOUR_DADOS: D } = TT;
+const sess = (id, cigarId, nome, status, extra) => Object.assign({ id, cigarId, cigarName: nome, status, thirds: [], rating: 8 }, extra);
+const chaves = hist => Tour.montaBase(D.abas, hist, D.lojas).cands.map(c => c.chave);
+/* objetos do vm têm outro protótipo: compara pelo JSON */
+const eq = (a, b) => assert.deepStrictEqual(JSON.parse(JSON.stringify(a)), b);
+const PAD = { v: 1, n: 5, orc: 600, loja: 'C2Go', pag: 'pix', cats: ['Cubanos', 'Fora de Cuba', 'Nacionais'], filtros: {}, ringMin: 0, ringMax: 0 };
+
+t('conhecidos: diário vazio', () => {
+  const h = P.cestaTourConhecidos([], [], D.abas, M);
+  eq(h, []);
+  assert.strictEqual(chaves(h).length, chaves([]).length);
+});
+t('conhecidos: provado e estoque', () => {
+  const cigars = [{ id: 'c1', name: 'Cohiba Robusto', status: '' }, { id: 'c2', name: 'Bolívar Belicosos Finos', status: 'estoque' }, { id: 'c3', name: 'Montecristo Nº 2', status: '' }];
+  const sessions = [sess('s1', 'c1', 'Cohiba Robusto', 'concluida'), sess('s2', 'c3', 'Montecristo Nº 2', 'aberta')];
+  const h = P.cestaTourConhecidos(cigars, sessions, D.abas, M);
+  assert.strictEqual(h.length, 2);
+  const fora = new Set(h.map(x => x.chave).filter(Boolean)), cs = chaves(h);
+  assert.strictEqual(fora.size, 2, 'os dois casam com o cardápio');
+  fora.forEach(k => assert.ok(!cs.includes(k), k + ' ainda é candidato'));
+});
+t('conhecidos: estoque já provado aparece uma vez', () => {
+  const h = P.cestaTourConhecidos([{ id: 'c1', name: 'Cohiba Robusto', status: 'estoque' }], [sess('s1', 'c1', 'Cohiba Robusto', 'concluida')], D.abas, M);
+  assert.strictEqual(h.length, 1);
+});
+t('conhecidos: força de referência', () => {
+  const h = P.cestaTourConhecidos([{ id: 'c2', name: 'Charuto Inventado Xyz', status: 'estoque', strength: 3 }], [], D.abas, M);
+  assert.strictEqual(h[0].forca, 'Médio');
+});
+t('pedido item sem preço', () => {
+  const x = { nome: 'Cohiba Robusto', bitola: '124 x 50', pais: 'Cuba', forca: 'Médio', capa: 'Cubana', preco: { pix: 555, cartao: 610 }, url: 'https://x', loja: 'L' };
+  const it = P.cestaTourPedidoItem(x, M);
+  assert.deepStrictEqual(Object.keys(it), ['key', 'name', 'bitola', 'origin', 'strength', 'wrapper', 'cigarId', 'veio']);
+  assert.strictEqual(it.strength, 3); assert.strictEqual(it.name, 'Cohiba Robusto'); assert.strictEqual(it.cigarId, null); assert.strictEqual(it.veio, false);
+  assert.ok(!/preco|R\$|http/.test(JSON.stringify(it)));
+});
+t('texto C2Go e loja', () => {
+  const its = [{ nome: 'A B', bitola: '124 x 50', produto: 'A B 124 X 50' }];
+  assert.ok(/\nPagamento: Pix$/.test(P.cestaTourTexto(its, 'pix', 'C2Go', M)));
+  assert.ok(/^Lista de compra \(Loja X\):\n1 A B/.test(P.cestaTourTexto(its, 'cartao', 'Loja X', M)));
+});
+t('load: lixo e faixas', () => {
+  eq(P.cestaTourLoad('x'), PAD);
+  eq(P.cestaTourLoad(null), PAD);
+  eq(P.cestaTourLoad('[1]'), PAD);
+  const r = P.cestaTourLoad(JSON.stringify({ n: 0, orc: -5, pag: 'boleto', loja: '', cats: ['Marte'], filtros: { sabor: ['a'], pais: [1, 'Cuba'] }, ringMin: 5, ringMax: 99 }));
+  eq(r, Object.assign({}, PAD, { filtros: { pais: ['Cuba'] } }));
+  assert.strictEqual(P.cestaTourLoad('{"n":30.7}').n, 30);
+  assert.strictEqual(P.cestaTourLoad('{"loja":"*"}').loja, '*');
+});
+t('save ida e volta', () => {
+  const x = { v: 1, n: 7, orc: 1200, loja: 'Loja X', pag: 'cartao', cats: ['Cubanos'], filtros: { capa: ['Maduro'] }, ringMin: 40, ringMax: 56 };
+  eq(P.cestaTourLoad(P.cestaTourSave(x)), x);
+});
+
 console.log(ok + ' ok, ' + falhas + ' falhas');
 if (falhas) process.exit(1);

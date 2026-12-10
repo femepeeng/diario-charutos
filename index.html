@@ -2535,6 +2535,36 @@ function cestaLoad(raw){var d={v:1,size:5,seg:'todos',fora:[],enviados:[]},o=nul
   return d;}
 function cestaSave(st){st=st||{};return JSON.stringify({v:1,size:st.size,seg:st.seg,fora:(st.fora||[]).slice(-200),enviados:(st.enviados||[]).slice(-20)});}
 /* @end:cesta */
+/* @pure:cestatour */
+/* Cesta do Tour (2.29.0): liga o diário ao motor do Tour (M = window.Mapas, embutido no <script id="tour-mapas">). */
+var TOUR_CATS=['Cubanos','Fora de Cuba','Nacionais'],TOUR_FDIMS=['pais','formato','forca','capa','marca'];
+/* Charutos já conhecidos no formato do hist do Tour: os provados (sessão concluída) e os do Estoque, um registro por charuto. */
+function cestaTourConhecidos(cigars,sessions,abas,M){var feitas={},ss=[];
+  (sessions||[]).forEach(function(s){if(s&&s.status==='concluida'){ss.push(s);if(s.cigarId)feitas[s.cigarId]=1;}});
+  (cigars||[]).forEach(function(c){if(c&&!feitas[c.id]&&String(c.status||'').split(',').indexOf('estoque')>=0)
+    ss.push({id:'estoque:'+c.id,cigarId:c.id,cigarName:c.name,status:'concluida',thirds:[]});});
+  if(!ss.length)return [];
+  return M.provados({cigars:cigars||[],sessions:ss},abas).map(function(h){if(!h.forca)h.forca=h.forcaRef||'';return h;});}
+/* Item do pedido enviado: os dados do charuto, sem preço, loja nem endereço. */
+function cestaTourPedidoItem(x,M){return {key:normName(x.nome),name:x.nome,bitola:x.bitola||'',origin:x.pais||'',
+  strength:M.FORCAS.indexOf(x.forca)+1||null,wrapper:M.capaChave(x.capa||''),cigarId:null,veio:false};}
+function cestaTourTexto(itens,pag,loja,M){var t=M.pedidoTexto(itens,pag);
+  return loja==='C2Go'?t:t.replace(/^[^\n]*/,'Lista de compra ('+loja+'):');}
+/* Escolhas da tela (localStorage diario-cesta-tour): cada campo inválido volta ao padrão sozinho. */
+function cestaTourLoad(raw){var d={v:1,n:5,orc:600,loja:'C2Go',pag:'pix',cats:TOUR_CATS.slice(),filtros:{},ringMin:0,ringMax:0},o=null;
+  try{o=JSON.parse(raw);}catch(e){o=null;}
+  if(!o||typeof o!=='object'||Array.isArray(o))return d;
+  var n=Math.floor(+o.n);if(n>=1&&n<=30)d.n=n;
+  var v=+o.orc;if(v>=1&&v<=100000)d.orc=v;
+  if(o.pag==='pix'||o.pag==='cartao')d.pag=o.pag;
+  if(typeof o.loja==='string'&&o.loja&&o.loja.length<=60)d.loja=o.loja;
+  if(Array.isArray(o.cats)){var cs=TOUR_CATS.filter(function(c){return o.cats.indexOf(c)>=0;});if(cs.length)d.cats=cs;}
+  if(o.filtros&&typeof o.filtros==='object'&&!Array.isArray(o.filtros))TOUR_FDIMS.forEach(function(k){var l=o.filtros[k];
+    if(!Array.isArray(l))return;l=l.filter(function(s){return typeof s==='string'&&s;}).slice(0,50);if(l.length)d.filtros[k]=l;});
+  ['ringMin','ringMax'].forEach(function(k){var r=Math.floor(+o[k]);if(r>=20&&r<=80)d[k]=r;});
+  return d;}
+function cestaTourSave(st){return JSON.stringify({v:1,n:st.n,orc:st.orc,loja:st.loja,pag:st.pag,cats:st.cats,filtros:st.filtros,ringMin:st.ringMin,ringMax:st.ringMax});}
+/* @end:cestatour */
 /* ===== Clube: administração, mensagens e avisos (2.9.0) ===== */
 /* @pure:clube */
 function p2(n){return (n<10?'0':'')+n;}
