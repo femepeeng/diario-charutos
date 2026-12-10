@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -123,6 +123,26 @@ test('vivosOrdem: quem começou por último vem primeiro, sem repetir nem item s
     { uid: 'b', nome: 'Membro', charuto: 'Charuto', ha: 'há 10 min' },
     { uid: 'a', nome: 'Ana', charuto: 'Montecristo Nº 4', ha: 'há 30 min' }]);
   assert.deepStrictEqual(plain(f(null, ag)), []);
+});
+
+test('temaEfetivo: a escolha guardada vale mais que o sistema; valor inválido segue o sistema', () => {
+  assert.strictEqual(typeof X.temaEfetivo, 'function', 'temaEfetivo fora do bloco @pure:inicio');
+  assert.strictEqual(X.temaEfetivo('light', false), 'light');
+  assert.strictEqual(X.temaEfetivo('dark', true), 'dark');
+  assert.strictEqual(X.temaEfetivo(null, true), 'light');
+  assert.strictEqual(X.temaEfetivo(null, false), 'dark');
+  assert.strictEqual(X.temaEfetivo('azul', true), 'light');
+});
+
+test('temaBtnHtml: diz o que o toque faz, sem emoji e com ícone escondido do leitor', () => {
+  assert.strictEqual(typeof X.temaBtnHtml, 'function', 'temaBtnHtml fora do bloco @pure:inicio');
+  const e = X.temaBtnHtml('dark'), c = X.temaBtnHtml('light');
+  assert.ok(/data-act="tema"/.test(e) && /aria-label="Usar o tema claro"/.test(e), e);
+  assert.ok(/aria-label="Usar o tema escuro"/.test(c), c);
+  assert.ok(/<svg[^>]*aria-hidden="true"/.test(e) && /<svg[^>]*aria-hidden="true"/.test(c));
+  const sem = s => s.replace(/aria-label="[^"]*"|title="[^"]*"/g, '');
+  assert.notStrictEqual(sem(e), sem(c), 'o ícone muda com o tema');
+  assert.ok(!/[🌀-🫿☀-➿]/u.test(e + c), 'sem emoji');
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

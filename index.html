@@ -6,6 +6,7 @@
 <title>Diário de Degustação</title>
 <meta name="theme-color" content="#17110D">
 <meta name="color-scheme" content="dark light">
+<script>try{var _tm=localStorage.getItem('diario-tema');if(_tm==='light'||_tm==='dark'){document.documentElement.setAttribute('data-theme',_tm);document.querySelector('meta[name="theme-color"]').setAttribute('content',_tm==='light'?'#F5EFE5':'#17110D');}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -62,7 +63,8 @@ header.top{padding-top:28px; display:flex; flex-direction:column; gap:8px}
 .mode .sdot{flex:none}
 .toprow{display:flex; align-items:flex-start; justify-content:space-between; gap:12px}
 .toptitle{display:flex; flex-direction:column; gap:8px; min-width:0}
-.crown{flex:none; width:48px; height:48px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--ember); display:inline-flex; align-items:center; justify-content:center; position:relative}
+.topbtns{display:flex; gap:8px; flex:none}
+.crown,.tema{flex:none; width:48px; height:48px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface2); color:var(--ember); display:inline-flex; align-items:center; justify-content:center; position:relative}
 .crown[aria-current="page"]{border-color:var(--ember)}
 .crown .cdot{position:absolute; top:7px; right:7px; width:8px; height:8px; border-radius:50%; background:var(--ember); border:2px solid var(--surface2)}
 .sdot{width:8px; height:8px; border-radius:50%; background:var(--faint); flex-shrink:0}
@@ -667,7 +669,7 @@ details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.27.0', APP_BUILD='09/12/2026';
+var APP_VERSION='2.28.0', APP_BUILD='10/12/2026';
 /* @pure:base */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 /* @end:base */
@@ -989,6 +991,12 @@ function vivosOrdem(lista,agora){var vistos={},out=[];
   (lista||[]).forEach(function(v){if(!v||!v.uid||vistos[v.uid])return;vistos[v.uid]=1;out.push(v);});
   out.sort(function(a,b){var x=Date.parse(a.started_at||'')||0,y=Date.parse(b.started_at||'')||0;return y-x;});
   return out.map(function(v){return {uid:v.uid,nome:String(v.display_name||'').trim()||'Membro',charuto:String(v.cigar_name||'').trim()||'Charuto',ha:haMin(v.started_at,agora)};});}
+/* Tema: a escolha guardada (diario-tema) vale mais que a do sistema. */
+function temaEfetivo(salvo,sistemaClaro){return salvo==='light'||salvo==='dark'?salvo:(sistemaClaro?'light':'dark');}
+var TEMA_SOL='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+  TEMA_LUA='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>';
+/* O ícone mostra o tema para o qual o toque leva: o sol no escuro, a lua no claro. */
+function temaBtnHtml(t){var l=t==='dark'?'Usar o tema claro':'Usar o tema escuro';return '<button class="tema" data-act="tema" aria-label="'+l+'" title="'+l+'">'+(t==='dark'?TEMA_SOL:TEMA_LUA)+'</button>';}
 /* @end:inicio */
 /* Conhecimento adaptado de "O Guia Definitivo do Charuto" (Johny Oliveira), com trechos contraditórios ou de risco à saúde deixados de fora. */
 /* @pure:guia */
@@ -2849,7 +2857,13 @@ function statusLine(){
 }
 function clubButton(){if(!cloud.configured)return '';var on=state.tab==='clube',lbl=isMember()?'Abrir o clube':'Entrar no clube';
   return '<button class="crown" data-act="tab" data-id="'+(isMember()?'clube':'conta')+'" aria-label="'+lbl+'" title="'+lbl+'"'+(on?' aria-current="page"':'')+'>'+CROWN_ICON+(isMember()?'':'<span class="cdot" aria-hidden="true"></span>')+'</button>';}
-function viewHeader(){var j=state.loaded&&done().length?journey():null;return '<header class="top"><div class="toprow"><div class="toptitle"><div class="eyebrow">Charutos · paladar e sensações</div><h1>Diário de Degustação</h1></div>'+clubButton()+'</div>'+(j?'<button class="linkbtn lvl" style="text-decoration:none" data-act="tab" data-id="paladar"><b>'+esc(j.name)+'</b><span class="num faint">'+j.xp+' pts · '+j.on.length+' conquistas</span></button>':'')+'<p class="mode">'+statusLine()+'</p></header>';}
+function temaSalvo(){try{return localStorage.getItem('diario-tema');}catch(e){return null;}}
+function temaAtual(){return temaEfetivo(temaSalvo(),!!(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches));}
+/* Troca o tema sem render(): o botão é trocado no lugar e o foco fica nele. */
+function temaTroca(btn){var t=temaAtual()==='dark'?'light':'dark',m=document.querySelector('meta[name="theme-color"]');document.documentElement.setAttribute('data-theme',t);
+  try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#F5EFE5':'#17110D');
+  var w=document.createElement('div');w.innerHTML=temaBtnHtml(t);var nb=w.firstChild;if(btn&&btn.parentNode){btn.parentNode.replaceChild(nb,btn);nb.focus();}}
+function viewHeader(){var j=state.loaded&&done().length?journey():null;return '<header class="top"><div class="toprow"><div class="toptitle"><div class="eyebrow">Charutos · paladar e sensações</div><h1>Diário de Degustação</h1></div><div class="topbtns">'+temaBtnHtml(temaAtual())+clubButton()+'</div></div>'+(j?'<button class="linkbtn lvl" style="text-decoration:none" data-act="tab" data-id="paladar"><b>'+esc(j.name)+'</b><span class="num faint">'+j.xp+' pts · '+j.on.length+' conquistas</span></button>':'')+'<p class="mode">'+statusLine()+'</p></header>';}
 /* Conta: Histórico, Paladar, Cesta e Perfil são sub-abas dela (2.11.0). Os valores de state.tab não mudaram;
    'conta' é o Perfil. state.contaSec guarda a última sub-aba aberta nesta sessão do app, só na memória. */
 var CONTA_SECS=[['historico','Histórico'],['paladar','Paladar'],['cesta','Cesta'],['conta','Perfil']];
@@ -4147,6 +4161,7 @@ document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-act]');if(!b)return;
   var act=b.getAttribute('data-act'),id=b.getAttribute('data-id'),val=b.getAttribute('data-val'),field=b.getAttribute('data-field');
   switch(act){
+    case 'tema': temaTroca(b); break;
     case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'mapas-abrir': {state.mapas={sel:null,de:{tab:state.tab,contaSec:state.contaSec,acvFilter:state.acvFilter||'todos',scroll:window.scrollY}};state.view='mapas';render();window.scrollTo(0,0);break;}
