@@ -1940,7 +1940,7 @@ function _mpVal(e,dim){if(dim==='zona')return e.len!=null&&e.ring!=null&&_mpDent
 function _mpRot(dim,v){return dim==='forca'?'Força '+v:dim==='capa'?(WRAPPERS[v]?WRAPPERS[v][0]:v):v;}
 function _mpOrdem(dim){return function(a,b){return dim==='forca'?(+a.v)-(+b.v):b.total-a.total||String(a.v).localeCompare(String(b.v));};}
 function mapasBarras(d,dim){var m={},sd=0;
-  d.ents.forEach(function(e){var v=_mpVal(e,dim);if(!v){sd++;return;}var l=m[v]=m[v]||{v:v,rotulo:_mpRot(dim,v),total:0,provados:0,estoque:0,notas:[],nSess:0};
+  d.ents.forEach(function(e){var v=_mpVal(e,dim);if(!v){if(dim!=='zona'||e.len==null||e.ring==null)sd++;return;}/* zona: bitola fora da escala já sai na nota do mapa */var l=m[v]=m[v]||{v:v,rotulo:_mpRot(dim,v),total:0,provados:0,estoque:0,notas:[],nSess:0};
     l.total++;if(e.estado==='provado')l.provados++;else if(e.estado==='estoque')l.estoque++;l.notas=l.notas.concat(e.notas);l.nSess+=e.sess.length;});
   return {linhas:Object.keys(m).map(function(v){var l=m[v];return {v:l.v,rotulo:l.rotulo,total:l.total,provados:l.provados,estoque:l.estoque,nota:l.notas.length?cAvg(l.notas):null,nSess:l.nSess};}).sort(_mpOrdem(dim)),semDado:sd};}
 function mapasFalta(d){var o={};MAPAS_DIMS.forEach(function(dim){o[dim]=mapasBarras(d,dim).linhas.filter(function(l){return !l.provados;}).map(function(l){return {v:l.v,rotulo:l.rotulo,total:l.total};});});return o;}

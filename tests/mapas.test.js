@@ -121,6 +121,7 @@ test('mapasBarras zona só com bitola dentro da escala do mapa', () => {
   const z = X.mapasBarras(D(), 'zona');
   const tot = z.linhas.reduce((s, l) => s + l.total, 0);
   assert.strictEqual(tot, 4); // a, b, c, avulso (d sem bitola, e fora da escala)
+  assert.strictEqual(z.semDado, 1, "fora da escala tem bitola: entra na nota da escala, não em sem dado");
 });
 
 test('mapasFalta só traz valores sem provado', () => {
