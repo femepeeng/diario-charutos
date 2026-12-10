@@ -3596,23 +3596,29 @@ function paladarAnalysis(){
   var h='<div class="stats"><div class="stat"><b class="num">'+a.R.length+'</b><span>sessões com nota</span></div><div class="stat"><b class="num">'+fmt1(a.mean)+'</b><span>nota média</span></div><div class="stat"><b class="num">'+(a.dur?Math.round(a.dur)+' min':'—')+'</b><span>duração média</span></div></div>';
   var ins=paladarInsights(a);
   if(ins.length)h+='<div class="panel"><h2>O que seus registros mostram</h2><ul class="insights">'+ins.map(function(t){return '<li>'+t+'</li>';}).join('')+'</ul><p class="faint" style="font-size:13px">Calculado só com as suas sessões. Com poucas sessões, trate como pista, não como regra.</p></div>';
-  h+='<div class="panel"><h3>Ranking por nota média</h3><div class="hbars">'+a.rank.map(function(r){return hbar(esc(r.name),r.avg,10,fmt1(r.avg)+(r.n>1?' · '+r.n+'x':''));}).join('')+'</div></div>';
+  h+=paladarRankingHtml(a);
   h+='<div class="panel"><h3>Força percebida e nota</h3><p class="muted" style="font-size:14px">Nota média em cada nível de força que você marcou no fechamento.</p><div class="hbars">'+a.str.map(function(x){
     return hbar(x.v+' · '+esc(strengthLabel(x.v))+(x.tont?' · tontura '+x.tont+'x':''),x.avg||0,10,x.n?fmt1(x.avg)+' · '+x.n+(x.n>1?' sessões':' sessão'):'sem sessões',!x.n||x.avg<a.mean);}).join('')+'</div></div>';
   /* Corte e nota (2.21.0): só com 2 ou mais cortes, cada um com pelo menos 2 sessões com nota. */
   var cn=corteNotas(a.R);
   if(cn.length)h+='<div class="panel"><h3>Corte e nota</h3><p class="muted" style="font-size:14px">Nota média das sessões em cada tipo de corte. Só entram cortes usados em pelo menos 2 sessões com nota.</p><div class="hbars">'+cn.map(function(x){
     return hbar(esc(corteLabel(x.v)),x.avg,10,fmt1(x.avg)+' · '+x.n+' sessões',x.avg<a.mean);}).join('')+'</div></div>';
-  if(a.up.length||a.down.length){h+='<div class="panel"><h3>Sabores e sua nota</h3><p class="muted" style="font-size:14px">Comparação da nota média das sessões em que cada sabor apareceu com a sua média geral. Só entram sabores marcados em pelo menos 2 sessões.</p>';
-    if(a.up.length)h+='<b style="font-size:14px">Acima da sua média</b><div class="tags">'+a.up.map(function(x){return '<span class="chip up"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
-    if(a.down.length)h+='<b style="font-size:14px">Abaixo da sua média</b><div class="tags">'+a.down.map(function(x){return '<span class="chip down"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
-    h+='</div>';}
-  if(a.fams.length){var mx=a.fams[0].c;h+='<div class="panel"><h3>Famílias de sabor mais marcadas</h3><div class="hbars">'+a.fams.map(function(x){return hbar('<span class="dot" style="display:inline-block;margin-right:6px;background:'+x.f.color+'"></span>'+esc(x.f.label),x.c,mx,Math.round(x.c/a.tot*100)+'%');}).join('')+'</div></div>';}
-  if(a.gap.length)h+='<div class="panel"><h3>Força esperada × sentida</h3><div class="cmp"><table><thead><tr><th>Charuto</th><th>Esperada</th><th>Sentida</th></tr></thead><tbody>'+a.gap.map(function(g){return '<tr><td>'+esc(g.name)+'<div class="faint" style="font-size:12px">'+esc(fmtDate(g.date))+'</div></td><td>'+meter(g.exp)+'</td><td>'+meter(g.got)+'</td></tr>';}).join('')+'</tbody></table></div></div>';
+  h+=paladarSaboresHtml(a)+paladarFamiliasHtml(a)+paladarGapHtml(a);
   var ctx=[];if(a.moments.length)ctx.push('Momento: '+a.moments.map(function(m){return esc(m[0])+' '+m[1];}).join(', '));if(a.drinks.length)ctx.push('Bebida: '+a.drinks.map(function(m){return esc(m[0])+' '+m[1];}).join(', '));
   if(ctx.length)h+='<div class="panel"><h3>Seus hábitos</h3>'+ctx.map(function(t){return '<p class="muted">'+t+'</p>';}).join('')+'</div>';
   return h;
 }
+/* Painéis comuns ao Paladar e aos Mapas (2.27.0), com o mesmo analyze(): as duas telas nunca dizem coisas diferentes. '' quando o painel não aparece. */
+function paladarRankingHtml(a){return '<div class="panel"><h3>Ranking por nota média</h3><div class="hbars">'+a.rank.map(function(r){return hbar(esc(r.name),r.avg,10,fmt1(r.avg)+(r.n>1?' · '+r.n+'x':''));}).join('')+'</div></div>';}
+function paladarSaboresHtml(a){if(!a.up.length&&!a.down.length)return '';
+  var h='<div class="panel"><h3>Sabores e sua nota</h3><p class="muted" style="font-size:14px">Comparação da nota média das sessões em que cada sabor apareceu com a sua média geral. Só entram sabores marcados em pelo menos 2 sessões.</p>';
+  if(a.up.length)h+='<b style="font-size:14px">Acima da sua média</b><div class="tags">'+a.up.map(function(x){return '<span class="chip up"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
+  if(a.down.length)h+='<b style="font-size:14px">Abaixo da sua média</b><div class="tags">'+a.down.map(function(x){return '<span class="chip down"><span class="dot" style="background:'+(NOTE_COLOR[x.n]||'#999')+'"></span>'+esc(x.n)+' <span class="num faint">'+fmt1(x.avg)+'</span></span>';}).join('')+'</div>';
+  return h+'</div>';}
+function paladarFamiliasHtml(a){if(!a.fams.length)return '';var mx=a.fams[0].c;
+  return '<div class="panel"><h3>Famílias de sabor mais marcadas</h3><div class="hbars">'+a.fams.map(function(x){return hbar('<span class="dot" style="display:inline-block;margin-right:6px;background:'+x.f.color+'"></span>'+esc(x.f.label),x.c,mx,Math.round(x.c/a.tot*100)+'%');}).join('')+'</div></div>';}
+function paladarGapHtml(a){if(!a.gap.length)return '';
+  return '<div class="panel"><h3>Força esperada × sentida</h3><div class="cmp"><table><thead><tr><th>Charuto</th><th>Esperada</th><th>Sentida</th></tr></thead><tbody>'+a.gap.map(function(g){return '<tr><td>'+esc(g.name)+'<div class="faint" style="font-size:12px">'+esc(fmtDate(g.date))+'</div></td><td>'+meter(g.exp)+'</td><td>'+meter(g.got)+'</td></tr>';}).join('')+'</tbody></table></div></div>';}
 /* ---- Aba Cesta: pedidos enviados, montagem da cesta e Catálogo ---- */
 function cestaAtual(P){return cestaPlan(catalogItems(),state.cigars,state.sessions,{size:cesta.size,seg:cesta.seg,fora:cesta.fora,enviados:cestaEnviadosKeys(cesta.enviados),P:P});}
 /* Perfil e selos do último desenho da aba: a busca e o "Mostrar mais" reaproveitam, sem remontar a cesta a cada tecla. */
