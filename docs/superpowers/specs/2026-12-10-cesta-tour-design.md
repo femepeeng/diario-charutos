@@ -49,6 +49,7 @@ Isso foi decisão do Felipe em 10/12/2026 (caminho B): preço e loja entram no D
 - **Dentro do `index.html`, em dois `<script>` próprios:**
   - `<script id="tour-motor">` guarda uma cópia sem mudança do `tour.js` do Tour.
   - `<script id="tour-dados">` guarda o `dados.js`.
+  - Na execução entrou um terceiro, `<script id="tour-mapas">`, com o `mapas.js` do Tour: o `provados`, o `pedidoTexto` e o `capaChave` são reaproveitados dele.
   - O motor usa JavaScript moderno (`??`, `...`). Por estar num `<script>` separado, um navegador antigo perde só a Cesta, e o resto do app segue. Sem `window.Tour`, a Cesta diz que o navegador não roda a sugestão.
 - **Atualização mensal:**
   - O `gera-dados.js` do Tour troca o conteúdo dos dois `<script>` no `index.html` do Diário, sem mexer no resto.
