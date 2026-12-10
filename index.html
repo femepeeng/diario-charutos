@@ -1822,9 +1822,10 @@ function reguaCorteSvg(ring){ring=_num(ring,50);
 function _mx(len){var M=REGUA_MAPA;return M.x0+(len-80)/160*M.w;}
 function _my(ring){var M=REGUA_MAPA;return M.y0+(70-ring)/44*M.h;}
 /* Mapa dos formatos (viewBox 330 x 240, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
-function reguaMapaSvg(len,ring){len=_num(len,124);ring=_num(ring,50);
+/* opt (2.27.0, Mapas): {pontos: SVG desenhado por cima das áreas, semMarca: sem o marcador da medida, aria: rótulo próprio}. */
+function reguaMapaSvg(len,ring,opt){len=_num(len,124);ring=_num(ring,50);opt=opt||{};
   var M=REGUA_MAPA,zs=reguaZonas(),s,i;
-  s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" role="img" aria-label="'+esc('Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
+  s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" role="img" aria-label="'+esc(opt.aria||'Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
   for(i=0;i<zs.length;i++){var z=zs[i],x=_mx(z.len0),w=_mx(z.len1)-x,y=_my(z.ring1),h=_my(z.ring0)-y;
     s+='<rect class="zona" x="'+_rn(x)+'" y="'+_rn(y)+'" width="'+_rn(w)+'" height="'+_rn(h)+'" style="fill:var('+(i%2?'--z1':'--z2')+');stroke:var(--bg)" stroke-width="1.2"/>';
     if(w>=String(z.curto).length*4.9+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10.2px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
@@ -1832,6 +1833,7 @@ function reguaMapaSvg(len,ring){len=_num(len,124);ring=_num(ring,50);
   for(i=0,v=[80,120,160,200,240];i<v.length;i++)s+='<text x="'+_rn(_mx(v[i]))+'" y="'+(M.y0+M.h+13)+'" text-anchor="middle" '+ex+'>'+v[i]+'</text>';
   for(i=0,v=[30,40,50,60,70];i<v.length;i++)s+='<text x="'+(M.x0-4)+'" y="'+_rn(_my(v[i])+3.5)+'" text-anchor="end" '+ex+'>'+v[i]+'</text>';
   s+='<text x="'+(M.x0+M.w)+'" y="'+(M.y0+M.h+27)+'" text-anchor="end" '+ex+'>'+esc('comprimento (mm) →')+'</text><text x="2" y="'+(M.y0+M.h+27)+'" '+ex+'>ring ↑</text>';
+  s+=opt.pontos||'';if(opt.semMarca)return s+'</svg>';
   var px=_mx(Math.min(Math.max(+len||80,80),240)),py=_my(Math.min(Math.max(+ring||26,26),70));
   s+='<line x1="'+_rn(px)+'" y1="'+M.y0+'" x2="'+_rn(px)+'" y2="'+(M.y0+M.h)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
     +'<line x1="'+M.x0+'" y1="'+_rn(py)+'" x2="'+(M.x0+M.w)+'" y2="'+_rn(py)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
@@ -1888,6 +1890,57 @@ function reguaCamLenMm(pontasPx,cartaoPx,f,dMm){var p=_camN(pontasPx),c=_camN(ca
   return p*RG_CARTAO.w/c*(H-d/2)/H;}
 function reguaRingDoMm(mm){var m=_camN(mm);return m?Math.round(m*64/25.4):null;}
 /* @end:regua */
+/* @pure:mapas */
+/* Mapas do paladar (2.27.0): o catálogo e os provados do diário por país, força, capa, formato e bitola. Só contas; o desenho da tela fica no viewMapas.
+   Provado = sessão concluída, agrupada pelo nome normalizado, a mesma chave do estudoItens (o "Já provei" do Catálogo de estudo). */
+function _mpT(v){if(typeof v==='number')return v;var n=Date.parse(v);return isFinite(n)?n:0;}
+function _mpNotas(ss){return ss.map(function(x){return x.r;}).filter(function(r){return r!=null;});}
+function _mpForca(ss,ref){var f=ss.map(function(x){return x.f;}).filter(Boolean);return f.length?String(Math.round(cAvg(f))):(ref?String(ref):'');}
+function _mpDentro(len,ring){return len>=80&&len<=240&&ring>=26&&ring<=70;}
+function mapasDados(itens,cigars,sessions){var byId={},cg={},est={},grp={},seen={},ents=[],pc=0,pf=0,cn=0;
+  (cigars||[]).forEach(function(c){byId[c.id]=c;var k=normName(c.name);if(!k)return;if(!cg[k])cg[k]=c;if(String(c.status||'').split(',').indexOf('estoque')>=0)est[k]=true;});
+  (sessions||[]).forEach(function(s){if(s.status!=='concluida')return;var c=byId[s.cigarId],k=normName(c?c.name:s.cigarName);if(!k)return;
+    var g=grp[k]=grp[k]||{c:null,nome:c?c.name:s.cigarName,sess:[]};if(!g.c)g.c=c||cg[k]||null;
+    var r=typeof s.rating==='number'?s.rating:null;if(r!=null)cn++;
+    g.sess.push({r:r,f:s.strength>=1&&s.strength<=5?s.strength:null,rebuy:s.rebuy||'',t:_mpT(s.endedAt||s.createdAt)});});
+  estudoItens(itens,cigars,sessions).forEach(function(o){var it=o.it,a=o.a,k=a.chave,g=grp[k],p=it.p,ac=a.acervo.indexOf('estoque')>=0;if(g){seen[k]=1;pc++;}
+    ents.push({key:k,nome:it.name,noCat:true,pais:it.country||'',forca:g?_mpForca(g.sess,forcaRef(it).v):(a.forca||''),capa:it.wrapper||'',fmt:it.fmt||'',marca:it.brand||'',
+      len:p?p.len:null,ring:p?p.ring:null,fig:!!it.fig,estado:g?'provado':(ac?'estoque':'explorar'),est:ac,notas:g?_mpNotas(g.sess):[],sess:g?g.sess:[]});});
+  Object.keys(grp).forEach(function(k){if(seen[k])return;var g=grp[k],c=g.c||{name:g.nome},at=cigarAttrs(c),p=parseVitola(c.vitola);pf++;
+    ents.push({key:k,nome:c.name||g.nome,noCat:false,pais:at.country||'',forca:_mpForca(g.sess,c.strength),capa:at.wrapper||'',fmt:at.fmt||'',marca:at.brand||'',
+      len:p?p.len:null,ring:p?p.ring:null,fig:at.fig==='Figurados',estado:'provado',est:!!est[k],notas:_mpNotas(g.sess),sess:g.sess});});
+  return {ents:ents,provadosCat:pc,provadosFora:pf,totalCat:(itens||[]).length,comNota:cn};}
+function mapasFaixa(n){return n==null?'n0':n>=8.5?'n1':n>=7?'n2':n>=5?'n3':'n4';}
+var MAPAS_DIMS=['pais','fmt','forca','capa'];
+function _mpVal(e,dim){if(dim==='zona')return e.len!=null&&e.ring!=null&&_mpDentro(e.len,e.ring)?vitolaClass({len:e.len,ring:e.ring})[0]:'';return e[dim]||'';}
+function _mpRot(dim,v){return dim==='forca'?'Força '+v:dim==='capa'?(WRAPPERS[v]?WRAPPERS[v][0]:v):v;}
+function _mpOrdem(dim){return function(a,b){return dim==='forca'?(+a.v)-(+b.v):b.total-a.total||String(a.v).localeCompare(String(b.v));};}
+function mapasBarras(d,dim){var m={},sd=0;
+  d.ents.forEach(function(e){var v=_mpVal(e,dim);if(!v){sd++;return;}var l=m[v]=m[v]||{v:v,rotulo:_mpRot(dim,v),total:0,provados:0,estoque:0,notas:[],nSess:0};
+    l.total++;if(e.estado==='provado')l.provados++;else if(e.estado==='estoque')l.estoque++;l.notas=l.notas.concat(e.notas);l.nSess+=e.sess.length;});
+  return {linhas:Object.keys(m).map(function(v){var l=m[v];return {v:l.v,rotulo:l.rotulo,total:l.total,provados:l.provados,estoque:l.estoque,nota:l.notas.length?cAvg(l.notas):null,nSess:l.nSess};}).sort(_mpOrdem(dim)),semDado:sd};}
+function mapasFalta(d){var o={};MAPAS_DIMS.forEach(function(dim){o[dim]=mapasBarras(d,dim).linhas.filter(function(l){return !l.provados;}).map(function(l){return {v:l.v,rotulo:l.rotulo,total:l.total};});});return o;}
+/* Preferências: nota média por valor, só com 2 ou mais sessões com nota; a força é a de cada sessão (a sentida). Até 5 por dimensão. */
+function mapasPrefs(d){var o={};['pais','fmt','forca','capa','marca'].forEach(function(dim){var m={};
+    d.ents.forEach(function(e){e.sess.forEach(function(s){if(s.r==null)return;var v=dim==='forca'?(s.f?String(s.f):''):_mpVal(e,dim);if(v)(m[v]=m[v]||[]).push(s.r);});});
+    var ls=Object.keys(m).filter(function(v){return m[v].length>=2;}).map(function(v){return {v:v,rotulo:_mpRot(dim,v),nota:cAvg(m[v]),n:m[v].length};})
+      .sort(function(a,b){return b.nota-a.nota||b.n-a.n;});
+    o[dim]={linhas:ls.slice(0,5),mais:Math.max(0,ls.length-5)};});return o;}
+/* "Você recompraria": a resposta mais recente de Recompraria (sessão concluída) é Sim. */
+function mapasRecompra(d){var out=[];d.ents.forEach(function(e){var u=null;e.sess.forEach(function(s){if(s.rebuy&&(!u||s.t>=u.t))u=s;});
+  if(u&&u.rebuy==='Sim')out.push({nome:e.nome,estoque:!!e.est});});return out;}
+/* Mapa das bitolas sobre as 13 áreas da Régua: explorar (cinza), Estoque (contorno), provado (cor da nota), figurado em losango.
+   Medidas repetidas ganham um deslocamento fixo pelo índice da repetição, para os pontos não se esconderem. */
+function mapasBitolasSvg(d){var cnt={},pts={x:'',e:'',p:''},fora=0,np=0;
+  d.ents.forEach(function(e){if(e.len==null||e.ring==null)return;if(!_mpDentro(e.len,e.ring)){fora++;return;}
+    var kk=Math.round(e.len)+'x'+Math.round(e.ring),k=cnt[kk]=cnt[kk]==null?0:cnt[kk]+1;
+    var x=_mx(e.len)+((k*37)%7)-3,y=_my(e.ring)+(((k*53)%7)-3)*0.6;
+    var t=e.estado==='provado'?'p':e.estado==='estoque'?'e':'x',cls=t==='p'?'mp-p mp-'+mapasFaixa(e.notas.length?cAvg(e.notas):null):'mp-'+t,r=t==='p'?3.4:t==='e'?2.4:1.6;if(t==='p')np++;
+    pts[t]+=e.fig?'<path class="mp-fig '+cls+'" d="M'+_rn(x)+' '+_rn(y-r)+'L'+_rn(x+r)+' '+_rn(y)+'L'+_rn(x)+' '+_rn(y+r)+'L'+_rn(x-r)+' '+_rn(y)+'Z"/>'
+      :'<circle class="'+cls+'" cx="'+_rn(x)+'" cy="'+_rn(y)+'" r="'+r+'"/>';});
+  return {svg:reguaMapaSvg(null,null,{pontos:'<g class="mp-pts">'+pts.x+pts.e+pts.p+'</g>',semMarca:true,
+    aria:'Mapa das bitolas: os charutos do catálogo por comprimento e ring, com '+np+' provados em cor. A lista de áreas logo abaixo traz os mesmos números.'}),foraEscala:fora};}
+/* @end:mapas */
 /* ===== Cesta: pedido montado pela afinidade (2.10.0) ===== */
 /* @pure:cesta */
 var SEG_PLURAL={c:'Cubanos',f:'Fora de Cuba',n:'Nacionais'};
