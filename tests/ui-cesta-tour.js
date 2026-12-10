@@ -98,6 +98,12 @@
     var baixos = alvos.filter(function (e) { return e.getBoundingClientRect().height < 44; }).map(function (e) { return e.getAttribute('data-act') || e.getAttribute('data-tour') || e.tagName; });
     check('17. alvos de 44 px (' + alvos.length + '; baixos: ' + baixos.slice(0, 5).join(',') + ')', alvos.length > 10 && !baixos.length);
     check('18. sem rolagem horizontal (' + innerWidth + ' px)', document.documentElement.scrollWidth <= innerWidth);
+    // 21. Filtro guardado que a loja não mostra deixa de valer
+    S.tour.op.filtros = { marca: ['Marca Que Nao Existe'] }; __t.render();
+    check('21. filtro que a loja não mostra sai das escolhas e do resumo', !Object.keys(S.tour.op.filtros).length && /nenhum ativo/.test(q('#tour-filtros summary').textContent));
+    // 22. Charutos marcados com Cesta no Acervo aparecem na aba
+    S.cigars = S.cigars.concat([rec({ id: 'ui-t3', name: 'Charuto Marcado Xyz', status: 'cesta' })]); __t.render();
+    check('22. os marcados com Cesta no Acervo aparecem na Cesta do Tour', /Charuto Marcado Xyz/.test((q('#tour-marcados') || {}).textContent || ''));
     // 19. Sem o motor
     window.Tour = undefined; S.tour = null; __t.render();
     check('19. sem o motor, a Cesta diz que o navegador não roda e mantém Pedidos enviados', /Este navegador não roda a sugestão da cesta/.test(q('#tour').textContent) && !!q('#enviados'));

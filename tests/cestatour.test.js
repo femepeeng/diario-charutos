@@ -25,10 +25,10 @@ t('motor embutido', () => {
   assert.ok(Tour.montaBase(TOUR_DADOS.abas, [], TOUR_DADOS.lojas).cands.length > 0);
 });
 
-/* Blocos puros do app (base, curadoria, cestatour) num vm, com o motor do Tour ao lado. */
+/* Blocos puros do app (base, curadoria, cesta, cestatour) num vm, com o motor do Tour ao lado. */
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]).join('\n');
 const TT = carregaTour(), P = { console }; vm.createContext(P);
-for (const b of ['base', 'curadoria', 'cestatour']) vm.runInContext(pick(b), P);
+for (const b of ['base', 'curadoria', 'cesta', 'cestatour']) vm.runInContext(pick(b), P);
 const { Tour, Mapas: M, TOUR_DADOS: D } = TT;
 const sess = (id, cigarId, nome, status, extra) => Object.assign({ id, cigarId, cigarName: nome, status, thirds: [], rating: 8 }, extra);
 const chaves = hist => Tour.montaBase(D.abas, hist, D.lojas).cands.map(c => c.chave);
@@ -82,6 +82,17 @@ t('load: lixo e faixas', () => {
 t('save ida e volta', () => {
   const x = { v: 1, n: 7, orc: 1200, loja: 'Loja X', pag: 'cartao', cats: ['Cubanos'], filtros: { capa: ['Maduro'] }, ringMin: 40, ringMax: 56 };
   eq(P.cestaTourLoad(P.cestaTourSave(x)), x);
+});
+
+t('url: só https', () => {
+  assert.strictEqual(P.cestaTourUrl('https://loja.com.br/x'), 'https://loja.com.br/x');
+  ['javascript:alert(1)', '/caminho', 'http://x.com', '', null, undefined, 42].forEach(u => assert.strictEqual(P.cestaTourUrl(u), '', String(u)));
+});
+t('pedidos enviados saem da sugestão pelo nome', () => {
+  const cands = [{ chave: 'a', nome: 'Cohiba Robusto' }, { chave: 'b', nome: 'Partagás Serie D Nº 4' }, { chave: 'c', nome: 'Cohíba  robusto' }];
+  const env = [{ id: 'p1', itens: [{ name: 'COHIBA ROBUSTO' }] }];
+  eq(P.cestaTourForaEnviados(cands, env), ['a', 'c']);
+  eq(P.cestaTourForaEnviados(cands, []), []);
 });
 
 console.log(ok + ' ok, ' + falhas + ' falhas');
