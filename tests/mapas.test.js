@@ -188,6 +188,14 @@ test('reguaMapaSvg sem opt não muda; com opt tira o marcador e põe os pontos',
   assert.ok(o.indexOf('<g id="pts"></g>') > 0 && !/--ember/.test(o) && /aria-label="Mapa X"/.test(o));
 });
 
+test('mapa: nomes das áreas por cima dos pontos; ponto deslocado nunca sai do gráfico', () => {
+  const its = [mk('p', 'Borda', 'A', 'Cuba', '', null, null, '80 x 26'), mk('q', 'Borda2', 'B', 'Cuba', '', null, null, '80 x 26')];
+  const svg = X.mapasBitolasSvg(X.mapasDados(its, [], [])).svg;
+  assert.ok(svg.indexOf('class="mp-pts"') < svg.indexOf('>Cigarrilha<'), 'pontos antes dos nomes');
+  [...svg.matchAll(/class="mp-x" cx="([d.]+)" cy="([d.]+)"/g)].forEach(m => {
+    assert.ok(+m[1] >= 30 && +m[1] <= 320, 'x ' + m[1]); assert.ok(+m[2] >= 8 && +m[2] <= 208, 'y ' + m[2]); });
+});
+
 test('nenhuma saída com preço, loja ou link', () => {
   const d = D();
   const txt = JSON.stringify([X.mapasBarras(d, 'pais'), X.mapasFalta(d), X.mapasPrefs(d), X.mapasRecompra(d)]) + X.mapasBitolasSvg(d).svg;

@@ -19,6 +19,7 @@
   --ember:#E58A42; --ember-ink:#1A120C; --sand:#DDB66B;
   --ok:#86B97F; --warn:#E3B84F; --bad:#E8735D;
   --glow:rgba(229,138,66,.30); --glow2:rgba(229,138,66,.10); --ill:#3A2B1F; --z1:#2A1F17; --z2:#35281D;
+  --mp1:#E2EEFF; --mp2:#9EC5F5; --mp3:#5E95DB; --mp4:#3E6CAD; --mpx:#8A7B6A;
   --f-display:'Bricolage Grotesque', 'Trebuchet MS', sans-serif;
   --f-body:'IBM Plex Sans', 'Segoe UI', Roboto, system-ui, sans-serif;
   --f-mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -28,12 +29,12 @@
   --bg:#F5EFE5; --surface:#FCF8F2; --surface2:#EDE3D3; --line:#DACDB8;
   --fg:#2A1E15; --muted:#6B5945; --faint:#7E6C57;
   --ember:#B4561A; --ember-ink:#FFF8F0; --sand:#8E6A1E;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; color-scheme:light; } }
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; } }
 :root[data-theme="light"]{
   --bg:#F5EFE5; --surface:#FCF8F2; --surface2:#EDE3D3; --line:#DACDB8;
   --fg:#2A1E15; --muted:#6B5945; --faint:#7E6C57;
   --ember:#B4561A; --ember-ink:#FFF8F0; --sand:#8E6A1E;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; color-scheme:light; }
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; }
 
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -164,6 +165,27 @@ details.ped .pedbody{display:flex; flex-direction:column; gap:12px; padding:4px 
 /* Os SVGs vão até a borda do painel (sem o padding de 14 px): a 360 px a escala sobe e os rótulos ficam com pelo menos 10 px reais. */
 .rg-panel svg:not(.rg-icone){display:block; width:calc(100% + 28px); max-width:none; margin:0 -14px; height:auto}
 .rg-nota{font-size:13px; color:var(--muted); margin:8px 0 0}
+/* Mapas do paladar (2.27.0): escala sequencial de 4 passos (nota) por tema, cinza para "a explorar", contorno ember para "no Estoque". */
+.estudo-btn+.estudo-btn{margin-top:8px}
+#mp-bitolas .rg-mapa text{paint-order:stroke; stroke:var(--surface); stroke-width:3px; stroke-linejoin:round}
+svg .mp-x{fill:var(--mpx)} svg .mp-e{fill:none; stroke:var(--ember); stroke-width:1.4} svg .mp-p{stroke:var(--surface); stroke-width:.8}
+svg .mp-n1{fill:var(--mp1)} svg .mp-n2{fill:var(--mp2)} svg .mp-n3{fill:var(--mp3)} svg .mp-n4{fill:var(--mp4)} svg .mp-p.mp-n0{fill:none; stroke:var(--fg); stroke-width:1.2}
+.mp-leg{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:var(--muted); margin:6px 0 8px; padding:0; list-style:none}
+.mp-leg li{display:flex; align-items:center; gap:5px}
+.mp-row{display:flex; flex-direction:column; gap:6px; width:100%; min-height:44px; padding:8px 4px; border:0; border-top:1px solid var(--line); background:none; color:var(--fg); text-align:left; font:inherit}
+.mp-row[aria-expanded="true"]{background:var(--surface2)}
+.mp-rl{display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.mp-rl .faint{font-size:13px}
+.mp-bar{display:flex; gap:2px; height:10px; width:100%}
+.mp-s{display:block; height:100%; min-width:3px; border-radius:3px}
+.mp-s.mp-n1{background:var(--mp1)} .mp-s.mp-n2{background:var(--mp2)} .mp-s.mp-n3{background:var(--mp3)} .mp-s.mp-n4{background:var(--mp4)}
+.mp-s.mp-n0{box-shadow:inset 0 0 0 1.5px var(--fg)} .mp-s.mp-e{box-shadow:inset 0 0 0 1.5px var(--ember)} .mp-s.mp-x{background:var(--mpx)}
+.mp-det{padding:8px 4px 12px; font-size:14px} .mp-det ul{margin:4px 0 8px; padding-left:18px} .mp-det .btn{margin-top:6px}
+.mp-chips{display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 10px} .mp-chips .chip{min-height:44px}
+.mp-sec{display:flex; flex-direction:column; gap:12px; margin:16px 0} .mp-sec>h2{font-size:19px; font-weight:600; margin:0}
+.mp-fig-card{margin:0 0 10px; border-radius:12px; overflow:hidden; background:#F4EBDD} .mp-ill{display:block; width:100%; height:auto}
+.mp-fig-card figcaption{padding:6px 10px; font-size:13px; color:#4A3A2A}
+.mp-h3{font-size:16px; font-weight:600; margin:14px 0 4px}
 .rg-real{color:var(--warn)}
 .rg-leit{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; margin:12px 0}
 .rg-cartao{background:var(--surface2); border-radius:12px; padding:10px; min-width:0}
@@ -1824,16 +1846,18 @@ function _my(ring){var M=REGUA_MAPA;return M.y0+(70-ring)/44*M.h;}
 /* Mapa dos formatos (viewBox 330 x 240, ~1 unidade por px a 360 px): comprimento 80 a 240 no x e ring 26 a 70 no y; a medida atual vai marcada por um ponto e duas linhas tracejadas. */
 /* opt (2.27.0, Mapas): {pontos: SVG desenhado por cima das áreas, semMarca: sem o marcador da medida, aria: rótulo próprio}. */
 function reguaMapaSvg(len,ring,opt){len=_num(len,124);ring=_num(ring,50);opt=opt||{};
-  var M=REGUA_MAPA,zs=reguaZonas(),s,i;
+  var M=REGUA_MAPA,zs=reguaZonas(),s,i,lab='';
   s='<svg class="rg-mapa" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" role="img" aria-label="'+esc(opt.aria||'Mapa de formatos por comprimento e ring. Medida atual: '+Math.round(+len)+' mm, ring '+Math.round(+ring))+'">';
   for(i=0;i<zs.length;i++){var z=zs[i],x=_mx(z.len0),w=_mx(z.len1)-x,y=_my(z.ring1),h=_my(z.ring0)-y;
     s+='<rect class="zona" x="'+_rn(x)+'" y="'+_rn(y)+'" width="'+_rn(w)+'" height="'+_rn(h)+'" style="fill:var('+(i%2?'--z1':'--z2')+');stroke:var(--bg)" stroke-width="1.2"/>';
-    if(w>=String(z.curto).length*4.9+4&&h>=12)s+='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10.2px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';}
+    if(w>=String(z.curto).length*4.9+4&&h>=12){var tx='<text x="'+_rn(x+w/2)+'" y="'+_rn(y+h/2)+'" text-anchor="middle" dominant-baseline="middle" style="fill:var(--fg);font:600 10.2px var(--f-body);pointer-events:none">'+esc(z.curto)+'</text>';if(opt.pontos)lab+=tx;else s+=tx;}}
+  /* Com pontos (Mapas), os nomes das áreas vêm depois deles, para ficarem por cima. */
+  s+=(opt.pontos||'')+lab;
   var ex='style="fill:var(--muted);font:500 10.2px var(--f-mono)"',v;
   for(i=0,v=[80,120,160,200,240];i<v.length;i++)s+='<text x="'+_rn(_mx(v[i]))+'" y="'+(M.y0+M.h+13)+'" text-anchor="middle" '+ex+'>'+v[i]+'</text>';
   for(i=0,v=[30,40,50,60,70];i<v.length;i++)s+='<text x="'+(M.x0-4)+'" y="'+_rn(_my(v[i])+3.5)+'" text-anchor="end" '+ex+'>'+v[i]+'</text>';
   s+='<text x="'+(M.x0+M.w)+'" y="'+(M.y0+M.h+27)+'" text-anchor="end" '+ex+'>'+esc('comprimento (mm) →')+'</text><text x="2" y="'+(M.y0+M.h+27)+'" '+ex+'>ring ↑</text>';
-  s+=opt.pontos||'';if(opt.semMarca)return s+'</svg>';
+  if(opt.semMarca)return s+'</svg>';
   var px=_mx(Math.min(Math.max(+len||80,80),240)),py=_my(Math.min(Math.max(+ring||26,26),70));
   s+='<line x1="'+_rn(px)+'" y1="'+M.y0+'" x2="'+_rn(px)+'" y2="'+(M.y0+M.h)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
     +'<line x1="'+M.x0+'" y1="'+_rn(py)+'" x2="'+(M.x0+M.w)+'" y2="'+_rn(py)+'" style="stroke:var(--ember)" stroke-width="0.8" stroke-dasharray="3 3"/>'
@@ -1934,7 +1958,7 @@ function mapasRecompra(d){var out=[];d.ents.forEach(function(e){var u=null;e.ses
 function mapasBitolasSvg(d){var cnt={},pts={x:'',e:'',p:''},fora=0,np=0;
   d.ents.forEach(function(e){if(e.len==null||e.ring==null)return;if(!_mpDentro(e.len,e.ring)){fora++;return;}
     var kk=Math.round(e.len)+'x'+Math.round(e.ring),k=cnt[kk]=cnt[kk]==null?0:cnt[kk]+1;
-    var x=_mx(e.len)+((k*37)%7)-3,y=_my(e.ring)+(((k*53)%7)-3)*0.6;
+    var M=REGUA_MAPA,x=Math.min(Math.max(_mx(e.len)+((k*37)%7)-3,M.x0),M.x0+M.w),y=Math.min(Math.max(_my(e.ring)+(((k*53)%7)-3)*0.6,M.y0),M.y0+M.h);
     var t=e.estado==='provado'?'p':e.estado==='estoque'?'e':'x',cls=t==='p'?'mp-p mp-'+mapasFaixa(e.notas.length?cAvg(e.notas):null):'mp-'+t,r=t==='p'?3.4:t==='e'?2.4:1.6;if(t==='p')np++;
     pts[t]+=e.fig?'<path class="mp-fig '+cls+'" d="M'+_rn(x)+' '+_rn(y-r)+'L'+_rn(x+r)+' '+_rn(y)+'L'+_rn(x)+' '+_rn(y+r)+'L'+_rn(x-r)+' '+_rn(y)+'Z"/>'
       :'<circle class="'+cls+'" cx="'+_rn(x)+'" cy="'+_rn(y)+'" r="'+r+'"/>';});
@@ -2769,7 +2793,7 @@ function inicioFeed(){if(!isMember()||isSuspended()||cloud.feedLoading||document
   if(t-cloud.feedAt<300000||t-(cloud.inicioFeedTry||0)<300000)return;cloud.inicioFeedTry=t;setTimeout(loadFeed,0);}
 /* Pede uma volta das consultas de Fumando agora logo depois do desenho (a própria função vê se está na hora). */
 var aoVivoAg=null;function aoVivoAgenda(){if(!aoVivoAg)aoVivoAg=setTimeout(function(){aoVivoAg=null;aoVivoTick();},0);}
-function render(){
+function render(){renderN++;
   var app=document.getElementById('app');
   if(state.view!=='regua'&&reguaCamGet())reguaCamFechar(true);
   if(ritmo.on&&!(state.view==='guia'&&GUIDE_TOOL[guiaIndex()]==='ritmo'))ritmoStop();
@@ -2782,6 +2806,9 @@ function render(){
   if(state.view==='detail'){app.innerHTML=viewDetail();return;}
   if(state.view==='post'){app.innerHTML=viewPost();return;}
   if(state.view==='guia'){app.innerHTML=viewGuia();ritmoPaint();return;}
+  /* Mapas: o botão com foco (mesmo data-act e data-id) o recebe de volta; a lista aberta vem de state.mapas.sel. */
+  if(state.view==='mapas'){var am=document.activeElement,ms=am&&app.contains(am)&&am.getAttribute('data-act')?'[data-act="'+CSS.escape(am.getAttribute('data-act'))+'"]'+(am.hasAttribute('data-id')?'[data-id="'+CSS.escape(am.getAttribute('data-id'))+'"]':''):null;
+    app.innerHTML=viewMapas();var mf=ms?app.querySelector(ms):null;if(mf)mf.focus({preventScroll:true});return;}
   if(state.view==='catalogo'){var ae0=document.activeElement,qf0=ae0&&ae0.id==='estudo-q'?[ae0.selectionStart,ae0.selectionEnd]:null;
     app.innerHTML=viewEstudo();var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
   /* Régua de bitola: a medida vem de state.regua. O controle que tinha o foco o recebe de volta: o deslizante, o botão de passo, o de vitola, a fileira do quadro
@@ -2913,7 +2940,8 @@ function ritmoTick(){var c=Math.floor((Date.now()-ritmo.inicio)/(ritmo.periodo*1
 function ritmoStart(){ritmo.on=true;ritmo.inicio=Date.now();ritmo.ciclo=0;if(!ritmo.timer)ritmo.timer=setInterval(ritmoTick,250);requestWake();}
 function ritmoStop(){var era=ritmo.on||ritmo.timer;ritmo.on=false;if(ritmo.timer)clearInterval(ritmo.timer);ritmo.timer=null;if(era)releaseWake();}
 /* Ganchos de teste (tests/ui-guia.js). */
-window.__t={guideOfDay:guideOfDay,journey:function(){return journey();},guiaLidos:function(){return guiaLidos();},guiaChave:guiaChave,GUIDE:GUIDE,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
+window.__t={renderN:function(){return renderN;},mapasDados:function(){return mapasDados(catalogItems(),state.cigars,state.sessions);},
+  estudoProvados:function(){return estudoItens(catalogItems(),state.cigars,state.sessions).filter(function(x){return x.a.degust==='provado';}).length;},guideOfDay:guideOfDay,journey:function(){return journey();},guiaLidos:function(){return guiaLidos();},guiaChave:guiaChave,GUIDE:GUIDE,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
   cesta:function(v){if(v!==undefined)cesta=v;return cesta;},catalogItems:function(){return catalogItems();},
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
   /* Teste da roda: abre (ou fecha, com null) uma sessão só na memória e troca o gravador da sessão. */
@@ -3175,6 +3203,7 @@ function reguaAbrir(len,ring,forma,de){var n=reguaLimita(len,ring),rl=Math.round
   state.regua={len:n.len,ring:n.ring,forma:ok?forma:'parejo',de:de||null,real:n.limitado&&isFinite(rl)&&isFinite(rr)?{len:rl,ring:rr}:null};
   state.view='regua';render();window.scrollTo(0,0);}
 /* Saída do Catálogo que não é o Voltar para a régua (Ver no Acervo, abrir de novo): descarta o marcador de retorno e restaura a busca e os filtros de antes. */
+function estudoSaiMapas(e){var mv=e.mapasVolta;if(!mv)return;e.mapasVolta=null;var sn=mv.snap||{};e.q=sn.q||'';e.f=sn.f||{};if(sn.linha)e.linha=sn.linha;else delete e.linha;e.ordem=sn.ordem||'nome';e.n=sn.n||40;e.ficha=sn.ficha||null;}
 function estudoSaiRegua(e){var rt=e.reguaVolta;if(!rt)return;e.reguaVolta=null;var sn=rt.snap||{};e.q=sn.q||'';e.f=sn.f||{};if(sn.linha)e.linha=sn.linha;else delete e.linha;e.ordem=sn.ordem||'nome';e.n=sn.n||40;e.ficha=sn.ficha||null;}
 function reguaGet(){return state.regua||(state.regua={len:124,ring:50,forma:'parejo',de:null,real:null});}
 function qaAll(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
@@ -3470,7 +3499,7 @@ function viewAcervo(){
   if(state.cigars.length){
     h+='<div class="minitabs" role="tablist" aria-label="Filtrar acervo">'+ACV_FILTERS.map(function(t){var n=state.cigars.filter(function(c){return acvMatch(c,t[0]);}).length;
       return '<button role="tab" aria-selected="'+(f===t[0])+'" data-act="acvfilter" data-id="'+t[0]+'">'+t[1]+' <span class="num faint">'+n+'</span></button>';}).join('')+'</div>';}
-  h+=estudoBtnHtml();
+  h+=estudoBtnHtml()+mapasBtnHtml();
   if(f==='todos'&&!state.editCigar)h+=suggestionHtml();
   h+='<div class="list">';
   if(!state.loaded){h+='<div class="empty">Carregando o acervo…</div>';}
@@ -3572,7 +3601,7 @@ function paladarInsights(a){
   if(a.incoherent.length)out.push('Confira '+(a.incoherent.length>1?'as sessões':'a sessão')+' de '+a.incoherent.map(function(s){return esc(s.cigarName)+' (nota '+numStr(s.rating)+', recompraria: '+esc(s.rebuy)+')';}).join('; ')+': nota e "recompraria" parecem não combinar.');
   return out;
 }
-function viewPaladar(){return journeyHtml()+mandalaHtml()+paladarAnalysis()+lessonsHtml();}
+function viewPaladar(){return mapasBtnHtml()+journeyHtml()+mandalaHtml()+paladarAnalysis()+lessonsHtml();}
 /* Mandala do perfil gustativo (2.21.0): aparece com 3 sessões concluídas com sabores marcados. O estado (N e a nota aberta) fica só na memória. */
 function mandalaHtml(){
   var N=state.mandalaN===8||state.mandalaN===16?state.mandalaN:12,p=perfilGustativo(done(),{n:N});
@@ -3592,7 +3621,7 @@ function mandalaCartao(x){var inf=NOTA_INFO[x.n],f=famOf(x.n);if(!inf||!f)return
     '<h3>'+esc(x.n)+'</h3><p class="treino">'+x.c+(x.c===1?' sessão':' sessões')+' · Nota média '+(x.avg==null?'sem nota':fmt1(x.avg))+'</p><p class="lembra"><b>Lembra:</b> '+esc(inf.l)+'</p>';}
 function paladarAnalysis(){
   var a=analyze();
-  if(a.R.length<3)return '<div class="empty"><b>Seu perfil de paladar aparece a partir de 3 sessões com nota.</b><span>Você tem '+a.R.length+'. Continue registrando: o app cruza notas, força e sabores para mostrar o que combina com você.</span></div>';
+  if(a.R.length<3)return paladarPoucasHtml(a.R.length);
   var h='<div class="stats"><div class="stat"><b class="num">'+a.R.length+'</b><span>sessões com nota</span></div><div class="stat"><b class="num">'+fmt1(a.mean)+'</b><span>nota média</span></div><div class="stat"><b class="num">'+(a.dur?Math.round(a.dur)+' min':'—')+'</b><span>duração média</span></div></div>';
   var ins=paladarInsights(a);
   if(ins.length)h+='<div class="panel"><h2>O que seus registros mostram</h2><ul class="insights">'+ins.map(function(t){return '<li>'+t+'</li>';}).join('')+'</ul><p class="faint" style="font-size:13px">Calculado só com as suas sessões. Com poucas sessões, trate como pista, não como regra.</p></div>';
@@ -3619,6 +3648,63 @@ function paladarFamiliasHtml(a){if(!a.fams.length)return '';var mx=a.fams[0].c;
   return '<div class="panel"><h3>Famílias de sabor mais marcadas</h3><div class="hbars">'+a.fams.map(function(x){return hbar('<span class="dot" style="display:inline-block;margin-right:6px;background:'+x.f.color+'"></span>'+esc(x.f.label),x.c,mx,Math.round(x.c/a.tot*100)+'%');}).join('')+'</div></div>';}
 function paladarGapHtml(a){if(!a.gap.length)return '';
   return '<div class="panel"><h3>Força esperada × sentida</h3><div class="cmp"><table><thead><tr><th>Charuto</th><th>Esperada</th><th>Sentida</th></tr></thead><tbody>'+a.gap.map(function(g){return '<tr><td>'+esc(g.name)+'<div class="faint" style="font-size:12px">'+esc(fmtDate(g.date))+'</div></td><td>'+meter(g.exp)+'</td><td>'+meter(g.got)+'</td></tr>';}).join('')+'</tbody></table></div></div>';}
+/* ---------- Mapas do paladar (2.27.0): tela própria; as contas vêm do @pure:mapas e os painéis comuns, do Paladar ---------- */
+var mapasD=null,renderN=0;
+function mapasGet(){return state.mapas||(state.mapas={sel:null,de:{tab:'paladar',contaSec:'paladar'}});}
+function mapasBtnHtml(){return '<button type="button" class="estudo-btn" data-act="mapas-abrir"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16h16"></path><circle cx="9" cy="14" r="1.6"></circle><circle cx="13" cy="9" r="1.6"></circle><circle cx="17" cy="12" r="1.6"></circle></svg><span><b>Mapas do seu paladar</b><small>o que você já provou e o que falta explorar</small></span></button>';}
+var MAPAS_ILL={arquitetura:['Ilustração de um charuto em corte, com a capa, o capote e o miolo.',400],anel:['Ilustração de um charuto com um anel de medir o ring e uma régua de comprimento.',400],
+  formas:['Ilustração de charutos retos (parejos) e afunilados (figurados).',400],capas:['Ilustração de cinco charutos lado a lado, da capa mais clara à mais escura.',400],tempo:['Ilustração de três charutos, do curto ao longo.',400]};
+function mapasIll(k,cap){var o=MAPAS_ILL[k];return '<figure class="mp-fig-card"><img class="mp-ill" src="img/mapas-'+k+'.webp" alt="'+esc(o[0])+'" width="720" height="'+o[1]+'" loading="lazy">'+(cap?'<figcaption>'+cap+'</figcaption>':'')+'</figure>';}
+function mapasLegHtml(){function sw(c,fig){return '<svg class="rg-icone" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'+(fig?'<path class="'+c+'" d="M6 1L11 6L6 11L1 6Z"/>':'<circle class="'+c+'" cx="6" cy="6" r="4.5"/>')+'</svg>';}
+  return '<ul class="mp-leg" aria-label="Legenda">'+[['mp-p mp-n1','nota 8,5 ou mais'],['mp-p mp-n2','7 a 8,4'],['mp-p mp-n3','5 a 6,9'],['mp-p mp-n4','abaixo de 5'],['mp-p mp-n0','provado sem nota'],['mp-e','no Estoque, sem sessão'],['mp-x','a explorar']]
+    .map(function(x){return '<li>'+sw(x[0])+x[1]+'</li>';}).join('')+'<li>'+sw('mp-x',1)+'figurado</li></ul>';}
+function mapasRot(dim,l){return dim==='forca'?l.v+' · '+strengthLabel(+l.v):l.rotulo;}
+function mapasLinhaTxt(l){return l.total+(l.total>1?' charutos':' charuto')+' · '+l.provados+(l.provados===1?' provado':' provados')+(l.nota!=null?' · nota '+fmt1(l.nota):'')+(l.estoque?' · '+l.estoque+' no Estoque':'');}
+function mapasRowsHtml(dim,b){var m=mapasGet();return b.linhas.map(function(l){var id=dim+':'+l.v,ab=m.sel===id,x=l.total-l.provados-l.estoque,did='mpd-'+dim+'-'+normName(l.v).replace(/ /g,'-');
+  return '<button type="button" class="mp-row" data-act="mapas-sel" data-id="'+esc(id)+'" aria-expanded="'+ab+'" aria-controls="'+did+'"><span class="mp-rl"><b>'+esc(mapasRot(dim,l))+'</b><span class="faint">'+mapasLinhaTxt(l)+'</span></span>'+
+    '<span class="mp-bar" aria-hidden="true">'+(l.provados?'<i class="mp-s mp-'+mapasFaixa(l.nota)+'" style="flex:'+l.provados+' 1 0"></i>':'')+(l.estoque?'<i class="mp-s mp-e" style="flex:'+l.estoque+' 1 0"></i>':'')+(x?'<i class="mp-s mp-x" style="flex:'+x+' 1 0"></i>':'')+'</span></button>'+
+    '<div class="mp-det" id="'+did+'"'+(ab?'':' hidden')+'>'+(ab?mapasDetHtml(id):'')+'</div>';}).join('');}
+function mapasSemDado(n,o){return n?'<p class="rg-nota">'+n+(n>1?' charutos':' charuto')+' sem dado de '+o+' ficam fora deste mapa.</p>':'';}
+/* Lista de um valor: provados (nota e sessões), Estoque sem sessão e "N a explorar" com "Ver no Catálogo". */
+function mapasDetHtml(id){var k=id.indexOf(':'),dim=id.slice(0,k),v=id.slice(k+1),d=mapasD||mapasDados(catalogItems(),state.cigars,state.sessions);
+  var es=d.ents.filter(function(e){return _mpVal(e,dim)===v;}),pr=es.filter(function(e){return e.estado==='provado';}),st=es.filter(function(e){return e.estado==='estoque';}),nx=es.length-pr.length-st.length,h='';
+  if(pr.length)h+='<b>Provados</b><ul>'+pr.map(function(e){var n=e.notas.length?cAvg(e.notas):null;return '<li>'+esc(e.nome)+' <span class="faint">· '+(n!=null?'nota '+fmt1(n)+' · ':'')+e.sess.length+(e.sess.length>1?' sessões':' sessão')+'</span></li>';}).join('')+'</ul>';
+  else h+='<p class="faint">Nenhum provado ainda.</p>';
+  if(st.length)h+='<b>No Estoque, sem sessão</b><ul>'+st.slice(0,10).map(function(e){return '<li>'+esc(e.nome)+'</li>';}).join('')+(st.length>10?'<li class="faint">e mais '+(st.length-10)+'</li>':'')+'</ul>';
+  h+=nx?'<p>'+nx+' a explorar no catálogo.</p><button type="button" class="btn" data-act="mapas-cat" data-id="'+esc(id)+'">Ver no Catálogo</button>':'<p class="faint">Nada mais a explorar aqui.</p>';
+  return h;}
+function mapasSel(btn){var id=btn.getAttribute('data-id'),m=mapasGet(),abrir=m.sel!==id;
+  Array.prototype.forEach.call(document.querySelectorAll('#app .mp-row[aria-expanded="true"]'),function(b){b.setAttribute('aria-expanded','false');var dt=b.nextElementSibling;if(dt){dt.hidden=true;dt.innerHTML='';}});
+  m.sel=abrir?id:null;if(abrir){btn.setAttribute('aria-expanded','true');var dt=btn.nextElementSibling;if(dt){dt.innerHTML=mapasDetHtml(id);dt.hidden=false;}}}
+function paladarPoucasHtml(n){return '<div class="empty"><b>Seu perfil de paladar aparece a partir de 3 sessões com nota.</b><span>Você tem '+n+'. Continue registrando: o app cruza notas, força e sabores para mostrar o que combina com você.</span></div>';}
+function viewMapas(){var d=mapasD=mapasDados(catalogItems(),state.cigars,state.sessions),a=analyze(),pou=a.R.length<3,feitas=done().length;
+  var h='<header class="top"><div class="estudo-head"><button class="btn ghost" data-act="mapas-voltar">Voltar</button><h1>Mapas do seu paladar</h1></div></header>';
+  h+='<section class="rg-panel" id="mp-abertura">'+mapasIll('arquitetura')+'<p>Você provou <b>'+d.provadosCat+'</b> dos <b>'+milhar(d.totalCat)+'</b> charutos do catálogo'+(d.provadosFora?', e mais '+d.provadosFora+' fora dele':'')+'. '+
+    d.comNota+(d.comNota===1?' sessão com nota.':' sessões com nota.')+'</p>'+
+    (!feitas?'<p class="rg-nota">Registre a primeira sessão para colorir os mapas. Por enquanto, eles mostram só o catálogo e o seu Estoque.</p>':d.comNota<5?'<p class="rg-nota">Amostra pequena: com menos de 5 sessões com nota, trate o que vem abaixo como pista, não como regra.</p>':'')+'</section>';
+  var bs=mapasBitolasSvg(d),z=mapasBarras(d,'zona');
+  h+='<section class="rg-panel" id="mp-bitolas"><h2>Bitolas</h2>'+mapasIll('anel','Ring é o diâmetro em 64 avos de polegada; o comprimento vai em milímetros.')+mapasLegHtml()+bs.svg+
+    (bs.foraEscala?'<p class="rg-nota">'+bs.foraEscala+(bs.foraEscala>1?' charutos ficam':' charuto fica')+' fora da escala do mapa (comprimento fora de 80 a 240 mm ou ring fora de 26 a 70).</p>':'')+
+    mapasIll('formas','O losango marca os figurados, de ponta afunilada; o círculo, os parejos, de corpo reto.')+'<h3 class="mp-h3">Áreas do mapa</h3>'+mapasRowsHtml('zona',z)+mapasSemDado(z.semDado,'bitola')+'</section>';
+  var bp=mapasBarras(d,'pais'),bf=mapasBarras(d,'forca'),bc=mapasBarras(d,'capa');
+  h+='<section class="rg-panel" id="mp-dims"><h2>Países, força e capas</h2><h3 class="mp-h3">Países</h3>'+mapasRowsHtml('pais',bp)+mapasSemDado(bp.semDado,'país')+
+    '<h3 class="mp-h3">Força</h3><p class="rg-nota">Provados pela força que você sentiu; os demais pela força de referência (fabricante ou crítica, senão varejo).</p>'+mapasRowsHtml('forca',bf)+mapasSemDado(bf.semDado,'força')+(pou?'':paladarGapHtml(a))+
+    '<h3 class="mp-h3">Capas</h3>'+mapasIll('capas','Tons aproximados; capa escura não quer dizer mais força.')+mapasRowsHtml('capa',bc)+mapasSemDado(bc.semDado,'capa')+'</section>';
+  var bm=mapasBarras(d,'fmt');
+  h+='<section class="rg-panel" id="mp-formatos"><h2>Formatos</h2>'+mapasIll('tempo','Quanto maior o charuto, mais longa a sessão.')+mapasRowsHtml('fmt',bm)+mapasSemDado(bm.semDado,'formato')+'</section>';
+  var fl=mapasFalta(d),FN={pais:'Países',fmt:'Formatos',forca:'Força',capa:'Capas'};
+  h+='<section class="rg-panel" id="mp-falta"><h2>O que falta explorar</h2><p class="rg-nota">Valores em que você ainda não provou nenhum charuto. Toque para ver no Catálogo.</p>'+MAPAS_DIMS.map(function(dim){var ls=fl[dim];
+    return '<h3 class="mp-h3">'+FN[dim]+'</h3>'+(ls.length?'<div class="mp-chips">'+ls.map(function(l){return '<button type="button" class="chip" data-act="mapas-cat" data-id="'+esc(dim+':'+l.v)+'">'+esc(mapasRot(dim,l))+' <span class="num faint">'+l.total+'</span></button>';}).join('')+'</div>'
+      :'<p class="faint">Você já provou de todos.</p>');}).join('')+'</section>';
+  var pf=mapasPrefs(d),PN={pais:'Países',fmt:'Formatos',forca:'Força sentida',capa:'Capas',marca:'Marcas'};
+  h+='<section class="rg-panel" id="mp-prefs"><h2>Suas preferências</h2><p class="rg-nota">Nota média por valor. Só entram valores com 2 ou mais sessões com nota.</p>'+['pais','fmt','forca','capa','marca'].map(function(dim){var p=pf[dim];
+    return '<h3 class="mp-h3">'+PN[dim]+'</h3>'+(p.linhas.length?'<div class="hbars">'+p.linhas.map(function(l){return hbar(esc(mapasRot(dim,l)),l.nota,10,fmt1(l.nota)+' · '+l.n+' sessões');}).join('')+'</div>'+(p.mais?'<p class="rg-nota">e mais '+p.mais+'</p>':'')
+      :'<p class="faint">Pouca amostra: nenhum valor com 2 ou mais sessões com nota.</p>');}).join('')+'</section>';
+  h+='<section class="mp-sec" id="mp-sabores"><h2>Sabores</h2>'+(pou?paladarPoucasHtml(a.R.length):(paladarSaboresHtml(a)+paladarFamiliasHtml(a))||'<p class="faint">Ainda sem sabor marcado em 2 ou mais sessões.</p>')+'</section>';
+  var rc=mapasRecompra(d);
+  h+='<section class="mp-sec" id="mp-ranking"><h2>Ranking e recompra</h2>'+(pou?paladarPoucasHtml(a.R.length):paladarRankingHtml(a))+
+    (rc.length?'<div class="panel"><h3>Você recompraria</h3><ul>'+rc.map(function(r){return '<li>'+esc(r.nome)+(r.estoque?' <span class="faint">· no Estoque</span>':'')+'</li>';}).join('')+'</ul></div>':'')+'</section>';
+  return h;}
 /* ---- Aba Cesta: pedidos enviados, montagem da cesta e Catálogo ---- */
 function cestaAtual(P){return cestaPlan(catalogItems(),state.cigars,state.sessions,{size:cesta.size,seg:cesta.seg,fora:cesta.fora,enviados:cestaEnviadosKeys(cesta.enviados),P:P});}
 /* Perfil e selos do último desenho da aba: a busca e o "Mostrar mais" reaproveitam, sem remontar a cesta a cada tecla. */
@@ -4063,7 +4149,15 @@ document.addEventListener('click',function(ev){
   switch(act){
     case 'guia': state.view='guia'; state.guiaIdx=parseInt(id,10)||0; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
     case 'guia-nav': state.guiaIdx=((state.guiaIdx||0)+(parseInt(id,10)||0)+GUIDE.length)%GUIDE.length; markGuia(guiaIndex()); render(); window.scrollTo(0,0); break;
-    case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
+    case 'mapas-abrir': {state.mapas={sel:null,de:{tab:state.tab,contaSec:state.contaSec,acvFilter:state.acvFilter||'todos',scroll:window.scrollY}};state.view='mapas';render();window.scrollTo(0,0);break;}
+    case 'mapas-voltar': {var dM=mapasGet().de||{};state.view='home';state.tab=dM.tab||'paladar';if(dM.contaSec)state.contaSec=dM.contaSec;state.acvFilter=dM.acvFilter||'todos';render();window.scrollTo(0,dM.scroll||0);
+      var bM=document.querySelector('[data-act="mapas-abrir"]');if(bM)bM.focus({preventScroll:true});break;}
+    case 'mapas-sel': mapasSel(b); break;
+    /* Dos Mapas ao Catálogo de estudo filtrado pelo valor e por "Nunca provei". O mapasVolta é o marcador de retorno, como o reguaVolta; busca e filtros de antes voltam junto. */
+    case 'mapas-cat': {var eMc=estudoGet(),kMc=(id||'').indexOf(':'),dMc=id.slice(0,kMc),vMc=id.slice(kMc+1),fk={pais:'pais',forca:'forca',capa:'capa',fmt:'formato',zona:'formato'}[dMc];if(!fk)break;
+      estudoSaiRegua(eMc);if(!eMc.mapasVolta)eMc.mapasVolta={scroll:window.scrollY,foco:id,snap:{q:eMc.q,f:eMc.f,linha:eMc.linha,ordem:eMc.ordem,n:eMc.n,ficha:eMc.ficha}};
+      eMc.q='';delete eMc.linha;eMc.f={};eMc.f[fk]=[vMc];eMc.f.degust=['nunca'];eMc.n=40;eMc.ficha=null;eMc.dim=null;state.view='catalogo';render();window.scrollTo(0,0);break;}
+    case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);estudoSaiMapas(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';if(id==='inicio')dRa.foco='regua-abrir';reguaAbrir(124,50,'parejo',dRa);break;}
     case 'regua-acv': {var cRa=state.cigars.filter(function(x){return x.id===id;})[0],mRa=cRa?reguaMedidaIcone(cRa,catalogItems()):null;if(!mRa)break;
       reguaAbrir(mRa.len,mRa.ring,mRa.forma,{view:'home',tab:'acervo',acvFilter:state.acvFilter||'todos',scroll:window.scrollY,foco:'regua-acv',focoId:id});break;}
@@ -4098,6 +4192,8 @@ document.addEventListener('click',function(ev){
       eRc.reguaVolta={regua:state.regua,fichaId:iRc.id,scroll:window.scrollY,snap:pRc?pRc.snap:{q:eRc.q,f:eRc.f,linha:eRc.linha,ordem:eRc.ordem,n:eRc.n,ficha:eRc.ficha}};
       eRc.q=iRc.name;eRc.f={};delete eRc.linha;eRc.n=40;eRc.ficha=iRc.id;eRc.dim=null;state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'estudo-voltar': {var eV=estudoGet(),dV=eV.de||{},rtV=eV.reguaVolta;eV.dim=null;desenharEstudoFolha();
+      if(eV.mapasVolta){var mvV=eV.mapasVolta;estudoSaiMapas(eV);state.view='mapas';render();window.scrollTo(0,mvV.scroll||0);
+        var bMv=document.querySelector('#app [data-act="mapas-cat"][data-id="'+CSS.escape(mvV.foco||'')+'"]');if(bMv)bMv.focus({preventScroll:true});break;}
       if(rtV){eV.reguaVolta=null;var snV=rtV.snap||{};eV.q=snV.q||'';eV.f=snV.f||{};if(snV.linha)eV.linha=snV.linha;else delete eV.linha;eV.ordem=snV.ordem||'nome';eV.n=snV.n||40;eV.ficha=snV.ficha||null;
         state.regua=rtV.regua;state.view='regua';render();window.scrollTo(0,rtV.scroll||0);
         var bV=document.querySelector('#regua-perto [data-act="regua-cat"][data-id="'+CSS.escape(rtV.fichaId||'')+'"]');if(bV)bV.focus({preventScroll:true});break;}
