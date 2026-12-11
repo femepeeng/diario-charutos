@@ -316,6 +316,15 @@
       check('Hoje: sem família repetida e sem pedido, nenhum cartão de lição', !qa('#app .hcard').some(function (b) { return /Treinando/.test(txt(b)); }));
     } finally { if (lidasAntes == null) localStorage.removeItem('diario-licoes'); else localStorage.setItem('diario-licoes', lidasAntes); S.sessions = sesAntes; __t.render(); await wait(40); }
 
+    // ---- Rodapé com a versão (2.36.1): no fim de cada aba ele aparece inteiro acima da barra fixa ----
+    var rodRuim = [];
+    for (var ti = 0; ti < 3; ti++) { var tb = ['inicio', 'aprender', 'cesta'][ti]; S.tab = tb; S.view = 'home'; __t.render(); await wait(40);
+      window.scrollTo(0, document.documentElement.scrollHeight); await wait(40);
+      var rf = q('.appfoot'), rb = q('nav.barra').getBoundingClientRect();
+      if (!rf || !/Versão \d+\.\d+\.\d+/.test(rf.textContent) || rf.getBoundingClientRect().bottom > rb.top + 0.5) rodRuim.push(tb); }
+    window.scrollTo(0, 0);
+    check('o rodapé com a versão aparece inteiro acima da barra no fim da página' + (rodRuim.length ? ' (falha: ' + rodRuim.join(', ') + ')' : ''), rodRuim.length === 0);
+
     // ---- Clube na Início ----
     var API = fakeApi(function () { return ME; });
     apiAntes = __t.setClubApi(API);

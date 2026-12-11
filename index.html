@@ -65,7 +65,7 @@ h1.marca{font-size:30px; line-height:1.05}
 .tabs.barra button{flex:1 1 0; min-width:0; min-height:58px; padding:4px 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; color:var(--muted); border-radius:0}
 .tabs.barra button span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .tabs.barra button[aria-selected="true"]{color:var(--ember); background:transparent; box-shadow:inset 0 2px 0 var(--ember)}
-body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
+html body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))} /* html body: vence o padding do body mais abaixo; o rodapé com a versão fica acima da barra */
 .toast{bottom:calc(84px + env(safe-area-inset-bottom, 0px))!important}
 .hoje{display:flex; flex-direction:column; gap:10px}
 .hcard{text-align:left; color:var(--fg); font:inherit; width:100%; min-height:44px; cursor:pointer}
@@ -1208,7 +1208,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.36.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.36.1', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
