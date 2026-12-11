@@ -1165,7 +1165,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.30.0', APP_BUILD='10/12/2026';
+var APP_VERSION='2.31.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -2582,6 +2582,20 @@ function cestaTourUrl(u){return typeof u==='string'&&/^https:\/\//i.test(u)?u:''
 /* Chaves dos candidatos já pedidos (Pedidos enviados, ainda sem chegar), comparados pelo nome normalizado, como na Cesta clássica. */
 function cestaTourForaEnviados(cands,enviados){var ks={};cestaEnviadosKeys(enviados).forEach(function(k){ks[k]=1;});
   return (cands||[]).filter(function(c){return ks[normName(c.nome)];}).map(function(c){return c.chave;});}
+/* Busca da cesta (2.31.0): charutos da loja da cesta pelo nome, sem acento, fora os que já estão nela; até 6, em ordem de nome.
+   o = {loja, pag, dentro: Set de chaves na cesta, selos: {nome normalizado: 'no estoque'|'já provado'|'pedido enviado'}, naBase: Set das chaves da sugestão}.
+   Fora da base da sugestão e sem outro selo = comprado antes (aba Cestas da planilha). */
+function cestaTourBusca(cands,q,o){var tq=normName(q).trim();if(tq.length<2)return {itens:[],n:0,msg:'Digite pelo menos 2 letras do nome.'};
+  var ts=tq.split(/\s+/),vis={};
+  var r=(cands||[]).filter(function(c){if(c.loja!==o.loja||!(c.preco[o.pag]>0)||o.dentro.has(c.chave)||vis[c.chave])return false;
+    var nm=normName(c.nome+' '+(c.produto||''));if(!ts.every(function(w){return nm.indexOf(w)>=0;}))return false;vis[c.chave]=1;return true;})
+    .sort(function(a,b){return a.nome.localeCompare(b.nome,'pt');});
+  if(!r.length)return {itens:[],n:0,msg:'Nenhum charuto com esse nome em '+o.loja+'.'};
+  return {n:r.length,msg:'',itens:r.slice(0,6).map(function(c){return {c:c,selo:o.selos[normName(c.nome)]||(o.naBase.has(c.chave)?'':'já comprado')};})};}
+/* Cesta editada à mão: x entra no lugar do alvo (chave), ou no fim sem alvo; x nulo tira o alvo. Devolve uma cópia, com o total refeito. */
+function cestaTourEdita(c,x,alvo,pag){var its=c.itens.slice(),i=-1;its.forEach(function(y,k){if(y.chave===alvo)i=k;});
+  if(x){if(i>=0)its[i]=x;else its.push(x);}else if(i>=0)its.splice(i,1);
+  return Object.assign({},c,{itens:its,total:its.reduce(function(s,y){return s+y.preco[pag];},0),editada:true,pontos:null});}
 /* Sugestão do Sommelier (2.30.0): 3 a 5 charutos entre R$ 300 e R$ 500, uma marca por charuto, pelo gosto, raridade, preço e um degrau acima em força e formato. */
 var SOM_MIN=300,SOM_MAX=500,SOM_POOL=25,SOM_AVISO='Com menos de 3 sessões com nota, o sommelier usa só raridade, preço, força e formato.';
 var SOM_RAR={limitada:'Edição limitada',exclusivo:'Exclusivo',comemorativo:'Comemorativo',safra:'Safra'};
@@ -3397,7 +3411,7 @@ function render(){renderN++;
     var rf=rsel?app.querySelector(rsel):null;if(rf){rf.focus({preventScroll:true});if(rqs)try{rf.setSelectionRange(rqs[0],rqs[1]);}catch(e){}}reguaDica();return;}
   /* Campos que sobrevivem ao redesenho (sincronização, atualização do clube): foco, cursor e seleção voltam ao lugar.
      cesta-texto é o texto do pedido selecionado para copiar à mão quando a cópia falha. */
-  var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c','tour-pedido'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
+  var ae=document.activeElement,fid=ae&&['cat-q','msg-body','aviso-body','cesta-texto','vivo-c','tour-pedido','tour-bq'].indexOf(ae.id)>=0?ae.id:null,qf=fid?[ae.selectionStart,ae.selectionEnd]:null;
   /* Botão com foco que o redesenho recria (Brindar, filtros, abas): o foco volta ao mesmo data-act e data-id, na mesma posição entre os iguais. */
   /* Pétala da mandala (SVG, não é <button>): o foco volta à pétala da mesma nota. */
   /* Campo da Cesta do Tour (data-tour): o foco volta ao mesmo campo, e na caixa de marcar, à do mesmo valor. */
@@ -4353,7 +4367,7 @@ function viewCesta(){var P=tasteProfile(state.cigars,state.sessions),plan=cestaA
 /* ---- Cesta do Tour (2.29.0; CESTA_MODO='tour'): a cesta de maior variedade dentro do valor, com o motor do Tour embutido (window.Tour, Mapas, TOUR_DADOS).
    O diário entra pelos conhecidos (provados e Estoque), que saem da sugestão. O preço fica só na tela e no texto; o pedido guardado leva só os dados do charuto. ---- */
 function tourPronto(){return !!(window.Tour&&window.Mapas&&window.TOUR_DADOS&&TOUR_DADOS.abas);}
-function tourGet(){if(!state.tour)state.tour={op:cestaTourLoad(ls('diario-cesta-tour')),base:null,baseKey:'',nEst:0,res:null,idx:0,fora:{},texto:null,carregando:false,jaEnviei:false,fOpen:false,erro:''};return state.tour;}
+function tourGet(){if(!state.tour)state.tour={op:cestaTourLoad(ls('diario-cesta-tour')),base:null,baseKey:'',nEst:0,res:null,idx:0,fora:{},texto:null,carregando:false,jaEnviei:false,fOpen:false,erro:'',bq:'',bAlvo:''};return state.tour;}
 function tourSalva(t){ls('diario-cesta-tour',cestaTourSave(t.op));}
 function tourBrl(v){return 'R$ '+(+v||0).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,'.');}
 /* A base só é refeita quando o diário muda (quantidade e última alteração de charutos e sessões). */
@@ -4404,7 +4418,32 @@ function tourCardHtml(x,p,site,som){var cel=function(v){return v?esc(v):'—';},
     '<div class="tour-preco num">'+tourBrl(x.preco[p.pag])+(site?'':'<small class="faint">'+outro+'</small>')+'</div></div>'+
     '<div class="meta">'+[x.bitola,x.pais,x.formato,x.forca,x.capa].map(cel).join(' · ')+'</div>'+
     '<div class="row">'+(cestaTourUrl(x.url)?'<a class="btn" href="'+esc(cestaTourUrl(x.url))+'" target="_blank" rel="noopener">Ver no site</a>':'')+
-    (som?'':'<button class="btn" data-act="tour-trocar" data-id="'+esc(x.chave)+'" aria-label="Trocar '+esc(x.nome)+'">Trocar</button>')+'</div></div>';}
+    (som?'':'<button class="btn" data-act="tour-trocar" data-id="'+esc(x.chave)+'" aria-label="Trocar '+esc(x.nome)+'">Trocar</button>')+
+    '<button class="btn" data-act="tour-subst" data-id="'+esc(x.chave)+'" aria-label="Substituir '+esc(x.nome)+'">Substituir</button>'+
+    '<button class="btn" data-act="tour-tirar" data-id="'+esc(x.chave)+'" aria-label="Tirar '+esc(x.nome)+'">Tirar</button></div></div>';}
+/* Busca da cesta (2.31.0): todos os charutos do Tour, inclusive provados, em estoque e comprados, com um selo. Os dados não mudam: monta uma vez. */
+var TOUR_BBASE=null;
+function tourBuscaRes(t,c,pag){if(!TOUR_BBASE)TOUR_BBASE=Tour.montaBase(Object.assign({},TOUR_DADOS.abas,{Cestas:[]}),[],TOUR_DADOS.lojas);
+  var selos={};state.cigars.forEach(function(g){if(cflags(g).estoque)selos[normName(g.name)]='no estoque';});
+  state.sessions.forEach(function(s){var k=normName(s.cigarName);if(s.status==='concluida'&&!selos[k])selos[k]='já provado';});
+  cestaEnviadosKeys(cesta.enviados).forEach(function(k){if(!selos[k])selos[k]='pedido enviado';});
+  return cestaTourBusca(TOUR_BBASE.cands,t.bq,{loja:c.loja,pag:pag,dentro:new Set(c.itens.map(function(x){return x.chave;})),selos:selos,
+    naBase:new Set(t.base.cands.map(function(x){return x.chave;}))});}
+function tourBuscaResHtml(t){var c=t.res&&t.res.cestas[t.idx];if(!c)return '';var p=t.res.p;if(!t.bq)return '';var r=tourBuscaRes(t,c,p.pag);
+  if(!r.itens.length)return '<p class="hint">'+esc(r.msg)+'</p>';
+  return '<div class="list">'+r.itens.map(function(x){var y=x.c;return '<div class="card tourc tourb"><div class="head"><div style="min-width:0"><h3>'+esc(y.nome)+'</h3><div class="meta">'+
+    esc([y.bitola,y.pais,y.forca].filter(Boolean).join(' · '))+(x.selo?' · <b>'+esc(x.selo)+'</b>':'')+'</div></div><div class="tour-preco num">'+tourBrl(y.preco[p.pag])+'</div></div>'+
+    '<div class="row"><button class="btn" data-act="tour-bpor" data-id="'+esc(y.chave)+'" aria-label="'+(t.bAlvo?'Pôr no lugar: ':'Adicionar: ')+esc(y.nome)+'">'+(t.bAlvo?'Pôr no lugar':'Adicionar')+'</button></div></div>';}).join('')+'</div>'+
+    (r.n>r.itens.length?'<p class="hint">Mostrando '+r.itens.length+' de '+r.n+'. Digite mais do nome.</p>':'');}
+function tourBuscaHtml(t,c){var alvo=null;c.itens.forEach(function(x){if(x.chave===t.bAlvo)alvo=x;});if(!alvo)t.bAlvo='';
+  return '<div id="tour-busca"><label class="f" for="tour-bq">'+(alvo?'Substituir '+esc(alvo.nome)+' por':'Buscar charuto para pôr na cesta')+
+    '<input type="search" id="tour-bq" value="'+esc(t.bq)+'" placeholder="nome do charuto" autocomplete="off"></label>'+
+    (alvo?'<button class="btn" data-act="tour-bcancela">Cancelar a troca</button>':'')+
+    '<p class="hint">Busca em '+esc(c.loja)+', inclusive o que você já provou ou tem em estoque.</p><div id="tour-bres">'+tourBuscaResHtml(t)+'</div></div>';}
+function tourBuscaPoe(t,chave){var c=t.res&&t.res.cestas[t.idx];if(!c||!TOUR_BBASE)return;
+  var x=TOUR_BBASE.cands.filter(function(y){return y.chave===chave&&y.loja===c.loja;})[0];if(!x)return;var subst=!!t.bAlvo;
+  t.res.cestas[t.idx]=cestaTourEdita(c,x,t.bAlvo,t.res.p.pag);t.bq='';t.bAlvo='';t.texto=null;t.jaEnviei=false;render();
+  toast((subst?'Trocado por ':'Entrou na cesta: ')+x.nome);}
 function tourResHtml(t){if(t.carregando)return '<div class="panel" id="tour-res"><p class="muted">Montando a cesta…</p></div>';
   var r=t.res;if(!r)return '';
   if(!r.cestas.length)return '<div class="panel" id="tour-res"><p class="hint">'+esc(r.msg)+'</p>'+tourForaHtml(t)+'</div>';
@@ -4412,14 +4451,14 @@ function tourResHtml(t){if(t.carregando)return '<div class="panel" id="tour-res"
   var c=r.cestas[t.idx],p=r.p,site=c.loja!=='C2Go',hv=t.base.histV,outro=c.itens.reduce(function(s,x){return s+x.preco[p.pag==='pix'?'cartao':'pix'];},0);
   var dims=Tour.resumo(c.itens).map(function(d,k){var ch=Tour.DIMS[k][1];return '<div class="tdim"><b>'+d[1].length+' '+esc(d[0])+'</b> '+
     (d[1].map(function(v){var nv=!hv[ch].has(v);return '<span class="chip'+(nv?' novo':'')+'">'+esc(v)+(nv?' <small>novo</small>':'')+'</span>';}).join(' ')||'<span class="faint">sem dado</span>')+'</div>';}).join('');
-  var h='<div class="panel" id="tour-res"><h2>'+(c.som?'Sugestão do Sommelier':'Sugestão')+'</h2><p>Loja: <b>'+esc(c.loja)+'</b>'+(site?' · compra no site da loja':'')+'</p>'+
+  var h='<div class="panel" id="tour-res"><h2>'+(c.editada?'Sua cesta (editada)':c.som?'Sugestão do Sommelier':'Sugestão')+'</h2><p>Loja: <b>'+esc(c.loja)+'</b>'+(site?' · compra no site da loja':'')+'</p>'+
     '<div class="row tour-nav"><button class="btn" data-act="tour-nav" data-id="-1" aria-label="Opção anterior"'+(t.idx?'':' disabled')+'>‹</button>'+
     '<span id="tour-opcao">Opção '+(t.idx+1)+' de '+r.cestas.length+'</span>'+
     '<button class="btn" data-act="tour-nav" data-id="1" aria-label="Próxima opção"'+(t.idx<r.cestas.length-1?'':' disabled')+'>›</button></div>'+
-    '<p class="tour-tot"><b class="num">'+tourBrl(c.total)+'</b>'+(site?'':' no '+(p.pag==='pix'?'Pix':'cartão'))+(c.som?'':' · sobra '+tourBrl(p.orc-c.total))+
+    '<p class="tour-tot"><b class="num">'+tourBrl(c.total)+'</b>'+(site?'':' no '+(p.pag==='pix'?'Pix':'cartão'))+(c.editada&&c.total>p.orc+1e-9?' · <b id="tour-passa">passa do valor máximo em '+tourBrl(c.total-p.orc)+'</b>':c.som?'':' · sobra '+tourBrl(p.orc-c.total))+
       (site?'':' · '+(p.pag==='pix'?'no cartão: ':'no Pix: ')+tourBrl(outro))+(c.pontos!=null?' · '+String(c.pontos).replace('.',',')+' pontos de variedade':'')+'</p>'+
     '<div class="tdims">'+dims+'</div><p class="hint">Novo: valor que você ainda não provou nem tem em estoque.</p>'+
-    '<div class="list">'+c.itens.map(function(x){return tourCardHtml(x,p,site,c.som);}).join('')+'</div>'+tourForaHtml(t)+'</div>';
+    '<div class="list">'+c.itens.map(function(x){return tourCardHtml(x,p,site,c.som);}).join('')+'</div>'+(c.itens.length?'':'<p class="hint">A cesta está vazia: busque um charuto abaixo.</p>')+tourBuscaHtml(t,c)+tourForaHtml(t)+'</div>';
   var tx=t.texto!=null?t.texto:cestaTourTexto(c.itens,p.pag,c.loja,Mapas);
   h+='<div class="panel" id="tour-pedido-p"><h2>'+(site?'Lista':'Pedido')+'</h2><label class="f" for="tour-pedido">'+(site?'Para conferir no site da loja':'Confira e ajuste o texto antes de enviar')+
     '<textarea id="tour-pedido" rows="'+(c.itens.length+3)+'">'+esc(tx)+'</textarea></label><div class="row">'+
@@ -4843,8 +4882,13 @@ document.addEventListener('click',function(ev){
     case 'tour-sugerir': {var tS=tourGet();tS.fora={};tourSugerir(tS);break;}
     case 'som-usar': tourSomUsar(tourGet());break;
     case 'tour-trocar': {var tT=tourGet();if(id)tT.fora[id]=1;tourSugerir(tT);break;}
+    case 'tour-subst': {var tSb=tourGet();tSb.bAlvo=id||'';render();var qb=document.getElementById('tour-bq');if(qb){qb.focus();if(qb.scrollIntoView)qb.scrollIntoView({block:'center'});}break;}
+    case 'tour-bcancela': {var tBc=tourGet();tBc.bAlvo='';render();break;}
+    case 'tour-bpor': tourBuscaPoe(tourGet(),id); break;
+    case 'tour-tirar': {var tTi=tourGet(),cTi=tTi.res&&tTi.res.cestas[tTi.idx];if(!cTi)break;if(tTi.bAlvo===id)tTi.bAlvo='';
+      tTi.res.cestas[tTi.idx]=cestaTourEdita(cTi,null,id,tTi.res.p.pag);tTi.texto=null;tTi.jaEnviei=false;render();break;}
     case 'tour-devolver': {var tD=tourGet();tD.fora={};tourSugerir(tD);break;}
-    case 'tour-nav': {var tN=tourGet();if(!tN.res)break;tN.idx=Math.max(0,Math.min(tN.res.cestas.length-1,tN.idx+(parseInt(id,10)||0)));tN.texto=null;tN.jaEnviei=false;render();break;}
+    case 'tour-nav': {var tN=tourGet();if(!tN.res)break;tN.idx=Math.max(0,Math.min(tN.res.cestas.length-1,tN.idx+(parseInt(id,10)||0)));tN.texto=null;tN.jaEnviei=false;tN.bAlvo='';render();break;}
     case 'tour-flimpar': {var tF=tourGet();tF.op.filtros={};tF.op.ringMin=tF.op.ringMax=0;tourSalva(tF);render();break;}
     case 'tour-enviar': {var tE=tourGet(),xE=(document.getElementById('tour-pedido')||{}).value||'';if(!xE)break;
       if(navigator.share)navigator.share({text:xE}).then(function(){tourRegistrar(tE);},function(e){if(e&&e.name==='AbortError')return;toast('Não foi possível abrir o compartilhamento. Use Copiar.');});
@@ -5081,7 +5125,8 @@ document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&state.ini
 /* Comentário de Fumando agora: o texto sobrevive aos redesenhos; Enter envia e Esc cancela. */
 document.addEventListener('input',function(ev){var el=ev.target;if(el&&el.id==='vivo-c')state.vivoTexto=el.value;});
 /* Cesta do Tour: o texto editado do pedido sobrevive ao redesenho; os campos gravam as escolhas e redesenham (o foco volta pelo data-tour). */
-document.addEventListener('input',function(ev){var el=ev.target;if(el&&el.id==='tour-pedido'&&state.tour)state.tour.texto=el.value;});
+document.addEventListener('input',function(ev){var el=ev.target;if(el&&el.id==='tour-pedido'&&state.tour)state.tour.texto=el.value;
+  if(el&&el.id==='tour-bq'&&state.tour){state.tour.bq=el.value;var o=document.getElementById('tour-bres');if(o)o.innerHTML=tourBuscaResHtml(state.tour);}});
 document.addEventListener('toggle',function(ev){var el=ev.target;if(el&&el.id==='tour-filtros'&&state.tour)state.tour.fOpen=el.open;},true);
 document.addEventListener('change',function(ev){var el=ev.target,k=el&&el.getAttribute&&el.getAttribute('data-tour');if(!k)return;var t=tourGet(),o=t.op;
   var marc=function(sel){return Array.prototype.map.call(document.querySelectorAll('[data-tour="'+sel+'"]:checked'),function(x){return x.value;});};

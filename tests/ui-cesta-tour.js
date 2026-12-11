@@ -114,6 +114,34 @@
     var resN = cards().map(function (c) { return c.querySelector('h3').textContent; });
     check('29. "Usar esta sugestão" leva os mesmos charutos à Sugestão e ao pedido', somN.length && resN.join('|') === somN.join('|') && /Sommelier/.test((q('#tour-res h2') || {}).textContent || '') && !!q('#tour-pedido') && q('#tour-pedido').value.length > 20);
     check('29b. a sugestão do sommelier em uso não tem "Trocar"', !q('#tour-res [data-act="tour-trocar"]'));
+    // 29-36. Busca da cesta (2.31.0): adicionar, substituir e tirar um charuto na cesta da tela
+    S.tour.op.loja = 'C2Go'; S.tour.op.orc = 600; S.tour.op.n = 5; await sugerir();
+    var c0 = S.tour.res.cestas[S.tour.idx], n0 = c0.itens.length, bq = q('#tour-bq');
+    check('29. a Sugestão tem a busca, na loja da cesta', !!bq && /Busca em C2Go/.test(q('#tour-busca').textContent));
+    function digita(v) { var b = q('#tour-bq'); b.focus(); b.value = v; b.dispatchEvent(new Event('input', { bubbles: true })); }
+    digita('cohiba robusto'); var rs = qa('#tour-bres .tourb');
+    check('30. a busca acha até 6, com o selo "já provado" no que você provou, e o foco fica no campo', rs.length > 0 && rs.length <= 6 &&
+      rs.some(function (r) { return /já provado/.test(r.textContent); }) && document.activeElement === q('#tour-bq'));
+    __t.render(); await wait(20);
+    check('31. render() em segundo plano mantém o texto, o foco e os resultados', q('#tour-bq').value === 'cohiba robusto' && document.activeElement && document.activeElement.id === 'tour-bq' && qa('#tour-bres .tourb').length === rs.length);
+    var bp = qa('#tour-bres [data-act="tour-bpor"]')[0], chA = bp && bp.getAttribute('data-id'); click(bp); await wait(30);
+    var c1 = S.tour.res.cestas[S.tour.idx], soma = function (c) { return c.itens.reduce(function (s, x) { return s + x.preco.pix; }, 0); };
+    check('32. Adicionar põe o charuto como mais um, refaz o total e o pedido, e o título diz "editada"', c1.itens.length === n0 + 1 && c1.itens.some(function (x) { return x.chave === chA; }) &&
+      Math.abs(c1.total - soma(c1)) < 0.01 && /editada/.test(q('#tour-res h2').textContent) && q('#tour-pedido').value.toUpperCase().indexOf(c1.itens[n0].nome.toUpperCase()) >= 0 && q('#tour-bq').value === '');
+    var alvo = c1.itens[0]; click(act('tour-subst', alvo.chave)); await wait(30);
+    check('33. Substituir leva o foco à busca com "Substituir <nome> por"', document.activeElement && document.activeElement.id === 'tour-bq' && q('#tour-busca label').textContent.indexOf('Substituir ' + alvo.nome) === 0);
+    digita('montecristo'); var bp2 = qa('#tour-bres [data-act="tour-bpor"]')[0], chB = bp2 && bp2.getAttribute('data-id'); click(bp2); await wait(30);
+    var c2 = S.tour.res.cestas[S.tour.idx];
+    check('34. "Pôr no lugar" troca só aquele charuto, na mesma posição', c2.itens.length === c1.itens.length && c2.itens[0].chave === chB &&
+      c2.itens.slice(1).map(function (x) { return x.chave; }).join() === c1.itens.slice(1).map(function (x) { return x.chave; }).join() && Math.abs(c2.total - soma(c2)) < 0.01);
+    click(act('tour-tirar', chB)); await wait(30);
+    check('35. Tirar tira só aquele charuto', S.tour.res.cestas[S.tour.idx].itens.length === c2.itens.length - 1 && !S.tour.res.cestas[S.tour.idx].itens.some(function (x) { return x.chave === chB; }));
+    var orcP = S.tour.res.p.orc; S.tour.res.p.orc = 1; __t.render(); var passa = !!q('#tour-passa'); S.tour.res.p.orc = orcP; __t.render();
+    var bts = qa('#tour-res [data-act="tour-subst"],#tour-res [data-act="tour-tirar"]'); digita('cohiba');
+    bts = bts.concat(qa('#tour-bres [data-act="tour-bpor"]'));
+    check('36. passar do valor avisa; Substituir, Tirar e Adicionar têm 44 px; sem rolagem horizontal', passa && bts.length > 2 &&
+      bts.every(function (b) { return b.getBoundingClientRect().height >= 44; }) && document.documentElement.scrollWidth <= window.innerWidth);
+    digita('');
     // 21. Filtro guardado que a loja não mostra deixa de valer
     S.tour.op.filtros = { marca: ['Marca Que Nao Existe'] }; __t.render();
     check('21. filtro que a loja não mostra sai das escolhas e do resumo', !Object.keys(S.tour.op.filtros).length && /nenhum ativo/.test(q('#tour-filtros summary').textContent));
