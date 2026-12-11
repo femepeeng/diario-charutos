@@ -28,7 +28,7 @@
     for (var i = 0; i < 20 && cam() && !cam().vw && !cam().erro; i++) await wait(100); await wait(50); }
   function cam() { return S.regua && S.regua.cam; }
   try {
-    S.regua = null; S.view = 'home'; S.tab = 'inicio'; __t.render(); await wait(100);
+    S.regua = null; S.view = 'home'; S.tab = 'aprender'; __t.render(); await wait(100);
     click(act('regua-abrir', 'inicio')); await wait(150);
     S.regua.ring = 50; S.regua.len = 124; __t.rerender(); await wait(60);
     await abre();
@@ -107,7 +107,7 @@
     delete document.visibilityState;
     check('página oculta: câmera desligada e camada fechada', !cam() && st.getTracks().every(function (t) { return t.readyState === 'ended'; }));
 
-    await abre(); st = __t.reguaCamStream(); S.view = 'home'; S.tab = 'inicio'; __t.render(); await wait(60);
+    await abre(); st = __t.reguaCamStream(); S.view = 'home'; S.tab = 'aprender'; __t.render(); await wait(60);
     check('sair da Régua com a camada aberta: câmera desligada', st.getTracks().every(function (t) { return t.readyState === 'ended'; }) && q('#regua-cam').hidden);
     click(act('regua-abrir', 'inicio')); await wait(150);
 

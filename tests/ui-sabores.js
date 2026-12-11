@@ -161,7 +161,7 @@
     check('nada foi gravado no diário', nGrav >= 1 && !__t.state.sessions.some(function (s) { return s.id === 't-roda'; }));
 
     /* A lição não é aberta: abrir grava a leitura. O texto já está no <details> fechado. */
-    __t.sessao(null); S.tab = 'paladar'; S.view = 'home'; __t.render(); await wait(80);
+    __t.sessao(null); S.tab = 'aprender'; S.view = 'home'; __t.render(); await wait(80);
     var lic = q('details[data-lesson="paladar"]');
     check('a lição Treinando o paladar fala da roda', !!lic && lic.innerHTML.indexOf('a roda de sabores ajuda') >= 0);
 
@@ -170,7 +170,7 @@
     function feita(i, cut, nota) { return { id: 'ui-cn' + i, cigarName: 'Teste ' + i, status: 'concluida', visibility: 'private', cut: cut, rating: nota,
       createdAt: new Date(upC - i * 86400000).toISOString(), endedAt: new Date(upC - i * 86400000).toISOString(), thirds: [], timer: { acc: 0, running: false }, updatedAt: upC, syncedAt: upC }; }
     S.sessions = [feita(1, 'Reto', 8), feita(2, 'Reto', 9), feita(3, 'Diagonal', 7), feita(4, 'Diagonal', 7.5), feita(5, 'Em V', 10)];
-    __t.render(); await wait(80);
+    S.tab = 'paladar'; __t.render(); await wait(80);
     var pc = qa('#app .panel').filter(function (p) { var h = p.querySelector('h3'); return !!h && h.textContent.trim() === 'Corte e nota'; })[0];
     check('Paladar: "Corte e nota" mostra Reto (8,5) e Diagonal, e deixa de fora o Em V (1 sessão)',
       !!pc && /Reto/.test(pc.textContent) && /8,5/.test(pc.textContent) && /Diagonal/.test(pc.textContent) && !/Em V/.test(pc.textContent) && pc.querySelectorAll('.hbars > *').length === 2);

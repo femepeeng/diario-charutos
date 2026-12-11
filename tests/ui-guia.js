@@ -11,28 +11,26 @@
   function q(s) { return document.querySelector(s); }
   function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function click(el) { if (el) el.click(); }
-  async function irInicio() { click(qa('[role=tab]').filter(function (b) { return b.innerText.trim() === 'Hoje'; })[0]); await wait(150); }
+  async function irInicio() { click(q('nav.barra [data-act="tab"][data-id="aprender"]')); await wait(150); } // 2.34.0: o Guia fica nas trilhas do Aprender
 
   // ---- Tarefa 1 ----
   check('abas: Hoje,Diário,Cesta,Catálogo,Aprender',
     qa('nav.barra [role=tab]').map(function (b) { return b.innerText.trim(); }).join(',') === 'Hoje,Diário,Cesta,Catálogo,Aprender');
   check('aba aberta ao carregar é Hoje', (q('nav.barra [role=tab][aria-selected=true]') || {}).innerText === 'Hoje');
   await irInicio();
-  check('a Início mostra os 13 tópicos do guia (2.16.0)', qa('.gcard').length === 13 && /13 tópicos/.test((q('.ginicio .isec-h') || {}).textContent || ''));
-  check('primeiro cartão é a Dica do dia', !!q('.gcard') && q('.gcard').textContent.indexOf('Dica do dia') >= 0);
-  check('primeiro cartão é o tópico do dia', !!q('.gcard') && q('.gcard').getAttribute('data-id') === String(window.__t && __t.guideOfDay(new Date())));
-  var gc = qa('.gcard');
-  check('a dica do dia vem primeiro e em destaque', gc.length === 13 && gc[0].classList.contains('today') && qa('.gcard.today').length === 1 &&
-    gc[0].getBoundingClientRect().width > gc[1].getBoundingClientRect().width * 1.5);
-  check('3 cartões têm o selo Ferramenta', qa('.gcard').filter(function (c) { return c.textContent.indexOf('Ferramenta') >= 0; }).length === 3);
-  var box = function (i) { return gc[i].getBoundingClientRect(); };
-  check('a grade tem 2 colunas', gc.length === 13 && Math.round(box(1).top) === Math.round(box(2).top) && box(2).left > box(1).left && box(2).right <= innerWidth &&
-    box(3).top > box(1).bottom - 1 && Math.round(box(3).top) === Math.round(box(4).top) && gc.slice(1).every(function (c) { return c.getBoundingClientRect().height >= 150 - 0.5; }));
-  check('cada cartão tem a sua ilustração', gc.length === 13 && gc.every(function (c) { var s = c.querySelector('svg.ill'); return !!s && s.getAttribute('aria-hidden') === 'true'; }) &&
-    gc[0].querySelector('svg.ill').getBoundingClientRect().width === 76 && gc[1].querySelector('svg.ill').getBoundingClientRect().width === 44);
-  check('sem carrossel nem pontos', !q('.gcar') && !q('.gdots'));
+  // 2.34.0: os 13 tópicos ficam nas 3 trilhas do Aprender, em cartões de 2 colunas, com o Continue de onde parou no topo.
+  var gc = qa('.trilha .gcard');
+  check('o Aprender mostra os 13 tópicos do guia nas 3 trilhas', gc.length === 13 && qa('.trilha').length === 3 && /de 21 lidos/.test((q('.ginicio .isec-h') || {}).textContent || ''));
+  check('o Continue de onde parou vem antes das trilhas, com botão de 44 px', !!q('.acont') && !!(q('.acont').compareDocumentPosition(q('.trilha')) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+    q('.acont .btn').getBoundingClientRect().height >= 44);
+  check('3 cartões têm o selo Ferramenta', gc.filter(function (c) { return c.textContent.indexOf('Ferramenta') >= 0; }).length === 3);
+  var gd = qa('.trilha')[1].querySelectorAll('.gcard'), box = function (i) { return gd[i].getBoundingClientRect(); };
+  check('a grade da trilha tem 2 colunas', gd.length === 8 && Math.round(box(0).top) === Math.round(box(1).top) && box(1).left > box(0).left && box(1).right <= innerWidth &&
+    box(2).top > box(0).bottom - 1 && Array.prototype.every.call(gd, function (c) { return c.getBoundingClientRect().height >= 150 - 0.5; }));
+  check('cada cartão tem a sua ilustração de 44 px', gc.every(function (c) { var sv = c.querySelector('svg.ill'); return !!sv && sv.getAttribute('aria-hidden') === 'true' && sv.getBoundingClientRect().width === 44; }));
+  check('as 8 lições da Escola estão nas trilhas', qa('.trilha details.lesson').length === 8);
   check('página sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
-  check('cartões com alvo de toque >= 44px', qa('.gcard').every(function (c) { return c.getBoundingClientRect().height >= 44; }));
+  check('cartões com alvo de toque >= 44px', gc.every(function (c) { return c.getBoundingClientRect().height >= 44; }));
 
   // ---- Tarefa 2 ----
   function titulo() { var h = q('h1'); return h ? h.textContent.trim() : ''; }
@@ -69,7 +67,7 @@
   check('botões de navegação com 44px', qa('[data-act="guia-nav"],[data-act="home"]').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
   check('página do tópico sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
   click(act('home')); await wait(150);
-  check('Voltar retorna à aba Hoje', (q('nav.barra [role=tab][aria-selected=true]') || {}).innerText === 'Hoje' && qa('.gcard').length === 13);
+  check('Voltar retorna à aba Aprender', (q('nav.barra [role=tab][aria-selected=true]') || {}).innerText === 'Aprender' && qa('.gcard').length === 13);
 
   // ---- Tarefa 3 ----
   var rit = window.__t && __t.ritmo;
@@ -147,7 +145,7 @@
     S.cigars = []; S.sessions = []; S.tab = 'inicio'; S.addOpen = false; __t.render(); await wait(120);
     var bw = q('.gwelcome');
     check('diário vazio: Início mostra as boas-vindas', !!bw);
-    check('boas-vindas vêm antes do guia', !!bw && !!q('.ginicio') && !!(bw.compareDocumentPosition(q('.ginicio')) & Node.DOCUMENT_POSITION_FOLLOWING));
+    check('a Hoje não traz mais o Guia (fica no Aprender)', !!bw && !q('.ginicio') && !q('.gcard'));
     check('boas-vindas têm Importar backup', !!q('.gwelcome #import-file'));
     check('boas-vindas têm Adicionar primeiro charuto', !!q('.gwelcome [data-act="novo-charuto"]'));
     check('botões das boas-vindas com 44px', qa('.gwelcome .btn').length >= 2 && qa('.gwelcome .btn').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
@@ -156,7 +154,7 @@
     check('Adicionar primeiro charuto abre o Acervo com o formulário', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Acervo' && !!q('#addForm'));
     check('foco vai para o nome do charuto', document.activeElement === q('#nc-name'));
     S.cigars = [{ id: 'teste-ui', name: 'Teste', status: 'estoque', strength: 2, updatedAt: 1, syncedAt: 1 }]; S.tab = 'inicio'; S.addOpen = false; __t.render(); await wait(120);
-    check('diário com charuto: sem boas-vindas', !q('.gwelcome') && qa('.gcard').length === 13);
+    check('diário com charuto: sem boas-vindas', !q('.gwelcome'));
     S.cigars = []; S.sessions = [{ id: 'teste-ui', cigarName: 'Teste', status: 'concluida', visibility: 'private', thirds: [], updatedAt: 1, syncedAt: 1 }]; __t.render(); await wait(120);
     check('só com sessões no Histórico: sem boas-vindas', !q('.gwelcome'));
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.addOpen = bk.add; __t.render(); await wait(120);
@@ -228,8 +226,8 @@
       click(aba('cesta')); await wait(150);
       check('Cesta é aba própria', S.tab === 'cesta' && marcada() === 'cesta' && !q(DT));
       click(aba('aprender')); await wait(150);
-      check('Aprender reúne Guia de bolso, Régua, Mapas e Escola', S.tab === 'aprender' && marcada() === 'aprender' && !!q('#app [data-act="guia"], #app .ginicio') &&
-        !!q('#app [data-act="mapas-abrir"]') && /Escola/.test(appText()));
+      check('Aprender reúne as trilhas, os Mapas, o Catálogo e a Régua', S.tab === 'aprender' && marcada() === 'aprender' && qa('#app .trilha').length === 3 &&
+        !!q('#app [data-act="mapas-abrir"]') && !!q('#app .ireg') && !!q('#app .estudo-btn[data-id="catalogo"]'));
       click(aba('catalogo')); await wait(150);
       check('Catálogo abre pela barra, sem Voltar e com a aba marcada', S.view === 'catalogo' && !q('#app [data-act="estudo-voltar"]') && marcada() === 'catalogo');
       click(aba('inicio')); await wait(150);
@@ -265,14 +263,15 @@
     var cab = function () { return ((q('.ginicio .isec-h') || {}).textContent || ''); };
     var chaveDe = function (i) { return __t.guiaChave(__t.GUIDE[i][0]); };
     try {
-      localStorage.removeItem(LK); S2.view = 'home'; S2.tab = 'inicio'; __t.render(); await wait(120);
+      localStorage.removeItem(LK); S2.view = 'home'; S2.tab = 'aprender'; __t.render(); await wait(120);
       check('sem leitura: 13 cartões com "5 pts" e nenhum "Lido"', cards().length === 13 &&
         cards().every(function (c) { return /5 pts/.test(c.textContent) && !temLido(c); }));
-      check('sem leitura: o cabeçalho diz "13 tópicos para antes e durante a sessão"', /13 tópicos para antes e durante a sessão/.test(cab()));
+      var lic0 = qa('.trilha details.lesson summary').filter(function (sm) { return /\blida$/.test(sm.textContent.trim()); }).length;
+      check('sem leitura de tópico: o cabeçalho conta só as lições', new RegExp('(^|\\D)' + lic0 + ' de 21 lidos').test(cab()));
       var xp0 = __t.journey().xp;
       click(cardDe(2)); await wait(150); click(q('[data-act="home"]')); await wait(150);
-      check('abrir o tópico 2 pelo cartão marca "Lido" no cartão 2 e o cabeçalho diz "13 tópicos · 1 lido"',
-        temLido(cardDe(2)) && !/5 pts/.test(cardDe(2).textContent) && /13 tópicos · 1 lido\b/.test(cab()) &&
+      check('abrir o tópico 2 pelo cartão marca "Lido" no cartão 2 e o cabeçalho soma 1',
+        temLido(cardDe(2)) && !/5 pts/.test(cardDe(2).textContent) && new RegExp('(^|\\D)' + (lic0 + 1) + ' de 21 lidos').test(cab()) &&
         cards().filter(temLido).length === 1);
       var xp1 = __t.journey().xp;
       check('ler um tópico soma 5 pontos', xp1 - xp0 === 5);
@@ -284,9 +283,7 @@
       click(q('[data-act="guia-nav"][data-id="-1"]')); await wait(150);
       check('Anterior no tópico 0 dá a volta e marca o 12', __t.guiaLidos().indexOf(chaveDe(12)) >= 0);
       click(q('[data-act="home"]')); await wait(150);
-      var hoje = __t.guideOfDay(new Date());
-      click(cardDe(hoje)); await wait(150); click(q('[data-act="home"]')); await wait(150);
-      check('a Dica do dia leva o selo quando lida', temLido(q('.gcard.today')));
+      check('o Continue de onde parou não aponta tópico já lido', !q('.acont [data-act="guia"][data-id="2"]') && !q('.acont [data-act="guia"][data-id="3"]'));
       check('2 colunas a 360–390 px sem rolagem horizontal, com selos', document.documentElement.scrollWidth <= innerWidth &&
         cards().every(function (c) { return c.getBoundingClientRect().height >= 44; }));
       localStorage.setItem(LK, 'x{'); __t.render(); await wait(100);

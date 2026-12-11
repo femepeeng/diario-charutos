@@ -60,6 +60,11 @@ h1.marca{font-size:30px; line-height:1.05}
 .tabs.barra button[aria-selected="true"]{color:var(--ember); background:var(--glow2)}
 body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
 .toast{bottom:calc(84px + env(safe-area-inset-bottom, 0px))!important}
+.hoje{display:flex; flex-direction:column; gap:10px}
+.hcard{text-align:left; color:var(--fg); font:inherit; width:100%; min-height:44px; cursor:pointer}
+.hcard b{font-family:var(--f-display); font-size:19px; line-height:1.2}
+.acont{gap:8px} .acont h3{font-size:22px} .acont .btn{align-self:flex-start; margin-top:6px}
+.trilha .ggrid{margin-top:2px}
 header.top::after{content:""; height:1px; margin-top:6px; background:linear-gradient(90deg,transparent,var(--ember),transparent); opacity:.55}
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
@@ -1190,7 +1195,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.33.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.34.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -1522,6 +1527,19 @@ var TEMA_SOL='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke
 function temaBtnHtml(t){var l=t==='dark'?'Usar o tema claro':'Usar o tema escuro';return '<button class="tema" data-act="tema" aria-label="'+l+'" title="'+l+'">'+(t==='dark'?TEMA_SOL:TEMA_LUA)+'</button>';}
 /* Barra de baixo (2.33.0): qual das 5 abas fica marcada. Perfil e Clube ficam no cabeçalho e não marcam nenhuma. */
 function abaDe(t){if(t==="historico"||t==="acervo"||t==="paladar")return "diario";return ["inicio","cesta","catalogo","aprender"].indexOf(t)>=0?t:"";}
+/* Hoje (2.34.0): até 2 cartões, nesta ordem, só com o que foi medido: pedido enviado com charuto ainda sem chegar; a família de sabor
+   que apareceu em 2 ou mais das 3 últimas sessões concluídas, com a lição Treinando o paladar ou, já lida, o tópico Paladar do Guia;
+   e quanto falta para o próximo nível, quando faltam 15 pontos ou menos. d.sessoes vem da mais recente para a mais antiga. */
+function hojeCartoes(d){var out=[],n=0;
+  (d.enviados||[]).forEach(function(p){(p.itens||[]).forEach(function(i){if(!i.veio)n++;});});
+  if(n)out.push({tipo:'pedido',titulo:'Pedido a caminho',texto:n===1?'1 charuto ainda não chegou. Chegou?':n+' charutos ainda não chegaram. Chegou?',act:'tab',id:'cesta'});
+  var ss=(d.sessoes||[]).slice(0,3),cont={},top=null;
+  ss.forEach(function(x){var vis={};(x.thirds||[]).forEach(function(t){(t&&t.notes||[]).forEach(function(nt){var fm=famOf(nt);if(fm&&!vis[fm.id]){vis[fm.id]=1;cont[fm.id]=(cont[fm.id]||0)+1;if(!top||cont[fm.id]>cont[top.id])top=fm;}});});});
+  if(top&&cont[top.id]>=2&&!(d.licaoPaladarLida&&d.guiaPaladarLido)){var tx='Notas de '+top.label+' apareceram em '+cont[top.id]+' das suas '+ss.length+' últimas sessões.';
+    out.push(d.licaoPaladarLida?{tipo:'licao',titulo:'Paladar',texto:tx+' O tópico Paladar do Guia ajuda a separar o que você sente.',act:'guia',id:String(d.guiaPaladarIdx)}
+      :{tipo:'licao',titulo:'Treinando o paladar',texto:tx+' Esta lição ajuda a separar o que você sente.',act:'aprender-licao',id:'paladar'});}
+  var p=d.prog;if(p&&!p.max&&p.faltam>0&&p.faltam<=15)out.push({tipo:'nivel',titulo:(p.faltam===1?'Falta 1 ponto':'Faltam '+p.faltam+' pontos')+' para '+p.proximo,texto:'Cada tópico do Guia ou lição lida vale 5 pontos.',act:'tab',id:'aprender'});
+  return out.slice(0,2);}
 /* @end:inicio */
 /* Conhecimento adaptado de "O Guia Definitivo do Charuto" (Johny Oliveira), com trechos contraditórios ou de risco à saúde deixados de fora. */
 /* @pure:guia */
@@ -2770,9 +2788,6 @@ function journeyHtml(){
       return '<div class="badge2'+(b.on?' on':'')+'"><span class="ic">'+(b.on?BADGE_ICON:LOCK_ICON)+'</span><div style="min-width:0"><b>'+esc(b.name)+'</b><span>'+esc(b.desc)+(b.on?'':' · '+b.cur+'/'+b.goal)+'</span></div></div>';}).join('')+'</div></div>';
   return h;
 }
-function lessonsHtml(){var r=lessonsRead();
-  return '<div class="panel"><h2>Escola do charuto</h2><p class="muted" style="font-size:14px">Lições curtas sobre a natureza e a construção do charuto. Cada lição lida vale 5 pontos. <span class="num">'+r.length+'/'+LESSONS.length+'</span> lidas.</p>'+
-    LESSONS.map(function(l){var rd=r.indexOf(l[0])>=0;return '<details class="terms lesson" data-lesson="'+l[0]+'"><summary><span>'+esc(l[1])+'</span><span class="faint" style="font-weight:400">'+(rd?'lida':'5 pts')+'</span></summary><div>'+l[2]+'</div></details>';}).join('')+'</div>';}
 /* ===== Sugestão da próxima degustação ===== */
 function sweetSpot(){var R0=rated();if(R0.length<3)return [1,3];var mean=avg(R0.map(function(s){return s.rating;}));var good=[1,2,3,4,5].filter(function(v){var ss=R0.filter(function(s){return s.strength===v;});return ss.length&&avg(ss.map(function(s){return s.rating;}))>=mean;});
   return good.length?[Math.min.apply(null,good),Math.max.apply(null,good)]:[1,3];}
@@ -2846,6 +2861,18 @@ function guiaChave(t){return String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'
 function guiaLidosValidos(l){if(Object.prototype.toString.call(l)!=='[object Array]')return [];var ok={},out=[],i;
   for(i=0;i<GUIDE.length;i++)ok[guiaChave(GUIDE[i][0])]=1;
   for(i=0;i<l.length;i++){var k=l[i];if(typeof k==='string'&&ok.hasOwnProperty(k)&&out.indexOf(k)<0)out.push(k);}return out;}
+/* Trilhas do Aprender (2.34.0): os 13 tópicos do Guia e as 8 lições da Escola em 3 trilhas. Guia e lição continuam com as chaves de lido de antes. */
+var TRILHAS=[
+  {nome:'Conhecer o charuto',itens:[['licao','anatomia'],['licao','campo'],['licao','tripa'],['licao','capas'],['licao','vitolas'],['guia','Regiões produtoras'],['licao','construcao']]},
+  {nome:'A degustação',itens:[['guia','Corte'],['guia','Acendimento'],['guia','Ritmo e cinza'],['guia','Degustação passo a passo'],['guia','Paladar'],['licao','paladar'],['guia','Tiragem travada'],['guia','Quando parar'],['guia','Ritual e atenção plena']]},
+  {nome:'Guardar e cuidar',itens:[['guia','Conservação'],['guia','Umidor e climatização'],['guia','Envelhecimento'],['licao','descanso'],['guia','Viagem e praia']]}];
+function trilhaItemLido(it,gl,ll){return it[0]==='guia'?gl.indexOf(guiaChave(it[1]))>=0:ll.indexOf(it[1])>=0;}
+function trilhaProgresso(t,gl,ll){var n=0;t.itens.forEach(function(it){if(trilhaItemLido(it,gl||[],ll||[]))n++;});return {lidos:n,total:t.itens.length};}
+/* Continue de onde parou: o primeiro item não lido da trilha com mais lidos (empate: a primeira); null com tudo lido. */
+function aprenderProximo(gl,ll){var best=null;
+  TRILHAS.forEach(function(t,ti){var p=trilhaProgresso(t,gl,ll);if(p.lidos===p.total)return;
+    if(!best||p.lidos>best.l){var i=0;while(trilhaItemLido(t.itens[i],gl||[],ll||[]))i++;best={t:ti,i:i,l:p.lidos};}});
+  return best?{t:best.t,i:best.i}:null;}
 /* @end:guia */
 var NOTE_COLOR={}; FAMILIES.forEach(function(f){f.notes.forEach(function(n){NOTE_COLOR[n]=f.color;});});
 var MOMENTS=['Pós-almoço','Entardecer','Fim de noite'];
@@ -3494,7 +3521,29 @@ function barraHtml(on){return '<nav class="tabs barra" role="tablist" aria-label
 function diarioTabs(){return '<div class="minitabs" role="tablist" aria-label="Diário">'+DIARIO_SECS.map(function(t){return '<button role="tab" aria-selected="'+(state.tab===t[0])+'" data-act="tab" data-id="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>';}
 function estudoNaBarra(){var e=estudoGet();return !!(e.de&&e.de.barra)&&!e.mapasVolta&&!e.reguaVolta;}
 /* Aprender (2.33.0): por enquanto reúne o Guia de bolso, a Régua, os Mapas e a Escola como estão; a 2.35.0 traz as trilhas. */
-function viewAprender(){return guiaInicioHtml()+reguaInicioHtml()+'<div>'+mapasBtnHtml()+'</div>'+lessonsHtml();}
+function licaoHtml(id,ll){var l=null;LESSONS.forEach(function(x){if(x[0]===id)l=x;});if(!l)return '';var rd=ll.indexOf(id)>=0;
+  return '<details class="terms lesson" data-lesson="'+l[0]+'"><summary><span>'+esc(l[1])+'</span><span class="faint" style="font-weight:400">'+(rd?'lida':'5 pts')+'</span></summary><div>'+l[2]+'</div></details>';}
+function guiaIdx(t){for(var i=0;i<GUIDE.length;i++)if(GUIDE[i][0]===t)return i;return -1;}
+function viewAprender(){var gl=guiaLidos(),ll=lessonsRead(),lid={},tot=0,nl=0;gl.forEach(function(k){lid[k]=1;});
+  TRILHAS.forEach(function(t){var p=trilhaProgresso(t,gl,ll);tot+=p.total;nl+=p.lidos;});
+  var h='<section class="isec ginicio" aria-labelledby="ap-t"><div class="isec-h"><span class="ico">'+LIVRO_ICON+'</span><div class="tt"><h2 id="ap-t">Aprender</h2><span>'+nl+' de '+tot+' lidos · cada tópico ou lição vale 5 pontos</span></div></div>'+
+    '<div class="xpbar" role="img" aria-label="'+nl+' de '+tot+' lidos"><i style="width:'+Math.round(nl/tot*100)+'%"></i></div></section>';
+  var nx=aprenderProximo(gl,ll);
+  if(nx){var t=TRILHAS[nx.t],it=t.itens[nx.i],gi=it[0]==='guia'?guiaIdx(it[1]):-1,tit=it[0]==='guia'?it[1]:'',p=trilhaProgresso(t,gl,ll);
+    if(it[0]==='licao')LESSONS.forEach(function(x){if(x[0]===it[1])tit=x[1];});
+    h+='<section class="card cedro acont" aria-labelledby="ac-t"><span class="eyebrow">Continue de onde parou</span><h3 id="ac-t">'+esc(tit)+'</h3><span class="muted">'+esc(t.nome)+' · '+p.lidos+' de '+p.total+' lidos</span>'+
+      '<button type="button" class="btn primary" data-act="'+(gi>=0?'guia':'aprender-licao')+'" data-id="'+esc(gi>=0?String(gi):it[1])+'">'+(gi>=0?'Ler o tópico':'Ler a lição')+'</button></section>';}
+  else h+='<section class="card cedro acont"><span class="eyebrow">Trilhas completas</span><h3>Você leu os '+tot+' conteúdos.</h3><span class="muted">Releia quando quiser: os pontos já foram contados.</span></section>';
+  TRILHAS.forEach(function(t,ti){var p=trilhaProgresso(t,gl,ll),g='',l='';
+    t.itens.forEach(function(it){if(it[0]==='licao'){l+=licaoHtml(it[1],ll);return;}var i=guiaIdx(it[1]),x=GUIDE[i];if(i<0)return;
+      g+='<button type="button" class="gcard" data-act="guia" data-id="'+i+'">'+GUIDE_ILLS[i]+'<span class="gtitle">'+esc(x[0])+'</span><span class="grule">'+esc(x[2])+'</span><span class="gtags">'+guiaSelo(i,lid)+(GUIDE_TOOL[i]?'<span class="gtag">Ferramenta</span>':'')+'</span></button>';});
+    h+='<section class="panel trilha" aria-labelledby="tr-'+ti+'"><div class="row" style="justify-content:space-between"><h2 id="tr-'+ti+'">'+esc(t.nome)+'</h2><span class="num faint">'+p.lidos+'/'+p.total+'</span></div>'+
+      '<div class="xpbar" role="img" aria-label="'+p.lidos+' de '+p.total+' lidos"><i style="width:'+Math.round(p.lidos/p.total*100)+'%"></i></div>'+(g?'<div class="ggrid">'+g+'</div>':'')+l+'</section>';});
+  var ci=guiaIdx('Conservação');
+  h+='<section class="isec" aria-labelledby="fe-t"><div class="isec-h"><div class="tt"><h2 id="fe-t">Ferramentas</h2><span>Para medir, comparar e cuidar</span></div></div>'+mapasBtnHtml()+
+    '<button type="button" class="estudo-btn" data-act="tab" data-id="catalogo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ABAS[3][2]+'</svg><span><b>Catálogo de estudo</b><small>'+catalogItems().length+' charutos para comparar</small></span></button>'+
+    (ci>=0?'<button type="button" class="estudo-btn" data-act="guia" data-id="'+ci+'">'+GUIDE_ILLS[ci]+'<span><b>Conservação do umidor</b><small>umidade e temperatura do seu umidor</small></span></button>':'')+'</section>'+reguaInicioHtml();
+  return h+'<p class="faint gsrc">Guia adaptado de O Guia Definitivo do Charuto, de Johny Oliveira.</p>';}
 /* Conta: Histórico, Paladar, Cesta e Perfil são sub-abas dela (2.11.0). Os valores de state.tab não mudaram;
    'conta' é o Perfil. state.contaSec guarda a última sub-aba aberta nesta sessão do app, só na memória. */
 var CONTA_SECS=[['historico','Histórico'],['paladar','Paladar'],['cesta','Cesta'],['conta','Perfil']];
@@ -3583,7 +3632,7 @@ function ritmoTick(){var c=Math.floor((Date.now()-ritmo.inicio)/(ritmo.periodo*1
 function ritmoStart(){ritmo.on=true;ritmo.inicio=Date.now();ritmo.ciclo=0;if(!ritmo.timer)ritmo.timer=setInterval(ritmoTick,250);requestWake();}
 function ritmoStop(){var era=ritmo.on||ritmo.timer;ritmo.on=false;if(ritmo.timer)clearInterval(ritmo.timer);ritmo.timer=null;if(era)releaseWake();}
 /* Ganchos de teste (tests/ui-guia.js). */
-window.__t={renderN:function(){return renderN;},mapasDados:function(){return mapasDados(catalogItems(),state.cigars,state.sessions);},
+window.__t={renderN:function(){return renderN;},lessonsRead:function(){return lessonsRead();},mapasDados:function(){return mapasDados(catalogItems(),state.cigars,state.sessions);},
   estudoProvados:function(){return estudoItens(catalogItems(),state.cigars,state.sessions).filter(function(x){return x.a.degust==='provado';}).length;},guideOfDay:guideOfDay,journey:function(){return journey();},guiaLidos:function(){return guiaLidos();},guiaChave:guiaChave,GUIDE:GUIDE,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
   cesta:function(v){if(v!==undefined)cesta=v;return cesta;},cestaModo:function(v){if(v!==undefined){CESTA_MODO=v;render();}return CESTA_MODO;},catalogItems:function(){return catalogItems();},
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
@@ -3680,13 +3729,6 @@ var LIVRO_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stro
 /* Selo de lido (2.20.0): "Lido" com o visto no cartão lido, "5 pts" no que falta; o cabeçalho conta os lidos. */
 var VISTO_ICON='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>';
 function guiaSelo(i,lid){return lid[guiaChave(GUIDE[i][0])]?'<span class="gtag lido">'+VISTO_ICON+'Lido</span>':'<span class="gtag">5 pts</span>';}
-function guiaInicioHtml(){var d=guideOfDay(new Date()),n=GUIDE.length,g=GUIDE[d],tool=GUIDE_TOOL[d],gl=guiaLidos(),lid={};gl.forEach(function(k){lid[k]=1;});
-  var h='<section class="isec ginicio" aria-labelledby="gb-t"><div class="isec-h"><span class="ico">'+LIVRO_ICON+'</span><div class="tt"><h2 id="gb-t">Guia de bolso</h2><span>'+n+(gl.length?' tópicos · '+gl.length+(gl.length===1?' lido':' lidos'):' tópicos para antes e durante a sessão')+'</span></div></div>'+
-    '<button type="button" class="gcard today" data-act="guia" data-id="'+d+'">'+GUIDE_ILLS[d]+'<span class="gbody"><span class="gtags"><span class="gtag hot">Dica do dia</span>'+(tool?'<span class="gtag">Ferramenta</span>':'')+guiaSelo(d,lid)+'</span>'+
-    '<span class="gtitle">'+esc(g[0])+'</span><span class="grule">'+esc(g[2])+'</span><span class="gmore">'+(tool?'Abrir e usar a ferramenta':'Ler o tópico')+'</span></span></button><div class="ggrid">';
-  for(var k=1;k<n;k++){var i=(d+k)%n,x=GUIDE[i];
-    h+='<button type="button" class="gcard" data-act="guia" data-id="'+i+'">'+GUIDE_ILLS[i]+'<span class="gtitle">'+esc(x[0])+'</span><span class="grule">'+esc(x[2])+'</span><span class="gtags">'+guiaSelo(i,lid)+(GUIDE_TOOL[i]?'<span class="gtag">Ferramenta</span>':'')+'</span></button>';}
-  return h+'</div><p class="faint gsrc">Adaptado de O Guia Definitivo do Charuto, de Johny Oliveira.</p></section>';}
 /* Fumando agora (2.18.0), entre o herói e o Clube: membro ativo e com a fase 3. A sua sessão ao vivo vem primeiro, como "Você",
    sem botões; as dos outros, com Brindar e Comentar (campo de 1 linha, até 140 letras). A lista vem de carregarVivos (aoVivoTick). */
 function vivosInicioHtml(){if(!aoVivoPode())return '';
@@ -3718,7 +3760,15 @@ function reguaInicioHtml(){
   return '<section class="isec ireg" aria-labelledby="rg-t"><div class="isec-h"><span class="ico">'+REGUA_ICON+'</span><div class="tt"><h2 id="rg-t">Régua de bitola</h2><span>Formatos, medidas e composição</span></div></div>'+
     '<div class="ireg-corpo">'+reguaSilhuetaSvg(124,50,'parejo',{icone:true,uid:'ini',escala:200})+'<p>Mexa no comprimento e no ring e veja o formato mudar.</p></div>'+
     '<button type="button" class="btn" data-act="regua-abrir" data-id="inicio">Abrir a régua</button></section>';}
-function viewInicio(){return heroiHtml()+vivosInicioHtml()+clubeInicioHtml()+guiaInicioHtml()+reguaInicioHtml()+diarioInicioHtml();}
+function viewInicio(){return heroiHtml()+hojeHtml()+vivosInicioHtml()+diarioInicioHtml()+clubeInicioHtml();}
+/* Cartões da Hoje (2.34.0): hojeCartoes decide; aqui só os dados e o desenho. */
+var HOJE_ROT={pedido:'Na sua cesta',licao:'Para você agora',nivel:'Seu nível'};
+function hojeHtml(){if(!state.loaded)return '';
+  var ses=done().slice().sort(function(a,b){return String(b.endedAt||b.createdAt||'').localeCompare(String(a.endedAt||a.createdAt||''));});
+  var gi=-1;GUIDE.forEach(function(g,i){if(g[0]==='Paladar')gi=i;});
+  var L=hojeCartoes({enviados:cesta.enviados,sessoes:ses,licaoPaladarLida:lessonsRead().indexOf('paladar')>=0,guiaPaladarLido:guiaLidos().indexOf(guiaChave('Paladar'))>=0,guiaPaladarIdx:gi,prog:nivelProgresso(journey())});
+  if(!L.length)return '';
+  return '<section class="hoje" aria-label="Para você agora">'+L.map(function(c){return '<button type="button" class="card hcard" data-act="'+c.act+'" data-id="'+esc(c.id)+'"><span class="eyebrow">'+esc(HOJE_ROT[c.tipo])+'</span><b>'+esc(c.titulo)+'</b><span class="muted">'+esc(c.texto)+'</span></button>';}).join('')+'</section>';}
 /* Ícone do tipo de charuto no cartão do Acervo (2.23.0): silhueta em escala comum (200 mm = 100 px) empilhada sobre o formato com a bitola. Sem medida, sem botão. itens = catalogItems(), calculado uma vez por desenho. */
 function acvIconeHtml(c,itens){var m=reguaMedidaIcone(c,itens);if(!m)return '';
   var med=m.len+' x '+m.ring;
@@ -4244,7 +4294,7 @@ function paladarInsights(a){
   if(a.incoherent.length)out.push('Confira '+(a.incoherent.length>1?'as sessões':'a sessão')+' de '+a.incoherent.map(function(s){return esc(s.cigarName)+' (nota '+numStr(s.rating)+', recompraria: '+esc(s.rebuy)+')';}).join('; ')+': nota e "recompraria" parecem não combinar.');
   return out;
 }
-function viewPaladar(){return mapasBtnHtml()+journeyHtml()+mandalaHtml()+paladarAnalysis()+lessonsHtml();}
+function viewPaladar(){return mapasBtnHtml()+journeyHtml()+mandalaHtml()+paladarAnalysis();}
 /* Mandala do perfil gustativo (2.21.0): aparece com 3 sessões concluídas com sabores marcados. O estado (N e a nota aberta) fica só na memória. */
 function mandalaHtml(){
   var N=state.mandalaN===8||state.mandalaN===16?state.mandalaN:12,p=perfilGustativo(done(),{n:N});
@@ -4950,6 +5000,8 @@ document.addEventListener('click',function(ev){
       estudoSaiRegua(eMc);if(!eMc.mapasVolta)eMc.mapasVolta={scroll:window.scrollY,foco:id,snap:{q:eMc.q,f:eMc.f,linha:eMc.linha,ordem:eMc.ordem,n:eMc.n,ficha:eMc.ficha}};
       eMc.q='';delete eMc.linha;eMc.f={};eMc.f[fk]=[vMc];eMc.f.degust=['nunca'];eMc.n=40;eMc.ficha=null;eMc.dim=null;state.view='catalogo';render();window.scrollTo(0,0);break;}
     case 'estudo-abrir': {var eA=estudoGet();estudoSaiRegua(eA);estudoSaiMapas(eA);eA.de={tab:state.tab,acvFilter:state.acvFilter||'todos',scroll:window.scrollY};state.view='catalogo';render();window.scrollTo(0,0);break;}
+    case 'aprender-licao': {state.view='home';state.tab='aprender';render();var dLi=document.querySelector('#app details[data-lesson="'+CSS.escape(id||'')+'"]');
+      if(dLi){dLi.open=true;dLi.scrollIntoView({block:'start'});var sLi=dLi.querySelector('summary');if(sLi)sLi.focus({preventScroll:true});}else window.scrollTo(0,0);break;}
     case 'regua-abrir': {var dRa={view:'home',tab:state.tab||'inicio',scroll:window.scrollY};if(id==='escola')dRa.licao='vitolas';if(id==='inicio')dRa.foco='regua-abrir';reguaAbrir(124,50,'parejo',dRa);break;}
     case 'regua-acv': {var cRa=state.cigars.filter(function(x){return x.id===id;})[0],mRa=cRa?reguaMedidaIcone(cRa,catalogItems()):null;if(!mRa)break;
       reguaAbrir(mRa.len,mRa.ring,mRa.forma,{view:'home',tab:'acervo',acvFilter:state.acvFilter||'todos',scroll:window.scrollY,foco:'regua-acv',focoId:id});break;}

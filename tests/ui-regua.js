@@ -18,7 +18,7 @@
   if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
   var bk = { c: S.cigars, ss: S.sessions, cs: S.contaSec, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo, regua: S.regua, lic: localStorage.getItem('diario-licoes'), y: window.scrollY };
   try {
-    S.estudo = null; S.regua = null; S.view = 'home'; S.tab = 'paladar';
+    S.estudo = null; S.regua = null; S.view = 'home'; S.tab = 'aprender';
     __t.render(); await wait(150);
 
     // ---- Escola ----
@@ -42,7 +42,7 @@
     // Voltar para a Escola
     click(act('regua-voltar')); await wait(150);
     var lic2 = q('details[data-lesson="vitolas"]');
-    check('o Voltar da Escola leva à Paladar com a lição aberta', S.view === 'home' && S.tab === 'paladar' && !!lic2 && lic2.open === true);
+    check('o Voltar da Escola leva ao Aprender com a lição aberta', S.view === 'home' && S.tab === 'aprender' && !!lic2 && lic2.open === true);
     check('o Voltar da Escola devolve a rolagem', Math.abs(window.scrollY - yEsc) <= 40);
     click(lic2.querySelector('[data-act="regua-abrir"]')); await wait(150);
     check('reabrir pela Escola volta ao Robusto', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50);
@@ -318,7 +318,7 @@
     delete __t.photoURL['ui-ph1']; S.cigars = bk.c; S.sessions = bk.ss;
 
     // ---- render() no meio do uso ----
-    S.regua = null; S.view = 'home'; S.tab = 'paladar'; __t.render(); await wait(100);
+    S.regua = null; S.view = 'home'; S.tab = 'aprender'; __t.render(); await wait(100);
     var l3 = q('details[data-lesson="vitolas"]'); l3.open = true; await wait(80);
     click(l3.querySelector('[data-act="regua-abrir"]')); await wait(150);
     var rg = q('#regua-ring'); rg.focus(); digita(rg, '56'); await wait(40);

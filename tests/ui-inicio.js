@@ -280,11 +280,13 @@
       /Missão da próxima sessão: Madeira e fumaça/.test(sdt) && !!sd.querySelector('[data-act="tab"][data-id="paladar"]') &&
       depois('.heroi', '.diario'));
 
-    // ---- Régua de bitola na Início (2.23.0) ----
-    S.tab = 'inicio'; S.view = 'home'; S.regua = null; __t.render(); await wait(80);
-    var rgI = q('.ireg'), segs = ['.heroi', '.ginicio', '.ireg', '.diario'];
-    check('Régua de bitola: entre o Guia de bolso e o Seu diário',
-      !!rgI && segs.every(function (s, i) { return i === 0 || depois(segs[i - 1], s); }));
+    // ---- Régua de bitola (2.23.0; no Aprender desde a 2.34.0, depois das trilhas e das ferramentas) ----
+    S.tab = 'inicio'; S.view = 'home'; S.regua = null; __t.render(); await wait(60);
+    var semRegua = !q('.ireg') && !q('.ginicio');
+    S.tab = 'aprender'; __t.render(); await wait(80);
+    var rgI = q('.ireg'), segs = ['.ginicio', '.trilha', '.ireg'];
+    check('Régua de bitola: sai da Hoje e fica no Aprender, depois das trilhas',
+      semRegua && !!rgI && segs.every(function (s, i) { return i === 0 || depois(segs[i - 1], s); }));
     check('Régua de bitola: textos exatos e silhueta aria-hidden',
       !!rgI && txt(rgI.querySelector('h2')) === 'Régua de bitola' && /Formatos, medidas e composição/.test(txt(rgI.querySelector('.isec-h'))) &&
       /Mexa no comprimento e no ring e veja o formato mudar\./.test(txt(rgI)) && !!rgI.querySelector('.isec-h .ico svg') && !!rgI.querySelector('svg.rg-icone[aria-hidden="true"]'));
@@ -295,9 +297,24 @@
     click(brI); await wait(150);
     check('"Abrir a régua" abre em 124 x 50 parejo', S.view === 'regua' && S.regua.len === 124 && S.regua.ring === 50 && S.regua.forma === 'parejo');
     click(q('[data-act="regua-voltar"]')); await wait(150);
-    check('o Voltar leva à Início', S.view === 'home' && S.tab === 'inicio' && !!q('.ireg'));
+    check('o Voltar leva ao Aprender', S.view === 'home' && S.tab === 'aprender' && !!q('.ireg'));
     check('o Voltar devolve o foco ao botão "Abrir a régua"', !!q('.ireg [data-act="regua-abrir"]') && document.activeElement === q('.ireg [data-act="regua-abrir"]'));
     S.regua = null;
+
+    // ---- Cartões da Hoje (2.34.0): só o que foi medido; não clica (abrir a lição grava a leitura) ----
+    var lidasAntes = localStorage.getItem('diario-licoes'), sesAntes = S.sessions, upH = Date.now();
+    var comNota = function (i, notas) { return { id: 'ui-hj' + i, cigarName: 'Teste ' + i, status: 'concluida', visibility: 'private', rating: 8,
+      createdAt: new Date(upH - i * 86400000).toISOString(), endedAt: new Date(upH - i * 86400000).toISOString(), thirds: [{ notes: notas }, { notes: [] }, { notes: [] }], timer: { acc: 0, running: false }, updatedAt: upH, syncedAt: upH }; };
+    try {
+      localStorage.setItem('diario-licoes', '[]');
+      S.sessions = [comNota(1, ['Cedro']), comNota(2, ['Cedro', 'Couro']), comNota(3, ['Cravo'])]; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(80);
+      var hc = qa('#app .hoje .hcard');
+      check('Hoje: cartão da lição Treinando o paladar pela família mais marcada, com 44 px, depois do herói',
+        hc.length >= 1 && hc.length <= 2 && /Treinando o paladar/.test(txt(hc[0])) && /Madeira e fumaça apareceram em 2 das suas 3 últimas sessões/.test(txt(hc[0])) &&
+        hc[0].getAttribute('data-act') === 'aprender-licao' && hc[0].getAttribute('data-id') === 'paladar' && alto(hc[0]) && depois('.heroi', '.hoje'));
+      S.sessions = [comNota(1, ['Cedro']), comNota(2, ['Couro'])]; __t.render(); await wait(60);
+      check('Hoje: sem família repetida e sem pedido, nenhum cartão de lição', !qa('#app .hcard').some(function (b) { return /Treinando/.test(txt(b)); }));
+    } finally { if (lidasAntes == null) localStorage.removeItem('diario-licoes'); else localStorage.setItem('diario-licoes', lidasAntes); S.sessions = sesAntes; __t.render(); await wait(40); }
 
     // ---- Clube na Início ----
     var API = fakeApi(function () { return ME; });

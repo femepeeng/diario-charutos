@@ -18,7 +18,7 @@
   if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
   var bk = { tab: S.tab, view: S.view, regua: S.regua, y: window.scrollY };
   try {
-    S.regua = null; S.view = 'home'; S.tab = 'inicio'; __t.render(); await wait(120);
+    S.regua = null; S.view = 'home'; S.tab = 'aprender'; __t.render(); await wait(120);
     click(act('regua-abrir', 'inicio')); await wait(150);
     check('a régua abriu', S.view === 'regua' && !!S.regua);
     var painel = q('#regua-medir');

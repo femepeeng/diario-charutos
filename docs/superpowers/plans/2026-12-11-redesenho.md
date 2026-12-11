@@ -61,6 +61,8 @@
 - [ ] Step 5: Catálogo como aba: o toque abre o Catálogo de estudo com a barra e sem Voltar (`estudo.de==='barra'`); vindo de outro lugar, continua com Voltar.
 - [ ] Step 6: Atualizar os testes de interface que conferem a navegação da Conta para a navegação nova; rodar todos; versão 2.33.0; commit.
 
+> **Decisão na execução (11/12/2026):** as Tasks 3 e 4 saíram juntas na 2.34.0, porque as duas tiram conteúdo da Início e mexem nos mesmos testes; a Task 5 passa a ser a 2.35.0. A Roda de sabores "só para explorar" ficou fora das Ferramentas: hoje ela só existe dentro da sessão, e abrir sem sessão pede uma tela nova. A Dica do dia saiu (o "Continue de onde parou" ocupa o lugar).
+
 ### Task 3: 2.34.0, Hoje com cartões dinâmicos
 
 **Files:** Modify `index.html` (`viewInicio`, nova `hojeCartoes`), `tests/inicio.test.js`, `tests/ui-inicio.js`; CLAUDE.md.

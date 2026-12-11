@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe', 'hojeCartoes'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -157,6 +157,34 @@ test('abaDe: qual botão da barra fica marcado (2.33.0)', () => {
   assert.strictEqual(X.abaDe('conta'), '');
   assert.strictEqual(X.abaDe('clube'), '');
   assert.strictEqual(X.abaDe('qualquer'), '');
+});
+
+test('hojeCartoes: no máximo 2 cartões, na ordem pedido, lição e nível (2.34.0)', () => {
+  assert.strictEqual(typeof X.hojeCartoes, 'function', 'hojeCartoes fora do bloco @pure:inicio');
+  const ses = notas => ({ status: 'concluida', thirds: [{ notes: notas }, { notes: [] }, { notes: [] }] });
+  const base = { enviados: [], sessoes: [], licaoPaladarLida: false, guiaPaladarLido: false, guiaPaladarIdx: 5, prog: { faltam: 40, max: false, proximo: 'Conhecedor' } };
+  const f = d => plain(X.hojeCartoes(Object.assign({}, base, d)));
+  assert.deepStrictEqual(f({}), [], 'nada medido, nada mostrado');
+  const ped = f({ enviados: [{ itens: [{ name: 'A', veio: true }, { name: 'B' }, { name: 'C', veio: false }] }] });
+  assert.strictEqual(ped.length, 1);
+  assert.deepStrictEqual([ped[0].tipo, ped[0].act, ped[0].id], ['pedido', 'tab', 'cesta']);
+  assert.ok(/2 charutos ainda não chegaram/.test(ped[0].texto), ped[0].texto);
+  assert.deepStrictEqual(f({ enviados: [{ itens: [{ name: 'A', veio: true }] }] }), [], 'pedido todo chegado não conta');
+  const tres = [ses(['Cedro', 'Couro']), ses(['Cedro']), ses(['Pimenta-do-reino'])];
+  const li = f({ sessoes: tres });
+  assert.deepStrictEqual([li[0].tipo, li[0].act, li[0].id], ['licao', 'aprender-licao', 'paladar']);
+  assert.ok(/apareceram em 2 das suas 3 últimas sessões/.test(li[0].texto), li[0].texto);
+  const gu = f({ sessoes: tres, licaoPaladarLida: true });
+  assert.deepStrictEqual([gu[0].tipo, gu[0].act, gu[0].id], ['licao', 'guia', '5']);
+  assert.deepStrictEqual(f({ sessoes: tres, licaoPaladarLida: true, guiaPaladarLido: true }), [], 'os dois lidos: sem cartão');
+  assert.deepStrictEqual(f({ sessoes: [ses(['Cedro']), ses(['Couro'])] }), [], 'família em uma sessão só não basta');
+  assert.deepStrictEqual(f({ sessoes: [ses(['Cedro']), ses(['Cedro']), ses([]), ses(['Cedro'])] }).length, 1, 'só as 3 mais recentes');
+  const nv = f({ prog: { faltam: 1, max: false, proximo: 'Conhecedor' } });
+  assert.deepStrictEqual([nv[0].tipo, nv[0].titulo, nv[0].act, nv[0].id], ['nivel', 'Falta 1 ponto para Conhecedor', 'tab', 'aprender']);
+  assert.deepStrictEqual(f({ prog: { faltam: 16, max: false, proximo: 'X' } }), []);
+  assert.deepStrictEqual(f({ prog: { faltam: 0, max: true, proximo: '' } }), []);
+  const todos = f({ enviados: [{ itens: [{ name: 'B' }] }], sessoes: tres, prog: { faltam: 10, max: false, proximo: 'X' } });
+  assert.deepStrictEqual(todos.map(c => c.tipo), ['pedido', 'licao']);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

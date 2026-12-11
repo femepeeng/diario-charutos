@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const blocks = [...html.matchAll(/\/\* @pure:guia \*\/([\s\S]*?)\/\* @end:guia \*\//g)].map(m => m[1]);
 const sb = {};
 vm.createContext(sb);
-vm.runInContext(blocks.join('\n') + '\nthis.__x={GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,guiaLidosValidos:typeof guiaLidosValidos!=="undefined"?guiaLidosValidos:undefined,CORTES:typeof CORTES!=="undefined"?CORTES:undefined,corteLabel:typeof corteLabel!=="undefined"?corteLabel:undefined,corteSugerido:typeof corteSugerido!=="undefined"?corteSugerido:undefined,corteNotas:typeof corteNotas!=="undefined"?corteNotas:undefined};', sb);
+vm.runInContext(blocks.join('\n') + '\nthis.__x={TRILHAS:typeof TRILHAS!=="undefined"?TRILHAS:undefined,trilhaProgresso:typeof trilhaProgresso!=="undefined"?trilhaProgresso:undefined,aprenderProximo:typeof aprenderProximo!=="undefined"?aprenderProximo:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,GUIDE:typeof GUIDE!=="undefined"?GUIDE:undefined,GUIDE_ILLS:typeof GUIDE_ILLS!=="undefined"?GUIDE_ILLS:undefined,TERROIR:typeof TERROIR!=="undefined"?TERROIR:undefined,GUIDE_TOOL:typeof GUIDE_TOOL!=="undefined"?GUIDE_TOOL:undefined,guideOfDay:typeof guideOfDay!=="undefined"?guideOfDay:undefined,humidorStatus:typeof humidorStatus!=="undefined"?humidorStatus:undefined,cutTipOf:typeof cutTipOf!=="undefined"?cutTipOf:undefined,VITOLAS_CORTE:typeof VITOLAS_CORTE!=="undefined"?VITOLAS_CORTE:undefined,guiaChave:typeof guiaChave!=="undefined"?guiaChave:undefined,guiaLidosValidos:typeof guiaLidosValidos!=="undefined"?guiaLidosValidos:undefined,CORTES:typeof CORTES!=="undefined"?CORTES:undefined,corteLabel:typeof corteLabel!=="undefined"?corteLabel:undefined,corteSugerido:typeof corteSugerido!=="undefined"?corteSugerido:undefined,corteNotas:typeof corteNotas!=="undefined"?corteNotas:undefined};', sb);
 const X = sb.__x;
 
 let pass = 0, fail = 0;
@@ -181,6 +181,32 @@ test('corteNotas: nota média por corte, só cortes com 2+ sessões com nota, e 
   assert.deepStrictEqual(Array.from(X.corteNotas([S('Reto', 8), S('Reto', 9), S('Diagonal', 7)])), [], 'um corte só com 2 sessões não basta');
   assert.deepStrictEqual(Array.from(X.corteNotas([S('Reto', 8), S('Reto', 9)])), []);
   assert.deepStrictEqual(Array.from(X.corteNotas([])), []);
+});
+
+test('TRILHAS: 3 trilhas com os 21 conteúdos, cada um uma vez (2.34.0)', () => {
+  assert.ok(Array.isArray(X.TRILHAS), 'TRILHAS fora do bloco @pure:guia');
+  const licIds = [...html.slice(html.indexOf('var LESSONS=['), html.indexOf('var GUIDE=[')).matchAll(/^  \['([a-z]+)','/gm)].map(m => m[1]);
+  assert.strictEqual(licIds.length, 8);
+  assert.strictEqual(X.TRILHAS.map(t => t.nome).join('|'), 'Conhecer o charuto|A degustação|Guardar e cuidar');
+  const itens = X.TRILHAS.reduce((a, t) => a.concat(t.itens), []);
+  assert.strictEqual(itens.length, 21);
+  const chaves = itens.map(i => i[0] + ':' + i[1]);
+  assert.strictEqual(new Set(chaves).size, 21, 'sem repetidos');
+  const titulos = X.GUIDE.map(g => g[0]);
+  itens.forEach(i => assert.ok(i[0] === 'guia' ? titulos.indexOf(i[1]) >= 0 : licIds.indexOf(i[1]) >= 0, 'não existe: ' + i));
+  assert.strictEqual(itens.filter(i => i[0] === 'guia').length, 13);
+});
+
+test('trilhaProgresso e aprenderProximo contam pelos selos de hoje', () => {
+  const t0 = X.TRILHAS[0], gl = [X.guiaChave('Regiões produtoras')], ll = ['anatomia', 'campo'];
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(X.trilhaProgresso(t0, gl, ll))), { lidos: 3, total: 7 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(X.trilhaProgresso(X.TRILHAS[2], [], []))), { lidos: 0, total: 5 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(X.aprenderProximo([], []))), { t: 0, i: 0 }, 'nada lido: primeiro da primeira');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(X.aprenderProximo(gl, ll))), { t: 0, i: 2 }, 'a trilha com mais lidos, primeiro que falta');
+  const g2 = [X.guiaChave('Corte'), X.guiaChave('Acendimento'), X.guiaChave('Ritmo e cinza'), X.guiaChave('Degustação passo a passo')];
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(X.aprenderProximo(g2, ll))), { t: 1, i: 4 });
+  const tudo = X.TRILHAS.reduce((a, t) => a.concat(t.itens), []);
+  assert.strictEqual(X.aprenderProximo(tudo.filter(i => i[0] === 'guia').map(i => X.guiaChave(i[1])), tudo.filter(i => i[0] === 'licao').map(i => i[1])), null, 'tudo lido');
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
