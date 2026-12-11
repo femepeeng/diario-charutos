@@ -2582,6 +2582,41 @@ function cestaTourUrl(u){return typeof u==='string'&&/^https:\/\//i.test(u)?u:''
 /* Chaves dos candidatos já pedidos (Pedidos enviados, ainda sem chegar), comparados pelo nome normalizado, como na Cesta clássica. */
 function cestaTourForaEnviados(cands,enviados){var ks={};cestaEnviadosKeys(enviados).forEach(function(k){ks[k]=1;});
   return (cands||[]).filter(function(c){return ks[normName(c.nome)];}).map(function(c){return c.chave;});}
+/* Sugestão do Sommelier (2.30.0): 3 a 5 charutos entre R$ 300 e R$ 500, uma marca por charuto, pelo gosto, raridade, preço e um degrau acima em força e formato. */
+var SOM_MIN=300,SOM_MAX=500,SOM_POOL=25,SOM_AVISO='Com menos de 3 sessões com nota, o sommelier usa só raridade, preço, força e formato.';
+var SOM_RAR={limitada:'Edição limitada',exclusivo:'Exclusivo',comemorativo:'Comemorativo',safra:'Safra'};
+function sommelierLoja(cands,opt,loja){var fora=opt.fora||{},tem=function(k){return fora.has?fora.has(k):!!fora[k];},pag=opt.pag,P=opt.P||{n:0},fm=opt.forcaMedia;
+  var pool=[];(cands||[]).forEach(function(c){var pr=c&&c.preco?+c.preco[pag]:0,it=c&&opt.itemDe(c.chave);
+    if(c.loja!==loja||!(pr>0)||pr>SOM_MAX||tem(c.chave)||!it)return;pool.push({c:c,it:it,pr:pr});});
+  if(pool.length<3)return {itens:[],total:0,nota:0,perto:null};
+  var ps=pool.map(function(x){return x.pr;}).sort(function(a,b){return a-b;}),corte=ps[Math.floor(ps.length*2/3)];
+  pool.forEach(function(x){var it=x.it,sc=0,why=[];
+    if(P.n>=3){var s=scoreItem(it,P);sc+=s.score;if(s.why[0])why.push(s.why[0]);}
+    var nm=String(it.name||'');if(it.brand&&nm.indexOf(it.brand)===0)nm=nm.slice(it.brand.length);
+    var rr=raridadeDe(it.lineLabel,nm).v;if(SOM_RAR[rr]){sc+=0.8;why.push(SOM_RAR[rr]);}
+    if(x.pr>=corte){sc+=0.5;}
+    var fr=forcaRef(it).v,lo=fm!=null?fm:3,hi=fm!=null?fm+1:4;if(fr&&fr>=lo&&fr<=hi&&fr>=3){sc+=0.4;why.push('um degrau acima: força '+fr+'/5');}
+    var len=x.c.len||(it.p&&it.p.len),ring=x.c.ring||(it.p&&it.p.ring);
+    if(faixaComp(len)==='longo'){sc+=0.3;why.push('formato longo ('+len+' mm)');}else if(ring>=52){sc+=0.3;why.push('ring '+ring);}
+    if(!why.length)why.push('preço no terço mais caro da loja');
+    x.sc=sc;x.why=why;});
+  pool.sort(function(a,b){return b.sc-a.sc||b.pr-a.pr;});pool=pool.slice(0,SOM_POOL);
+  /* busca exaustiva: o grupo é pequeno depois do corte por preço */
+  var best=null,perto=null;
+  (function vai(i,esc,soma,nota,marcas){if(esc.length>=3){if(soma>=SOM_MIN&&soma<=SOM_MAX){if(!best||nota>best.nota+1e-9||(Math.abs(nota-best.nota)<1e-9&&esc.length>best.itens.length))best={itens:esc.slice(),total:soma,nota:nota};}
+      else{var d=soma<SOM_MIN?SOM_MIN-soma:soma-SOM_MAX;if(!perto||d<perto.d)perto={d:d,total:soma};}}
+    if(esc.length===5)return;
+    for(var j=i;j<pool.length;j++){var x=pool[j],mk=String(x.it.brand||'').toLowerCase();if(marcas[mk])continue;if(soma+x.pr>SOM_MAX){if(esc.length>=2){var d2=soma+x.pr-SOM_MAX;if(!perto||d2<perto.d)perto={d:d2,total:soma+x.pr};}continue;}
+      marcas[mk]=1;esc.push(x);vai(j+1,esc,soma+x.pr,nota+x.sc,marcas);esc.pop();delete marcas[mk];}})(0,[],0,0,{});
+  if(!best)return {itens:[],total:0,nota:0,perto:perto};
+  return {itens:best.itens.map(function(x){return {c:x.c,it:x.it,why:x.why,preco:x.pr};}),total:Math.round(best.total*100)/100,nota:best.nota,perto:null};}
+function sommelierSugere(cands,opt){var lojas=[];
+  if(opt.loja==='*'){(cands||[]).forEach(function(c){if(c&&lojas.indexOf(c.loja)<0)lojas.push(c.loja);});}else lojas=[opt.loja];
+  var r=null,perto=null;lojas.forEach(function(l){var x=sommelierLoja(cands,opt,l);if(x.itens.length&&(!r||x.nota>r.nota))r=x;if(x.perto&&(!perto||x.perto.d<perto.d))perto=x.perto;});
+  var aviso=(opt.P&&opt.P.n>=3)?'':SOM_AVISO;
+  if(r)return {itens:r.itens,total:r.total,nota:r.nota,aviso:aviso,msg:''};
+  var brl=function(v){return 'R$ '+String(Math.round(v)).replace(/B(?=(d{3})+(?!d))/g,'.');};
+  return {itens:[],total:0,nota:0,aviso:aviso,msg:perto?'Nenhum conjunto de 3 a 5 charutos fica entre R$ 300 e R$ 500 nesta loja; o mais perto custa '+brl(perto.total)+'.':'Faltam charutos nesta loja para a sugestão do sommelier.'};}
 /* @end:cestatour */
 /* ===== Clube: administração, mensagens e avisos (2.9.0) ===== */
 /* @pure:clube */

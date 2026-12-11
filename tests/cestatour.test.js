@@ -28,7 +28,7 @@ t('motor embutido', () => {
 /* Blocos puros do app (base, curadoria, cesta, cestatour) num vm, com o motor do Tour ao lado. */
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]).join('\n');
 const TT = carregaTour(), P = { console }; vm.createContext(P);
-for (const b of ['base', 'curadoria', 'cesta', 'cestatour']) vm.runInContext(pick(b), P);
+for (const b of ['base', 'curadoria', 'cesta', 'catalogo', 'cestatour']) vm.runInContext(pick(b), P);
 const { Tour, Mapas: M, TOUR_DADOS: D } = TT;
 const sess = (id, cigarId, nome, status, extra) => Object.assign({ id, cigarId, cigarName: nome, status, thirds: [], rating: 8 }, extra);
 const chaves = hist => Tour.montaBase(D.abas, hist, D.lojas).cands.map(c => c.chave);
@@ -93,6 +93,50 @@ t('pedidos enviados saem da sugestão pelo nome', () => {
   const env = [{ id: 'p1', itens: [{ name: 'COHIBA ROBUSTO' }] }];
   eq(P.cestaTourForaEnviados(cands, env), ['a', 'c']);
   eq(P.cestaTourForaEnviados(cands, []), []);
+});
+
+/* Sugestão do Sommelier (2.30.0): candidatos e itens de catálogo sintéticos. */
+const itens = {}, cand = (id, marca, preco, extra, it) => {
+  itens[id] = Object.assign({ id, name: marca + ' ' + id, brand: marca, line: 'l' + id, lineLabel: 'Linha ' + id, country: 'Nicarágua', wrapper: 'habano', fmt: 'Robusto', fig: false, strength: 3 }, it);
+  return Object.assign({ chave: id, loja: 'L1', nome: marca + ' ' + id, marca, preco: { pix: preco, cartao: preco }, len: 127, ring: 50 }, extra);
+};
+const P0 = P.tasteProfile([], []);
+const opt = o => Object.assign({ pag: 'pix', loja: 'L1', fora: new Set(), itemDe: k => itens[k] || null, P: P0, forcaMedia: 3 }, o);
+const base6 = () => [cand('a', 'A', 100), cand('b', 'B', 110), cand('c', 'C', 120), cand('d', 'D', 95), cand('e', 'E', 105), cand('f', 'A', 90)];
+t('sommelier: 3 a 5, faixa e uma marca', () => {
+  const r = P.sommelierSugere(base6(), opt());
+  assert.ok(r.itens.length >= 3 && r.itens.length <= 5, 'n=' + r.itens.length);
+  assert.ok(r.total >= 300 && r.total <= 500, 'total=' + r.total);
+  assert.strictEqual(new Set(r.itens.map(x => x.it.brand)).size, r.itens.length);
+  r.itens.forEach(x => assert.ok(x.why.length >= 1));
+});
+t('sommelier: raro e degrau ganham do comum de mesmo preço', () => {
+  const cs = [cand('r', 'R', 150, { len: 178, ring: 54 }, { lineLabel: 'Edición Limitada', strength: 4 }), cand('s', 'R', 150), cand('u', 'U', 100), cand('v', 'V', 100)];
+  const r = P.sommelierSugere(cs, opt());
+  const ks = r.itens.map(x => x.c.chave);
+  assert.ok(ks.includes('r') && !ks.includes('s'), ks.join());
+  assert.ok(r.itens.find(x => x.c.chave === 'r').why.some(w => /Edição limitada/.test(w)));
+});
+t('sommelier: fora, sem item e sem preço ficam de fora', () => {
+  const cs = base6().concat([cand('x', 'X', 0), Object.assign(cand('y', 'Y', 100), { chave: 'sem-item' }), cand('z', 'Z', 130)]);
+  const r = P.sommelierSugere(cs, opt({ fora: new Set(['z']) }));
+  const ks = r.itens.map(x => x.c.chave);
+  ['x', 'sem-item', 'z'].forEach(k => assert.ok(!ks.includes(k), k));
+  assert.ok(isFinite(r.total) && isFinite(r.nota));
+});
+t('sommelier: nada cabe dá msg com o mais perto', () => {
+  const r = P.sommelierSugere([cand('a', 'A', 50), cand('b', 'B', 50), cand('c', 'C', 50)], opt());
+  eq(r.itens, []);
+  assert.ok(/o mais perto custa R\$ 150/.test(r.msg), r.msg);
+  assert.ok(/Faltam charutos/.test(P.sommelierSugere([cand('a', 'A', 150)], opt()).msg));
+});
+t('sommelier: pouco histórico avisa', () => {
+  assert.strictEqual(P.sommelierSugere(base6(), opt()).aviso, 'Com menos de 3 sessões com nota, o sommelier usa só raridade, preço, força e formato.');
+});
+t('sommelier: Todas as lojas fica com a melhor loja', () => {
+  const l2 = [cand('m', 'M', 110, { loja: 'L2' }, { lineLabel: 'Edición Limitada' }), cand('n', 'N', 110, { loja: 'L2' }, { lineLabel: 'Cosecha 2015' }), cand('o', 'O', 110, { loja: 'L2' }, { lineLabel: 'Edición Limitada' })];
+  const r = P.sommelierSugere(base6().concat(l2), opt({ loja: '*' }));
+  assert.ok(r.itens.length && r.itens.every(x => x.c.loja === 'L2'), r.itens.map(x => x.c.loja).join());
 });
 
 console.log(ok + ' ok, ' + falhas + ' falhas');
