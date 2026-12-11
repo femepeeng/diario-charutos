@@ -9,10 +9,13 @@
   function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function click(el) { if (el) el.click(); }
   function act(a, id) { return q('[data-act="' + a + '"]' + (id != null ? '[data-id="' + id + '"]' : '')); }
-  /* A Conta tem sub-abas desde a 2.11.0: tab('conta') toca na Conta da barra e, se ela não abriu o Perfil, toca na sub-aba Perfil. */
+  /* Desde a 2.33.0, o Perfil é o botão do cabeçalho e as outras abas ficam na barra de baixo (Sessões, Acervo e Paladar dentro do Diário). */
+  function perfilBt() { return q('header.top .perfil'); }
   function tab(id) {
-    click(q('.tabs [data-act="tab"][data-id="' + id + '"]'));
-    if (id === 'conta' && S.tab !== 'conta') click(q('.minitabs [data-act="tab"][data-id="conta"]'));
+    if (id === 'conta') { click(perfilBt()); return; }
+    var b = q('nav.barra [data-act="tab"][data-id="' + id + '"]');
+    if (b) { click(b); return; }
+    click(q('nav.barra [data-hub]')); click(q('.minitabs[aria-label="Diário"] [data-act="tab"][data-id="' + id + '"]'));
   }
   function toastText() { var t = q('#toast'); return t && !t.hidden ? t.textContent : ''; }
   function hideToast() { var t = q('#toast'); if (t) t.hidden = true; }
@@ -26,7 +29,7 @@
   var LS = ['clube-owner', 'clube-feed', 'clube-profile'], lsBk = {};
   LS.forEach(function (k) { lsBk[k] = localStorage.getItem(k); });
   var bk = { sb: C.sb, user: C.user, profile: C.profile, checked: C.profileChecked, me: C.me, missing: C.clubMissing, club: C.club,
-    feed: C.feed, feedAt: C.feedAt, mismatch: C.ownerMismatch, tab: S.tab, view: S.view, confirm: S.confirm, sec: S.contaSec, visto: S.msgVisto };
+    feed: C.feed, feedAt: C.feedAt, mismatch: C.ownerMismatch, tab: S.tab, view: S.view, confirm: S.confirm, sec: S.contaSec, dsec: S.diarioSec, visto: S.msgVisto };
 
   // Cliente Supabase falso: qualquer cadeia de métodos termina em erro. Uma sincronização acidental durante o teste
   // falha em vez de receber listas vazias (que fariam o app apagar registros locais).
@@ -91,24 +94,20 @@
     C.ownerMismatch = true;
     check('com o membro falso montado, o teste pausa a sincronização', T.canSync() === false);
 
-    var tc = q('.tabs [data-act="tab"][data-id="conta"]');
-    check('aba Conta avisa nova mensagem sem mudar o nome', !!tc && /nova mensagem/.test(tc.getAttribute('aria-label') || '') && tc.innerText.trim() === 'Conta');
+    var tc = perfilBt();
+    check('o Perfil do cabeçalho avisa nova mensagem com o ponto', !!tc && /nova mensagem/.test(tc.getAttribute('aria-label') || '') && !!tc.querySelector('.cdot'));
     var ban = q('.aviso');
     check('Início mostra a faixa do aviso', !!ban && /Nova versão no ar/.test(ban.textContent));
     check('botões da faixa com 44px', qa('.aviso .btn').length === 2 && qa('.aviso .btn').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
     click(act('avisook')); await wait(60);
     check('Dispensar marca o aviso como lido uma vez e tira a faixa', count(apiM, 'markAvisosRead') === 1 && !q('.aviso'));
 
-    // A última sub-aba foi a Cesta, mas há mensagem nova: a Conta abre o Perfil. A conferência é logo após o toque,
-    // antes de a conversa ser marcada como lida (o que apaga o ponto).
-    S.contaSec = 'cesta';
-    click(q('.tabs [data-act="tab"][data-hub]'));
-    var perfil = q('.minitabs [data-act="tab"][data-id="conta"]');
-    check('com mensagem nova, a aba Conta abre o Perfil, que também mostra o ponto', S.tab === 'conta' && !!perfil &&
-      perfil.getAttribute('aria-selected') === 'true' && !!perfil.querySelector('.tdot') && /nova mensagem/.test(perfil.getAttribute('aria-label') || '') && perfil.innerText.trim() === 'Perfil');
+    // O toque no Perfil abre o Perfil marcado; a conferência é logo após o toque, antes de a conversa ser marcada como lida (o que apaga o ponto).
+    click(perfilBt());
+    var perfil = perfilBt();
+    check('com mensagem nova, o Perfil abre marcado e com o ponto, sem aba da barra marcada', S.tab === 'conta' && !!perfil &&
+      perfil.getAttribute('aria-current') === 'page' && !!perfil.querySelector('.cdot') && qa('nav.barra [role=tab][aria-selected="true"]').length === 0);
     await wait(150);
-
-    tab('conta'); await wait(150);
     var box = q('#msgs');
     check('Perfil mostra o painel Mensagens com a conversa', !!box && /Mensagens/.test((box.querySelector('h3') || {}).textContent || '') && box.querySelectorAll('.msg').length === 2);
     check('mensagem da administração tem o rótulo Administração', !!box && qa('#msgs .msg.theirs').length === 1 && /Administração/.test(q('#msgs .msg.theirs').textContent));
@@ -117,7 +116,7 @@
     check('texto da mensagem não vira HTML nem link', !!adm && /<b>x<\/b>/.test(adm.textContent) && !adm.querySelector('b,a'));
     check('avisos aparecem no Perfil', /Nova versão no ar/.test((q('#avisos') || {}).textContent || ''));
     check('quem já é membro consegue abrir as regras do clube no Perfil', !!q('#regras summary'));
-    check('regras levam a Conta › Perfil › Excluir minha conta', /em Conta › Perfil › Excluir minha conta\./.test((q('#regras') || {}).textContent || ''));
+    check('regras levam a Perfil › Excluir minha conta', /em Perfil › Excluir minha conta\./.test((q('#regras') || {}).textContent || ''));
 
     var nThread = count(apiM, 'thread');
     type(q('#msg-body'), '  Olá  ');
@@ -156,14 +155,14 @@
     S.tab = 'inicio'; T.render(); await wait(60);
     var nAv = count(apiM, 'markAvisosRead');
     click(act('avisover')); await wait(150);
-    var pf = q('.minitabs [data-act="tab"][data-id="conta"]'), hb = q('.tabs [data-act="tab"][data-hub]');
-    check('"Ver" do aviso abre o Perfil com a Conta marcada e marca o aviso como lido', S.tab === 'conta' && !!pf && pf.getAttribute('aria-selected') === 'true' &&
-      !!hb && hb.getAttribute('aria-selected') === 'true' && count(apiM, 'markAvisosRead') === nAv + 1);
-    S.contaSec = 'paladar';
-    click(q('header .crown')); await wait(120);
-    check('a coroa abre o Clube sem nenhuma aba da barra marcada', S.tab === 'clube' && qa('.tabs [role=tab][aria-selected="true"]').length === 0);
-    click(q('.tabs [data-act="tab"][data-hub]')); await wait(150);
-    check('do Clube, a aba Conta abre a última sub-aba', S.tab === 'paladar');
+    var pf = perfilBt();
+    check('"Ver" do aviso abre o Perfil marcado e marca o aviso como lido', S.tab === 'conta' && !!pf && pf.getAttribute('aria-current') === 'page' &&
+      count(apiM, 'markAvisosRead') === nAv + 1);
+    S.diarioSec = 'paladar';
+    click(q('header .crown:not(.perfil)')); await wait(120);
+    check('a coroa abre o Clube sem nenhuma aba da barra marcada', S.tab === 'clube' && qa('nav.barra [role=tab][aria-selected="true"]').length === 0);
+    click(q('nav.barra [data-hub]')); await wait(150);
+    check('do Clube, a aba Diário abre a última parte', S.tab === 'paladar');
     tab('conta'); await wait(150);
 
     // ---- Suspenso ----
@@ -175,7 +174,7 @@
     check('suspenso: app não sincroniza', syncSusp === false);
     click(q('[data-act="tab"][data-id="clube"]')); await wait(120);
     check('suspenso: Clube explica a suspensão no lugar do feed', /suspensa/.test(document.getElementById('app').textContent) && !q('.list article'));
-    check('suspenso: Clube aponta para Conta › Perfil', /use Conta › Perfil\./.test(document.getElementById('app').textContent));
+    check('suspenso: Clube aponta para o Perfil', /use o Perfil\./.test(document.getElementById('app').textContent));
 
     // ---- SQL da fase 2 ainda não aplicado ----
     hideToast();
@@ -291,43 +290,40 @@
     check('Administração sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
 
     // ---- Administrador com mensagem nova (2.11.1) ----
-    // Tocar em Conta abre o Perfil já em Mensagens; o desvio só se repete quando chega mensagem nova.
-    var hubA = function () { return q('.tabs [data-act="tab"][data-hub]'); };
+    // Tocar no Perfil abre já em Mensagens; o desvio só se repete quando chega mensagem nova.
+    var hubA = perfilBt;
     var meA = function (n) { apiA.opt.me = { is_admin: true, suspended: false, unread_msgs: n, aviso: null }; };
     meA(2); S.tab = 'inicio'; S.msgVisto = 0; S.contaSec = 'cesta'; C.club.sec = 'inscritos'; C.club.open = null;
     await T.refreshClub(true); T.render(); await wait(80);
     click(hubA()); await wait(200);
-    check('administrador com mensagem nova: a Conta abre o Perfil em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens' && !!q('.inbox-row[data-member="M"]'));
-    click(q('.minitabs [data-act="tab"][data-id="cesta"]')); await wait(120);
+    check('administrador com mensagem nova: o Perfil abre em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens' && !!q('.inbox-row[data-member="M"]'));
+    tab('cesta'); await wait(120);
     tab('inicio'); await wait(80); C.club.sec = 'inscritos';
     click(hubA()); await wait(150);
-    check('sem mensagem nova desde o desvio, a Conta abre a última sub-aba e o ponto continua', S.tab === 'cesta' && C.club.sec === 'inscritos' && !!(hubA() && hubA().querySelector('.tdot')));
+    check('sem mensagem nova desde o desvio, o Perfil abre onde estava e o ponto continua', S.tab === 'conta' && C.club.sec === 'inscritos' && !!(hubA() && hubA().querySelector('.cdot')));
     meA(3); tab('inicio'); await T.refreshClub(true); T.render(); await wait(80);
     click(hubA()); await wait(200);
-    check('mensagem nova depois do desvio: a Conta volta a abrir em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
-    click(q('.minitabs [data-act="tab"][data-id="cesta"]')); await wait(80); tab('inicio');
+    check('mensagem nova depois do desvio: o Perfil volta a abrir em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
+    tab('cesta'); await wait(80); tab('inicio');
     meA(0); await T.refreshClub(true); T.render(); await wait(80);
     meA(1); await T.refreshClub(true); T.render(); await wait(80); C.club.sec = 'inscritos';
     click(hubA()); await wait(200);
-    check('não lidas caem e depois chega uma nova: a Conta volta a abrir em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
+    check('não lidas caem e depois chega uma nova: o Perfil volta a abrir em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
 
     // 2.12.1: lida em outro aparelho e chega uma nova antes de o celular atualizar (vê 2 → 1, sem ver o 0).
     meA(2); await T.refreshClub(true); S.tab = 'conta'; T.render(); await wait(80);
-    click(q('.minitabs [data-act="tab"][data-id="cesta"]')); await wait(80); tab('inicio');
+    tab('cesta'); await wait(80); tab('inicio');
     meA(1); await T.refreshClub(true); T.render(); await wait(80); C.club.sec = 'inscritos';
     click(hubA()); await wait(200);
-    check('lida em outro aparelho e chega uma nova sem o celular ver a queda: a Conta abre em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
-    click(q('.minitabs [data-act="tab"][data-id="cesta"]')); await wait(80); tab('inicio'); C.club.sec = 'inscritos';
+    check('lida em outro aparelho e chega uma nova sem o celular ver a queda: o Perfil abre em Mensagens', S.tab === 'conta' && C.club.sec === 'mensagens');
+    tab('cesta'); await wait(80); tab('inicio'); C.club.sec = 'inscritos';
     click(hubA()); await wait(150);
-    check('depois desse desvio, sem mensagem nova, a Conta abre a última sub-aba', S.tab === 'cesta' && C.club.sec === 'inscritos');
+    check('depois desse desvio, sem mensagem nova, o Perfil abre onde estava', S.tab === 'conta' && C.club.sec === 'inscritos');
 
-    var pf = q('.minitabs [data-act="tab"][data-id="conta"]');
-    if (pf) { pf.style.flex = 'none'; pf.style.width = '46px'; }
-    await wait(30);
-    var dotP = pf && pf.querySelector('.tdot'), rb = pf && pf.getBoundingClientRect(), rdt = dotP && dotP.getBoundingClientRect();
-    check('com o rótulo cortado, o ponto da sub-aba Perfil continua à vista',
+    var pf = perfilBt();
+    var dotP = pf && pf.querySelector('.cdot'), rb = pf && pf.getBoundingClientRect(), rdt = dotP && dotP.getBoundingClientRect();
+    check('o ponto do Perfil fica à vista, dentro do botão',
       !!rdt && rdt.width > 0 && rdt.left >= rb.left - 0.5 && rdt.right <= rb.right + 0.5 && rdt.top >= rb.top - 0.5 && rdt.bottom <= rb.bottom + 0.5);
-    if (pf) { pf.style.flex = ''; pf.style.width = ''; }
     S.tab = 'conta'; C.club.sec = 'mensagens'; T.render(); await wait(80);
 
     apiA.opt.meErr = { code: 'PGRST202', message: 'Could not find the function public.club_me without parameters in the schema cache' };
@@ -341,7 +337,7 @@
   } finally {
     if (prevApi) T.setClubApi(prevApi);
     C.sb = bk.sb; C.user = bk.user; C.profile = bk.profile; C.profileChecked = bk.checked; C.me = bk.me; C.clubMissing = bk.missing; C.club = bk.club;
-    C.feed = bk.feed; C.feedAt = bk.feedAt; C.ownerMismatch = bk.mismatch; S.tab = bk.tab; S.view = bk.view; S.confirm = bk.confirm; S.contaSec = bk.sec; S.msgVisto = bk.visto;
+    C.feed = bk.feed; C.feedAt = bk.feedAt; C.ownerMismatch = bk.mismatch; S.tab = bk.tab; S.view = bk.view; S.confirm = bk.confirm; S.contaSec = bk.sec; S.diarioSec = bk.dsec; S.msgVisto = bk.visto;
     LS.forEach(function (k) { if (lsBk[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, lsBk[k]); });
     hideToast(); T.render();
   }

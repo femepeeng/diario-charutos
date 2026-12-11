@@ -50,6 +50,16 @@
 .cedro,.heroi{background:repeating-linear-gradient(88deg,rgba(0,0,0,.10) 0 3px,transparent 3px 12px),radial-gradient(130% 90% at 100% 0%,rgba(232,190,120,.20),transparent 58%),linear-gradient(135deg,#7A4222,#4E2814)!important; border-color:#8A5A32!important; color:#F4E7D2;
   --fg:#F4E7D2; --muted:#EAD7BC; --faint:#E0C9A8; --ember:#F0D49A; --ember-ink:#2A1608; --line:#8A5A32; --surface2:#5A3019; --surface:#4A2814; --bg:#2E180C}
 .heroi.ativa{border-color:#F0D49A!important}
+h1.marca{font-size:30px; line-height:1.05}
+.toprow{align-items:center}
+.tabs.barra{position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; gap:2px; overflow:visible; border-radius:0; border:0; border-top:1px solid color-mix(in srgb,var(--ember) 55%,transparent);
+  padding:6px max(6px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px));
+  background:repeating-linear-gradient(91deg,var(--veio) 0 2px,transparent 2px 9px),var(--surface); box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+.tabs.barra button{flex:1 1 0; min-width:0; min-height:58px; padding:4px 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; color:var(--muted); border-radius:12px}
+.tabs.barra button span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.tabs.barra button[aria-selected="true"]{color:var(--ember); background:var(--glow2)}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom, 0px))!important}
 header.top::after{content:""; height:1px; margin-top:6px; background:linear-gradient(90deg,transparent,var(--ember),transparent); opacity:.55}
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
@@ -1180,7 +1190,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.32.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.33.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -1510,6 +1520,8 @@ var TEMA_SOL='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke
   TEMA_LUA='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>';
 /* O ícone mostra o tema para o qual o toque leva: o sol no escuro, a lua no claro. */
 function temaBtnHtml(t){var l=t==='dark'?'Usar o tema claro':'Usar o tema escuro';return '<button class="tema" data-act="tema" aria-label="'+l+'" title="'+l+'">'+(t==='dark'?TEMA_SOL:TEMA_LUA)+'</button>';}
+/* Barra de baixo (2.33.0): qual das 5 abas fica marcada. Perfil e Clube ficam no cabeçalho e não marcam nenhuma. */
+function abaDe(t){if(t==="historico"||t==="acervo"||t==="paladar")return "diario";return ["inicio","cesta","catalogo","aprender"].indexOf(t)>=0?t:"";}
 /* @end:inicio */
 /* Conhecimento adaptado de "O Guia Definitivo do Charuto" (Johny Oliveira), com trechos contraditórios ou de risco à saúde deixados de fora. */
 /* @pure:guia */
@@ -2696,12 +2708,12 @@ var LESSONS=[
 ];
 function lessonsRead(){try{return JSON.parse(ls('diario-licoes')||'[]');}catch(e){return [];}}
 function markLesson(id){var r=lessonsRead();if(r.indexOf(id)>=0)return;var before=journey();r.push(id);ls('diario-licoes',JSON.stringify(r));var after=journey();announce(before,after);
-  var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts · '+after.on.length+' conquistas</span>';}
+  var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts</span>';}
 /* Guia de bolso lido (2.20.0): como as lições, fica só no aparelho (localStorage diario-guia-lidos), fora do backup e do clube.
    Conta ao abrir o tópico (cartão ou Anterior/Próximo) e vale 5 pontos; ler de novo não soma. */
 function guiaLidos(){var v=null;try{v=JSON.parse(ls('diario-guia-lidos')||'[]');}catch(e){v=null;}return guiaLidosValidos(v);}
 function markGuia(i){var g=GUIDE[i];if(!g)return;var k=guiaChave(g[0]),r=guiaLidos();if(r.indexOf(k)>=0)return;var before=journey();r.push(k);ls('diario-guia-lidos',JSON.stringify(r));var after=journey();announce(before,after);
-  var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts · '+after.on.length+' conquistas</span>';}
+  var hc=document.querySelector('header.top .lvl');if(hc)hc.innerHTML='<b>'+esc(after.name)+'</b><span class="num faint">'+after.xp+' pts</span>';}
 /* ===== Missões de aroma ===== */
 function pickMission(){var c={};MISSION_FAMS.forEach(function(f){c[f]=0;});done().forEach(function(s){sessNotes(s).forEach(function(n){var f=famOf(n);if(f&&c[f.id]!=null)c[f.id]++;});});
   var arr=MISSION_FAMS.slice().sort(function(a,b){return c[a]-c[b];});var low=arr.slice(0,3);return low[Math.floor(Math.random()*low.length)];}
@@ -2852,7 +2864,7 @@ var TERMS_HTML='<p>O Clube é um grupo privado, por convite, para maiores de 18 
   '<p>Para o app funcionar guardamos no Supabase: seu nome de exibição, e-mail, senha (criptografada pelo Supabase), sessões, brindes, comentários e fotos de anilhas. Sessões marcadas como "Só eu" não aparecem para outros membros.</p>'+
   '<p>Pelo app, o administrador vê de cada membro: nome, data de entrada, convite usado, último acesso e quantas sessões foram compartilhadas com o clube. Ele não vê pelo app o seu e-mail nem as sessões marcadas como "Só eu". As mensagens trocadas com a administração ficam guardadas no clube até a exclusão da sua conta.</p>'+
   '<p>Não é permitido anunciar, vender, divulgar preços, lojas ou links de compra de produtos de tabaco.</p>'+
-  '<p>Você pode excluir sua conta e todos os seus dados do clube a qualquer momento em Conta › Perfil › Excluir minha conta. O diário guardado no seu celular continua com você.</p>'+
+  '<p>Você pode excluir sua conta e todos os seus dados do clube a qualquer momento em Perfil › Excluir minha conta. O diário guardado no seu celular continua com você.</p>'+
   '<p>Dúvidas ou pedidos sobre seus dados: fale com o administrador do clube.</p>';
 
 var state={cigars:[],sessions:[],view:'home',tab:'inicio',detailId:null,postUid:null,step:0,cmpA:'',cmpB:'',confirmDelete:false,addOpen:false,loaded:false,dbError:false,confirm:''};
@@ -3417,7 +3429,7 @@ function render(){renderN++;
   if(state.view==='mapas'){var am=document.activeElement,ms=am&&app.contains(am)&&am.getAttribute('data-act')?'[data-act="'+CSS.escape(am.getAttribute('data-act'))+'"]'+(am.hasAttribute('data-id')?'[data-id="'+CSS.escape(am.getAttribute('data-id'))+'"]':''):null;
     app.innerHTML=viewMapas();var mf=ms?app.querySelector(ms):null;if(mf)mf.focus({preventScroll:true});return;}
   if(state.view==='catalogo'){var ae0=document.activeElement,qf0=ae0&&ae0.id==='estudo-q'?[ae0.selectionStart,ae0.selectionEnd]:null;
-    app.innerHTML=viewEstudo();var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
+    app.innerHTML=viewEstudo()+(estudoNaBarra()?barraHtml('catalogo'):'');var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
   /* Régua de bitola: a medida vem de state.regua. O controle que tinha o foco o recebe de volta: o deslizante, o botão de passo, o de vitola, a fileira do quadro
      ou o de forma, no chip dos controles ou nos Formatos do quadro (reguaFocoSel separa os dois). A fileira volta à mesma rolagem, e a dica "deslize →" é refeita. */
   if(state.view==='regua'){var ar=document.activeElement,rsel=ar&&app.contains(ar)?reguaFocoSel(ar):null,rfo=document.getElementById('regua-vitolas'),rsl=rfo?rfo.scrollLeft:0;
@@ -3433,7 +3445,7 @@ function render(){renderN++;
   var tfoco=!fid&&ae&&app.contains(ae)&&ae.getAttribute&&ae.getAttribute('data-tour')?'[data-tour="'+CSS.escape(ae.getAttribute('data-tour'))+'"]'+(ae.type==='checkbox'?'[value="'+CSS.escape(ae.value)+'"]':''):null;
   var pfoco=!fid&&ae&&ae.tagName!=='BUTTON'&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
   var fsel=null,fidx=0;if(!fid&&ae&&ae.tagName==='BUTTON'&&app.contains(ae)&&ae.getAttribute('data-act')){fsel='button[data-act="'+CSS.escape(ae.getAttribute('data-act'))+'"]'+(ae.hasAttribute('data-id')?'[data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':'');fidx=Array.prototype.indexOf.call(app.querySelectorAll(fsel),ae);}
-  app.innerHTML=viewHome()+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
+  app.innerHTML=viewHome()+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
   var cq=fid?document.getElementById(fid):null;if(cq){cq.focus({preventScroll:true});try{cq.setSelectionRange(qf[0],qf[1]);}catch(e){}}
   if(tfoco){var tf=app.querySelector(tfoco);if(tf)tf.focus({preventScroll:true});}
   if(pfoco!=null){var pf=app.querySelector('#mandala [data-act="mandala-nota"][data-v="'+CSS.escape(pfoco)+'"]');if(pf)pf.focus({preventScroll:true});}
@@ -3448,7 +3460,7 @@ function statusLine(){
   if(state.dbError)return '<span class="sdot bad"></span>Este navegador bloqueou o armazenamento. Abra pelo Chrome, fora da aba anônima.';
   if(!state.loaded)return 'Carregando seus registros…';
   if(!cloud.configured)return '<span class="sdot"></span>Registros salvos neste celular.';
-  if(!isMember())return '<span class="sdot"></span>Registros neste celular. Entre no clube em Conta › Perfil para sincronizar.';
+  if(!isMember())return '<span class="sdot"></span>Registros neste celular. Entre no clube pelo Perfil para sincronizar.';
   if(cloud.ownerMismatch)return '<span class="sdot bad"></span>Sincronização pausada: os registros deste aparelho são de outra conta.';
   if(isSuspended())return '<span class="sdot warn"></span>Participação no clube suspensa. O diário continua neste celular.';
   var s=cloud.status;
@@ -3465,7 +3477,24 @@ function temaAtual(){return temaEfetivo(temaSalvo(),!!(window.matchMedia&&matchM
 function temaTroca(btn){var t=temaAtual()==='dark'?'light':'dark',m=document.querySelector('meta[name="theme-color"]');document.documentElement.setAttribute('data-theme',t);
   try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#F3E4CC':'#1C110A');
   var w=document.createElement('div');w.innerHTML=temaBtnHtml(t);var nb=w.firstChild;if(btn&&btn.parentNode){btn.parentNode.replaceChild(nb,btn);nb.focus();}}
-function viewHeader(){var j=state.loaded&&done().length?journey():null;return '<header class="top"><div class="toprow"><div class="toptitle"><div class="eyebrow">Charutos · paladar e sensações</div><h1>Diário de Degustação</h1></div><div class="topbtns">'+temaBtnHtml(temaAtual())+clubButton()+'</div></div>'+(j?'<button class="linkbtn lvl" style="text-decoration:none" data-act="tab" data-id="paladar"><b>'+esc(j.name)+'</b><span class="num faint">'+j.xp+' pts · '+j.on.length+' conquistas</span></button>':'')+'<p class="mode">'+statusLine()+'</p></header>';}
+/* Cabeçalho (2.33.0): uma linha, com o nome, o nível (abre o Paladar) e os botões Tema, Clube e Perfil. A linha de estado fica no Perfil. */
+var PERFIL_ICON='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>';
+function perfilBtnHtml(){var nm=novaMsg(),l=nm?'Perfil, nova mensagem':'Perfil';
+  return '<button class="crown perfil" data-act="tab" data-id="conta" aria-label="'+l+'" title="'+l+'"'+(state.tab==='conta'?' aria-current="page"':'')+'>'+PERFIL_ICON+(nm?'<span class="cdot" aria-hidden="true"></span>':'')+'</button>';}
+function viewHeader(){var j=state.loaded&&done().length?journey():null;return '<header class="top"><div class="toprow"><div class="toptitle"><h1 class="marca">Diário</h1>'+(j?'<button class="linkbtn lvl" style="text-decoration:none" data-act="tab" data-id="paladar"><b>'+esc(j.name)+'</b><span class="num faint">'+j.xp+' pts</span></button>':'')+'</div><div class="topbtns">'+temaBtnHtml(temaAtual())+clubButton()+perfilBtnHtml()+'</div></div></header>';}
+/* Barra de baixo (2.33.0): as 5 abas. Diário é o grupo de Sessões, Acervo e Paladar (abre a última parte usada, state.diarioSec). */
+var ABAS=[['inicio','Hoje','<path d="M12 21a6 6 0 0 0 6-6c0-4-3-5.5-4-9-2 1.5-3 3.5-3 5.5-1-.5-1.6-1.5-1.8-2.5C7.5 10.5 6 12.5 6 15a6 6 0 0 0 6 6z"></path>'],
+  ['diario','Diário','<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"></path><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"></path><path d="M9 7.5h6"></path>'],
+  ['cesta','Cesta','<path d="M3 10h18l-2 10H5z"></path><path d="M8 10l4-6 4 6"></path><path d="M9 14v3M15 14v3"></path>'],
+  ['catalogo','Catálogo','<rect x="4" y="3.5" width="16" height="17" rx="2"></rect><path d="M8 8h8M8 12h8M8 16h5"></path>'],
+  ['aprender','Aprender','<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"></path><path d="M6.5 11v5c3 2.2 8 2.2 11 0v-5"></path>']];
+var DIARIO_SECS=[['historico','Sessões'],['acervo','Acervo'],['paladar','Paladar']];
+function barraHtml(on){return '<nav class="tabs barra" role="tablist" aria-label="Seções">'+ABAS.map(function(a){var sel=on===a[0];
+  return '<button role="tab" aria-selected="'+sel+'" data-act="tab" data-id="'+a[0]+'"'+(a[0]==='diario'?' data-hub="1"':'')+(sel?' aria-current="page"':'')+'><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+a[2]+'</svg><span>'+a[1]+'</span></button>';}).join('')+'</nav>';}
+function diarioTabs(){return '<div class="minitabs" role="tablist" aria-label="Diário">'+DIARIO_SECS.map(function(t){return '<button role="tab" aria-selected="'+(state.tab===t[0])+'" data-act="tab" data-id="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>';}
+function estudoNaBarra(){var e=estudoGet();return !!(e.de&&e.de.barra)&&!e.mapasVolta&&!e.reguaVolta;}
+/* Aprender (2.33.0): por enquanto reúne o Guia de bolso, a Régua, os Mapas e a Escola como estão; a 2.35.0 traz as trilhas. */
+function viewAprender(){return guiaInicioHtml()+reguaInicioHtml()+'<div>'+mapasBtnHtml()+'</div>'+lessonsHtml();}
 /* Conta: Histórico, Paladar, Cesta e Perfil são sub-abas dela (2.11.0). Os valores de state.tab não mudaram;
    'conta' é o Perfil. state.contaSec guarda a última sub-aba aberta nesta sessão do app, só na memória. */
 var CONTA_SECS=[['historico','Histórico'],['paladar','Paladar'],['cesta','Cesta'],['conta','Perfil']];
@@ -3497,10 +3526,7 @@ function viewHome(){
   var un=unreadMsgs();if(state.tab==='conta')state.msgVisto=un;else if((state.msgVisto||0)>un)state.msgVisto=0;
   var h=viewHeader();
   var live=openSession();
-  var nm=novaMsg(),naConta=isContaSec(state.tab);
-  h+='<div class="tabs" role="tablist" aria-label="Seções">'+[['inicio','Início'],['acervo','Acervo'],['conta','Conta']].map(function(t){var hub=t[0]==='conta',dot=hub&&nm;
-    return '<button role="tab" aria-selected="'+(hub?naConta:state.tab===t[0])+'" data-act="tab" data-id="'+t[0]+'"'+(hub?' data-hub="1"':'')+(dot?' aria-label="Conta, nova mensagem"':'')+'>'+t[1]+(dot?'<span class="tdot" aria-hidden="true"></span>':'')+'</button>';}).join('')+'</div>';
-  if(naConta)h+=contaTabs();
+  if(abaDe(state.tab)==='diario'){state.diarioSec=state.tab;h+=diarioTabs();}
   /* A faixa de backup e o resumo do diário ficam abaixo das abas: a barra e as sub-abas não mudam de lugar entre as abas. */
   /* Sessão em andamento: na Início, o herói faz esse papel; nas outras abas, o cartão fica abaixo da barra (a barra não muda de lugar). */
   if(live&&state.tab!=='inicio'){h+='<div class="card live"><div class="head"><div><div class="eyebrow">Sessão em andamento</div><h3>'+esc(live.cigarName)+'</h3><div class="meta num">'+fmtClock(elapsed(live))+' · '+esc(live.moment||'momento não marcado')+'</div></div><button class="btn primary" data-act="resume" data-id="'+esc(live.id)+'">Retomar</button></div></div>';}
@@ -3512,7 +3538,8 @@ function viewHome(){
   else if(state.tab==='clube')h+=viewClube();
   else if(state.tab==='cesta')h+=CESTA_MODO==='tour'?viewCestaTour():viewCesta();
   else if(state.tab==='paladar')h+=viewPaladar();
-  else h+=viewConta();
+  else if(state.tab==='aprender')h+=viewAprender();
+  else h+='<p class="mode">'+statusLine()+'</p>'+viewConta();
   return h;
 }
 function importButton(primary){return '<span class="btn filebtn'+(primary?' primary':'')+'">Importar backup<input type="file" id="import-file" accept=".json,application/json" aria-label="Importar arquivo de backup"></span>';}
@@ -3799,7 +3826,7 @@ function estudoAtualiza(){var f=document.getElementById('estudo-filtros'),l=docu
 function estudoFechaFolha(){var e=estudoGet(),id=e.dim;e.dim=null;desenharEstudoFolha();
   var b=id?document.querySelector('#estudo-filtros [data-act="estudo-dim"][data-id="'+id+'"]'):null;if(b)b.focus();}
 function viewEstudo(){estudoBase=null;var e=estudoGet();
-  return '<header class="top"><div class="estudo-head"><button class="btn ghost" data-act="estudo-voltar">Voltar</button><h1>Catálogo</h1></div></header>'+
+  return '<header class="top"><div class="estudo-head">'+(estudoNaBarra()?'':'<button class="btn ghost" data-act="estudo-voltar">Voltar</button>')+'<h1>Catálogo</h1></div></header>'+
     '<div class="estudo-top"><label class="f" for="estudo-q">Buscar por nome<input type="search" id="estudo-q" data-estq value="'+esc(e.q||'')+'" placeholder="ex.: Behike, robusto" autocomplete="off"></label>'+
     '<label class="f" for="estudo-ordem">Ordem<select id="estudo-ordem">'+ESTUDO_ORDENS.map(function(o){return '<option value="'+o[0]+'"'+(e.ordem===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></label></div>'+
     '<div id="estudo-filtros" class="estudo-fil">'+estudoFiltrosHtml()+'</div>'+
@@ -4152,7 +4179,7 @@ function sessionCard(s){
 }
 function viewHistorico(){
   var m=state.histMode==='lado'?'lado':'sessoes';
-  var h='<div class="minitabs" role="tablist" aria-label="Histórico"><button role="tab" aria-selected="'+(m==='sessoes')+'" data-act="histmode" data-id="sessoes">Sessões</button><button role="tab" aria-selected="'+(m==='lado')+'" data-act="histmode" data-id="lado">Lado a lado</button></div>';
+  var h='<div class="minitabs" role="tablist" aria-label="Histórico"><button role="tab" aria-selected="'+(m==='sessoes')+'" data-act="histmode" data-id="sessoes">Lista</button><button role="tab" aria-selected="'+(m==='lado')+'" data-act="histmode" data-id="lado">Lado a lado</button></div>';
   if(m==='lado')return h+viewLado();
   var ds=done();
   if(!ds.length)return h+'<div class="empty"><b>Nenhuma sessão registrada ainda.</b><span>No Acervo, toque em “Iniciar sessão” quando acender o charuto. O cronômetro corre enquanto você anota cada terço.</span></div>';
@@ -4171,8 +4198,8 @@ function postCard(it){
 }
 function viewClube(){
   if(!cloud.configured)return '<div class="empty"><b>O clube ainda não foi configurado neste app.</b><span>O administrador precisa preencher o arquivo config.js com os dados do Supabase. Enquanto isso, o diário funciona normalmente neste celular.</span></div>';
-  if(!isMember())return '<div class="empty"><b>Entre no clube para ver as degustações dos amigos.</b><span>Você precisa de um convite. Se já tem conta, entre em Conta › Perfil.</span><div class="row"><button class="btn primary" data-act="tab" data-id="conta">Ir para Conta</button></div></div>';
-  if(isSuspended())return '<div class="empty"><b>Sua participação no clube está suspensa.</b><span>O diário deste celular continua funcionando. Para falar com a administração, use Conta › Perfil.</span><div class="row"><button class="btn primary" data-act="tab" data-id="conta">Ir para Conta</button></div></div>';
+  if(!isMember())return '<div class="empty"><b>Entre no clube para ver as degustações dos amigos.</b><span>Você precisa de um convite. Se já tem conta, entre pelo Perfil.</span><div class="row"><button class="btn primary" data-act="tab" data-id="conta">Ir para Conta</button></div></div>';
+  if(isSuspended())return '<div class="empty"><b>Sua participação no clube está suspensa.</b><span>O diário deste celular continua funcionando. Para falar com a administração, use o Perfil.</span><div class="row"><button class="btn primary" data-act="tab" data-id="conta">Ir para Conta</button></div></div>';
   var h='<div class="row" style="justify-content:space-between"><h2>Clube</h2><button class="btn small" data-act="refreshfeed"'+(cloud.feedLoading?' disabled':'')+'>'+(cloud.feedLoading?'Atualizando…':'Atualizar')+'</button></div>';
   if(cloud.feedError)h+='<div class="alert"><b>Atenção</b><span>'+esc(cloud.feedError)+'</span></div>';
   if(!cloud.feed.length)return h+'<div class="empty"><b>Nenhuma degustação compartilhada ainda.</b><span>Ao encerrar uma sessão com "Compartilhar no clube" marcado, ela aparece aqui para os membros.</span></div>';
@@ -4549,7 +4576,7 @@ function addFromCatalog(id){var it=catalogItems().filter(function(x){return x.id
   render();toast(it.name+' entrou na cesta.');}
 function viewLado(){
   var ds=done();
-  if(ds.length<2)return '<div class="empty"><b>Compare duas sessões lado a lado.</b><span>Registre pelo menos duas sessões. Sugestão: Montecristo #4 e Cohiba Siglo II, mesma bitola, em noites diferentes e com a mesma bebida. Enquanto isso, veja o catálogo em Conta › Cesta.</span></div>';
+  if(ds.length<2)return '<div class="empty"><b>Compare duas sessões lado a lado.</b><span>Registre pelo menos duas sessões. Sugestão: Montecristo #4 e Cohiba Siglo II, mesma bitola, em noites diferentes e com a mesma bebida. Enquanto isso, veja a aba Catálogo.</span></div>';
   if(!sessionById(state.cmpA))state.cmpA=ds[0].id;
   if(!sessionById(state.cmpB)||state.cmpB===state.cmpA)state.cmpB=(ds[1]||ds[0]).id;
   function opts(sel){return ds.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===sel?' selected':'')+'>'+esc(s.cigarName+' · '+fmtDate(s.createdAt))+'</option>';}).join('');}
@@ -4986,7 +5013,10 @@ document.addEventListener('click',function(ev){
     case 'corte': state.corteVit=id; render(); break;
     case 'ritmo-per': ritmo.periodo=parseInt(id,10)||45; if(ritmo.on){ritmo.inicio=Date.now();ritmo.ciclo=0;} render(); break;
     case 'ritmo-toggle': if(ritmo.on)ritmoStop();else ritmoStart(); render(); break;
-    case 'tab': if(b.hasAttribute('data-hub')){if(msgNaoVista()){id='conta';if(cloud.me.is_admin){cloud.club.sec='mensagens';cloud.club.open=null;}}else id=state.contaSec||'historico';} state.tab=id; state.view='home'; state.confirm=''; render(); if(id==='clube'&&isMember()&&Date.now()-cloud.feedAt>60000)loadFeed(); if(id==='conta'&&isMember())refreshClub(true); break;
+    case 'tab': if(b.hasAttribute('data-hub'))id=state.diarioSec||'historico';
+      if(id==='catalogo'){var eB=estudoGet();estudoSaiRegua(eB);estudoSaiMapas(eB);eB.de={barra:true};eB.dim=null;state.view='catalogo';render();window.scrollTo(0,0);break;}
+      if(id==='conta'&&msgNaoVista()&&cloud.me&&cloud.me.is_admin){cloud.club.sec='mensagens';cloud.club.open=null;}
+      state.tab=id; state.view='home'; state.confirm=''; render(); if(id==='clube'&&isMember()&&Date.now()-cloud.feedAt>60000)loadFeed(); if(id==='conta'&&isMember())refreshClub(true); break;
     case 'start': {var c=cigarById(id);if(!c)return;iniciarSessao(c);break;}
     case 'inicio-abrir': abrirFolha(id); break;
     case 'inicio-fechar': fecharFolha(); break;

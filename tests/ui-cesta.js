@@ -67,7 +67,7 @@
     __t.render(); await wait(150);
 
     // ---- Montagem ----
-    check('Conta tem a sub-aba Cesta e não há Comparar', !!q('.minitabs [data-act="tab"][data-id="cesta"]') && !q('[data-id="comparar"]'));
+    check('a barra tem a aba Cesta e não há Comparar', !!q('nav.barra [data-act="tab"][data-id="cesta"]') && !q('[data-id="comparar"]'));
     check('tamanho 5 mostra 5 cartões', cards().length === 5);
     check('o primeiro cartão é Da cesta', cards().length > 0 && chip(cards()[0]) === 'Da cesta');
     var rep = cards().filter(function (c) { return chip(c) === 'Repor'; })[0];

@@ -227,8 +227,8 @@
       !q('#app .card.live') && !q('.heroi [data-act="inicio-abrir"]'));
     var topoIni = topo('.tabs');
     S.tab = 'acervo'; __t.render(); await wait(80);
-    check('nas outras abas o cartão de sessão continua, abaixo da barra, e a barra não sai do lugar',
-      !!q('#app .card.live') && depois('.tabs', '.card.live') && topoIni >= 0 && topo('.tabs') === topoIni);
+    check('nas outras abas o cartão de sessão continua, abaixo das partes do Diário, e a barra não sai do lugar',
+      !!q('#app .card.live') && depois('.minitabs[aria-label="Diário"]', '.card.live') && topoIni >= 0 && Math.round(q('nav.barra').getBoundingClientRect().bottom) === innerHeight);
     S.tab = 'inicio'; __t.render(); await wait(60);
     var t1 = txt(q('#heroi-relogio')); await wait(1250);
     var t2 = txt(q('#heroi-relogio')), corre = __t.inicioTick && __t.inicioTick();

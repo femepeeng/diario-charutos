@@ -34,10 +34,10 @@
     var bt = act('estudo-abrir');
     var nCat = cat.length, txt = nCat.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     check('o Acervo tem o botão Catálogo abaixo das abas (texto e 44 px)', !!bt && bt.textContent.indexOf('Catálogo · estude ' + txt + ' charutos') >= 0 && bt.getBoundingClientRect().height >= 44 &&
-      !!q('.minitabs') && (q('.minitabs').compareDocumentPosition(bt) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+      !!q('.minitabs[aria-label="Filtrar acervo"]') && (q('.minitabs[aria-label="Filtrar acervo"]').compareDocumentPosition(bt) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     S.cigars = []; S.sessions = []; __t.render(); await wait(80);
     var btV = act('estudo-abrir');
-    check('o botão também aparece com o Acervo vazio', !!btV && !q('.minitabs') && btV.getBoundingClientRect().height >= 44);
+    check('o botão também aparece com o Acervo vazio', !!btV && !q('.minitabs[aria-label="Filtrar acervo"]') && btV.getBoundingClientRect().height >= 44);
     S.cigars = [rec({ id: 'ui-e1', name: provado ? provado.name : 'X', origin: 'Cuba', vitola: provado ? provado.bitola : '', strength: 4, status: 'estoque' }),
       rec({ id: 'ui-e2', name: estoque ? estoque.name : 'Y', origin: 'Cuba', vitola: estoque ? estoque.bitola : '', strength: 3, status: '' })];
     S.sessions = [rec({ id: 'ui-es1', cigarId: 'ui-e1', cigarName: S.cigars[0].name, status: 'concluida', visibility: 'private', rating: 8.5, strength: 4, createdAt: '2026-11-01T20:00:00Z', thirds: [{}, {}, {}] })];
@@ -117,7 +117,7 @@
     var antes = titles().join('|');
     click(act('estudo-voltar')); await wait(150);
     check('Voltar leva ao Acervo no mesmo filtro', S.view === 'home' && S.tab === 'acervo' && S.acvFilter === 'estoque' && !!q('[data-act="estudo-abrir"]') &&
-      q('.minitabs [aria-selected="true"]').getAttribute('data-id') === 'estoque');
+      q('.minitabs[aria-label="Filtrar acervo"] [aria-selected="true"]').getAttribute('data-id') === 'estoque');
     click(act('estudo-abrir')); await wait(150);
     check('entrar de novo devolve a busca, a ordem e a lista', q('#estudo-q').value === 'behike' && q('#estudo-ordem').value === 'ring' && titles().join('|') === antes);
 

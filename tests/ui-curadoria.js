@@ -42,7 +42,7 @@
     __t.render(); await wait(120);
 
     // ---- Barra e Histórico ----
-    check('Conta tem a sub-aba Cesta e não há Comparar', !!q('.minitabs [data-act="tab"][data-id="cesta"]') && !q('[data-id="comparar"]'));
+    check('a barra tem a aba Cesta e não há Comparar', !!q('nav.barra [data-act="tab"][data-id="cesta"]') && !q('[data-id="comparar"]'));
     check('Histórico tem as sub-abas Sessões e Lado a lado', !!act('histmode', 'sessoes') && !!act('histmode', 'lado'));
 
     // ---- Lado a lado ----

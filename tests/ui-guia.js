@@ -11,12 +11,12 @@
   function q(s) { return document.querySelector(s); }
   function qa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function click(el) { if (el) el.click(); }
-  async function irInicio() { click(qa('[role=tab]').filter(function (b) { return b.innerText.trim() === 'Início'; })[0]); await wait(150); }
+  async function irInicio() { click(qa('[role=tab]').filter(function (b) { return b.innerText.trim() === 'Hoje'; })[0]); await wait(150); }
 
   // ---- Tarefa 1 ----
-  check('abas: Início,Acervo,Conta',
-    qa('[role=tab]').map(function (b) { return b.innerText.trim(); }).join(',') === 'Início,Acervo,Conta');
-  check('aba aberta ao carregar é Início', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Início');
+  check('abas: Hoje,Diário,Cesta,Catálogo,Aprender',
+    qa('nav.barra [role=tab]').map(function (b) { return b.innerText.trim(); }).join(',') === 'Hoje,Diário,Cesta,Catálogo,Aprender');
+  check('aba aberta ao carregar é Hoje', (q('nav.barra [role=tab][aria-selected=true]') || {}).innerText === 'Hoje');
   await irInicio();
   check('a Início mostra os 13 tópicos do guia (2.16.0)', qa('.gcard').length === 13 && /13 tópicos/.test((q('.ginicio .isec-h') || {}).textContent || ''));
   check('primeiro cartão é a Dica do dia', !!q('.gcard') && q('.gcard').textContent.indexOf('Dica do dia') >= 0);
@@ -69,7 +69,7 @@
   check('botões de navegação com 44px', qa('[data-act="guia-nav"],[data-act="home"]').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
   check('página do tópico sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
   click(act('home')); await wait(150);
-  check('Voltar retorna à aba Início', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Início' && qa('.gcard').length === 13);
+  check('Voltar retorna à aba Hoje', (q('nav.barra [role=tab][aria-selected=true]') || {}).innerText === 'Hoje' && qa('.gcard').length === 13);
 
   // ---- Tarefa 3 ----
   var rit = window.__t && __t.ritmo;
@@ -163,94 +163,95 @@
   }
 
   // ---- Navegação da Conta (2.11.0 e 2.11.1) ----
-  // Histórico, Paladar, Cesta e Perfil são sub-abas da Conta. O teste tira o login só na memória (cloud.user):
-  // assim vale a regra sem mensagem nova e nenhum toque chama o clube. Charutos e sessões falsos ficam só na
-  // memória (syncedAt = updatedAt). A faixa de backup é ligada pelas chaves diario-dirty e diario-last-backup do
-  // localStorage. No fim restaura tudo, inclusive a última sub-aba (contaSec) e as duas chaves.
-  // Três verificações dependem do clube configurado (config.js preenchido); sem ele, entram como "pula".
+  // ---- Navegação (2.33.0): barra de baixo com Hoje, Diário, Cesta, Catálogo e Aprender; Perfil e Clube no cabeçalho ----
+  // O Diário reúne Sessões (historico), Acervo e Paladar. O teste tira o login só na memória (cloud.user), para nenhum toque
+  // chamar o clube. Charutos e sessões falsos ficam só na memória (syncedAt = updatedAt). A faixa de backup é ligada pelas
+  // chaves diario-dirty e diario-last-backup. No fim restaura tudo, inclusive state.diarioSec e as duas chaves.
   if (S && __t.render) {
     var C = __t.cloud || null, comClube = !!(C && C.configured);
-    var nb = { c: S.cigars, s: S.sessions, tab: S.tab, sec: S.contaSec, hist: S.histMode, view: S.view, user: C ? C.user : null,
+    var nb = { c: S.cigars, s: S.sessions, tab: S.tab, sec: S.contaSec, dsec: S.diarioSec, hist: S.histMode, view: S.view, estudo: S.estudo, user: C ? C.user : null,
       dirty: localStorage.getItem('diario-dirty'), lastBk: localStorage.getItem('diario-last-backup') };
-    var CT = '.minitabs[aria-label="Conta"]';
-    var hub = function () { return q('.tabs [data-act="tab"][data-hub]'); };
-    var hubOn = function () { var b = hub(); return !!b && b.getAttribute('aria-selected') === 'true'; };
-    var subSel = function () { var b = q(CT + ' [role=tab][aria-selected="true"]'); return b ? b.getAttribute('data-id') : ''; };
-    var sub = async function (id) { click(q(CT + ' [data-act="tab"][data-id="' + id + '"]')); await wait(150); };
+    var DT = '.minitabs[aria-label="Diário"]', BAR = 'nav.barra';
+    var aba = function (id) { return q(BAR + ' [data-act="tab"][data-id="' + id + '"]'); };
+    var marcada = function () { var b = q(BAR + ' [role=tab][aria-selected="true"]'); return b ? b.getAttribute('data-id') : ''; };
+    var subSel = function () { var b = q(DT + ' [role=tab][aria-selected="true"]'); return b ? b.getAttribute('data-id') : ''; };
+    var sub = async function (id) { click(q(DT + ' [data-act="tab"][data-id="' + id + '"]')); await wait(150); };
     var appText = function () { return document.getElementById('app').textContent; };
     var pula = function (nome) { R.push('pula ' + nome + ' (clube desativado)'); };
     var setLS = function (k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); };
-    var topo = function (s) { var el = q(s); return el ? Math.round(el.getBoundingClientRect().top + scrollY) : -1; };
-    var depois = function (a, b) { var x = q(a), y = q(b); return !!x && !!y && !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING); };
+    var topo = function (s) { var el = q(s); return el ? Math.round(el.getBoundingClientRect().top) : -1; };
     try {
       if (C) C.user = null;
       S.cigars = [{ id: 'ui-nav-c', name: 'Teste Nav', status: 'estoque', strength: 3, updatedAt: 1, syncedAt: 1 }];
       S.sessions = [{ id: 'ui-nav-s', cigarId: 'ui-nav-c', cigarName: 'Teste Nav', status: 'concluida', visibility: 'private', rating: 8, strength: 3,
         thirds: [{}, {}, {}], createdAt: '2026-11-20T20:00:00Z', endedAt: '2026-11-20T21:00:00Z', updatedAt: 1, syncedAt: 1 }];
-      S.contaSec = undefined; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(120);
-      var barra = q('.tabs');
-      check('barra cabe inteira', !!barra && barra.scrollWidth <= barra.clientWidth);
-      check('botões da barra com 44 px', qa('.tabs [role=tab]').length === 3 && qa('.tabs [role=tab]').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
-      check('a barra se chama Seções para o leitor de tela', !!barra && barra.getAttribute('aria-label') === 'Seções');
-      if (comClube) check('fora do clube, a linha de estado aponta para Conta › Perfil', /Entre no clube em Conta › Perfil para sincronizar\./.test((q('header.top .mode') || {}).textContent || ''));
-      else pula('fora do clube, a linha de estado aponta para Conta › Perfil');
-      click(hub()); await wait(150);
-      check('Conta abre o Histórico na primeira vez', S.tab === 'historico' && subSel() === 'historico' && hubOn());
-      var subs = qa(CT + ' [role=tab]');
-      check('Conta tem as sub-abas Histórico, Paladar, Cesta e Perfil', subs.map(function (b) { return b.innerText.trim(); }).join(',') === 'Histórico,Paladar,Cesta,Perfil');
-      check('sub-abas com 44 px', subs.length === 4 && subs.every(function (b) { return b.getBoundingClientRect().height >= 44; }));
-      check('as sub-abas cortam o rótulo com reticências quando ele não cabe', subs.length === 4 && subs.every(function (b) { var cs = getComputedStyle(b); return cs.textOverflow === 'ellipsis' && cs.overflowX === 'hidden'; }));
-      // A reticência é só da fileira da Conta: com 12 em Estoque e 12 no Arquivo, os filtros do Acervo mostram
-      // rótulo e contagem inteiros, dentro da borda (a largura do texto cabe no botão, sem contar a borda).
+      S.diarioSec = undefined; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(120);
+      var barra = q(BAR), bts = qa(BAR + ' [role=tab]');
+      check('barra embaixo com Hoje, Diário, Cesta, Catálogo e Aprender', bts.map(function (b) { return b.innerText.trim(); }).join(',') === 'Hoje,Diário,Cesta,Catálogo,Aprender');
+      check('barra cabe inteira e fica presa ao pé da tela', !!barra && barra.scrollWidth <= barra.clientWidth && getComputedStyle(barra).position === 'fixed' &&
+        Math.abs(barra.getBoundingClientRect().bottom - innerHeight) <= 1);
+      check('botões da barra com 44 px ou mais', bts.length === 5 && bts.every(function (b) { var r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }));
+      check('a barra se chama Seções para o leitor de tela e marca Hoje', !!barra && barra.getAttribute('aria-label') === 'Seções' && marcada() === 'inicio');
+      check('cabeçalho de uma linha com Tema, Clube (se houver) e Perfil de 44 px', qa('header.top .topbtns button').every(function (b) { return b.getBoundingClientRect().height >= 44; }) &&
+        !!q('header.top [data-act="tab"][data-id="conta"].perfil') && !q('header.top .mode'));
+      if (comClube) check('fora do clube, a linha de estado no Perfil aponta para o Perfil', (S.tab = 'conta', __t.render(), /Entre no clube pelo Perfil para sincronizar\./.test((q('#app .mode') || {}).textContent || '')));
+      else pula('fora do clube, a linha de estado no Perfil aponta para o Perfil');
+      S.tab = 'inicio'; __t.render(); await wait(60);
+      click(aba('diario')); await wait(150);
+      check('Diário abre Sessões na primeira vez', S.tab === 'historico' && subSel() === 'historico' && marcada() === 'diario');
+      var subs = qa(DT + ' [role=tab]');
+      check('Diário tem as partes Sessões, Acervo e Paladar, com 44 px', subs.map(function (b) { return b.innerText.trim(); }).join(',') === 'Sessões,Acervo,Paladar' &&
+        subs.every(function (b) { return b.getBoundingClientRect().height >= 44; }));
       var umC = S.cigars, muitos = [];
       for (var mi = 0; mi < 24; mi++) muitos.push({ id: 'ui-nav-m' + mi, name: 'Teste ' + mi, status: mi < 12 ? 'estoque' : '', strength: 3, updatedAt: 1, syncedAt: 1 });
-      S.cigars = muitos; S.tab = 'acervo'; __t.render(); await wait(100);
+      S.cigars = muitos; await sub('acervo');
       var inteiro = function (b) { var rg = document.createRange(); rg.selectNodeContents(b); return getComputedStyle(b).textOverflow !== 'ellipsis' && rg.getBoundingClientRect().width <= b.clientWidth; };
       var filtros = qa('.minitabs[aria-label="Filtrar acervo"] button');
       check('os filtros do Acervo mostram rótulo e contagem inteiros, sem reticências', filtros.length === 3 && filtros.every(inteiro));
       S.cigars = umC;
-      // Barra parada (2.11.1): com o resumo do diário (há sessão com nota) e a faixa de backup ligada, a barra
-      // e as sub-abas da Conta ficam no mesmo lugar em todas as abas.
       setLS('diario-dirty', '2'); setLS('diario-last-backup', '1');
-      var tops = [], subTops = [], ids = ['inicio', 'acervo', 'historico', 'paladar', 'cesta', 'conta'];
-      for (var ti = 0; ti < ids.length; ti++) { S.tab = ids[ti]; __t.render(); await wait(100); tops.push(topo('.tabs')); if (ti >= 2) subTops.push(topo(CT)); }
-      check('a barra fica no mesmo lugar em Início, Acervo e nas quatro sub-abas', tops.length === 6 && tops.every(function (t) { return t >= 0 && t === tops[0]; }));
-      check('as sub-abas da Conta ficam no mesmo lugar nas quatro', subTops.length === 4 && subTops.every(function (t) { return t >= 0 && t === subTops[0]; }));
-      S.tab = 'acervo'; __t.render(); await wait(100);
-      var noAcervo = depois('.tabs', '.banner') && depois('.tabs', '.stats');
-      S.tab = 'historico'; __t.render(); await wait(100);
-      check('o resumo e a faixa de backup vêm abaixo das abas', noAcervo && depois(CT, '.banner') && depois(CT, '.stats'));
+      var tops = [], ids = ['inicio', 'acervo', 'historico', 'paladar', 'cesta', 'aprender', 'conta'];
+      for (var ti = 0; ti < ids.length; ti++) { S.tab = ids[ti]; __t.render(); await wait(80); tops.push(topo(BAR)); }
+      check('a barra fica no mesmo lugar em todas as abas, no Perfil e no Clube', tops.every(function (t) { return t > 0 && t === tops[0]; }));
       S.tab = 'acervo'; __t.render(); await wait(100);
       var fb = q('.banner [data-act="tab"][data-id="conta"]'); click(fb); await wait(150);
-      check('Fazer backup abre o Perfil com a Conta marcada', !!fb && S.tab === 'conta' && subSel() === 'conta' && hubOn());
+      check('Fazer backup abre o Perfil, sem aba da barra marcada', !!fb && S.tab === 'conta' && marcada() === '' && q('header.top .perfil').getAttribute('aria-current') === 'page');
       setLS('diario-dirty', nb.dirty); setLS('diario-last-backup', nb.lastBk);
       S.tab = 'historico'; __t.render(); await wait(100);
-      var marcada = true, ordem = ['paladar', 'cesta', 'conta', 'historico'];
-      for (var oi = 0; oi < ordem.length; oi++) { await sub(ordem[oi]); marcada = marcada && S.tab === ordem[oi] && subSel() === ordem[oi] && hubOn(); }
-      check('a aba Conta fica marcada em todas as sub-abas', marcada);
-      await sub('paladar'); await irInicio(); click(hub()); await wait(150);
-      check('Conta lembra a última sub-aba', S.tab === 'paladar' && subSel() === 'paladar');
-      await sub('cesta'); await irInicio(); click(q('header.top .lvl')); await wait(150);
-      check('nível do cabeçalho abre Conta › Paladar', S.tab === 'paladar' && subSel() === 'paladar' && hubOn());
-      S.tab = 'historico'; __t.render(); await wait(120); await irInicio(); click(hub()); await wait(150);
-      check('sub-aba aberta por atalho, sem toque na sub-aba, também vira a última', S.tab === 'historico' && subSel() === 'historico');
+      var ok = true, ordem = ['acervo', 'paladar', 'historico'];
+      for (var oi = 0; oi < ordem.length; oi++) { await sub(ordem[oi]); ok = ok && S.tab === ordem[oi] && subSel() === ordem[oi] && marcada() === 'diario'; }
+      check('a aba Diário fica marcada nas três partes', ok);
+      await sub('paladar'); click(aba('inicio')); await wait(120); click(aba('diario')); await wait(150);
+      check('Diário lembra a última parte', S.tab === 'paladar' && subSel() === 'paladar');
+      click(aba('inicio')); await wait(120); click(q('header.top .lvl')); await wait(150);
+      check('nível do cabeçalho abre Diário › Paladar', S.tab === 'paladar' && subSel() === 'paladar' && marcada() === 'diario');
+      click(aba('cesta')); await wait(150);
+      check('Cesta é aba própria', S.tab === 'cesta' && marcada() === 'cesta' && !q(DT));
+      click(aba('aprender')); await wait(150);
+      check('Aprender reúne Guia de bolso, Régua, Mapas e Escola', S.tab === 'aprender' && marcada() === 'aprender' && !!q('#app [data-act="guia"], #app .ginicio') &&
+        !!q('#app [data-act="mapas-abrir"]') && /Escola/.test(appText()));
+      click(aba('catalogo')); await wait(150);
+      check('Catálogo abre pela barra, sem Voltar e com a aba marcada', S.view === 'catalogo' && !q('#app [data-act="estudo-voltar"]') && marcada() === 'catalogo');
+      click(aba('inicio')); await wait(150);
+      check('do Catálogo, a barra volta para Hoje', S.view === 'home' && S.tab === 'inicio' && marcada() === 'inicio');
+      S.tab = 'historico'; __t.render(); await wait(100);
       click(act('histmode', 'lado')); await wait(150);
-      var filas = qa(CT + ' [role=tab], .minitabs[aria-label="Histórico"] [role=tab]');
-      check('Histórico › Lado a lado sem rolagem horizontal, com 44 px nas duas fileiras', S.histMode === 'lado' && filas.length === 6 &&
+      var filas = qa(DT + ' [role=tab], .minitabs[aria-label="Histórico"] [role=tab]');
+      check('Sessões › Lado a lado sem rolagem horizontal, com 44 px nas duas fileiras', S.histMode === 'lado' && filas.length === 5 &&
         filas.every(function (b) { return b.getBoundingClientRect().height >= 44; }) && document.documentElement.scrollWidth <= innerWidth);
-      check('Lado a lado vazio aponta o catálogo em Conta › Cesta', /veja o catálogo em Conta › Cesta\./.test(appText()));
+      check('Lado a lado vazio aponta a aba Catálogo', /veja a aba Catálogo\./.test(appText()));
       S.tab = 'clube'; __t.render(); await wait(120);
       if (comClube) {
-        check('fora do clube, o Clube aponta para Conta › Perfil', /Se já tem conta, entre em Conta › Perfil\./.test(appText()));
+        check('fora do clube, o Clube aponta para o Perfil', /Se já tem conta, entre pelo Perfil\./.test(appText()) && marcada() === '');
         click(q('.empty [data-act="tab"][data-id="conta"]')); await wait(150);
-        check('Ir para Conta abre o Perfil com a Conta marcada', S.tab === 'conta' && subSel() === 'conta' && hubOn());
-      } else { pula('fora do clube, o Clube aponta para Conta › Perfil'); pula('Ir para Conta abre o Perfil com a Conta marcada'); }
+        check('o botão do Clube abre o Perfil', S.tab === 'conta');
+      } else { pula('fora do clube, o Clube aponta para o Perfil'); pula('o botão do Clube abre o Perfil'); }
     } catch (e) {
-      check('sem exceção na navegação da Conta: ' + e.message, false);
+      check('sem exceção na navegação: ' + e.message, false);
     } finally {
       if (C) C.user = nb.user;
       setLS('diario-dirty', nb.dirty); setLS('diario-last-backup', nb.lastBk);
-      S.cigars = nb.c; S.sessions = nb.s; S.tab = nb.tab; S.contaSec = nb.sec; S.histMode = nb.hist; S.view = nb.view; __t.render(); await wait(120);
+      S.cigars = nb.c; S.sessions = nb.s; S.tab = nb.tab; S.contaSec = nb.sec; S.diarioSec = nb.dsec; S.histMode = nb.hist; S.view = nb.view; S.estudo = nb.estudo; __t.render(); await wait(120);
     }
   }
 

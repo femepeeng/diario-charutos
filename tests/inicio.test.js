@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml'];
+const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -143,6 +143,20 @@ test('temaBtnHtml: diz o que o toque faz, sem emoji e com ícone escondido do le
   const sem = s => s.replace(/aria-label="[^"]*"|title="[^"]*"/g, '');
   assert.notStrictEqual(sem(e), sem(c), 'o ícone muda com o tema');
   assert.ok(!/[🌀-🫿☀-➿]/u.test(e + c), 'sem emoji');
+});
+
+test('abaDe: qual botão da barra fica marcado (2.33.0)', () => {
+  assert.strictEqual(typeof X.abaDe, 'function', 'abaDe fora do bloco @pure:inicio');
+  assert.strictEqual(X.abaDe('inicio'), 'inicio');
+  assert.strictEqual(X.abaDe('historico'), 'diario');
+  assert.strictEqual(X.abaDe('acervo'), 'diario');
+  assert.strictEqual(X.abaDe('paladar'), 'diario');
+  assert.strictEqual(X.abaDe('cesta'), 'cesta');
+  assert.strictEqual(X.abaDe('catalogo'), 'catalogo');
+  assert.strictEqual(X.abaDe('aprender'), 'aprender');
+  assert.strictEqual(X.abaDe('conta'), '');
+  assert.strictEqual(X.abaDe('clube'), '');
+  assert.strictEqual(X.abaDe('qualquer'), '');
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);
