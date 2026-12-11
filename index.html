@@ -4,43 +4,58 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Diário de Degustação</title>
-<meta name="theme-color" content="#17110D">
+<meta name="theme-color" content="#1C110A">
 <meta name="color-scheme" content="dark light">
-<script>try{var _tm=localStorage.getItem('diario-tema');if(_tm==='light'||_tm==='dark'){document.documentElement.setAttribute('data-theme',_tm);document.querySelector('meta[name="theme-color"]').setAttribute('content',_tm==='light'?'#F5EFE5':'#17110D');}}catch(e){}</script>
+<script>try{var _tm=localStorage.getItem('diario-tema');if(_tm==='light'||_tm==='dark'){document.documentElement.setAttribute('data-theme',_tm);document.querySelector('meta[name="theme-color"]').setAttribute('content',_tm==='light'?'#F3E4CC':'#1C110A');}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: uma coluna para celular; cartões para charutos, sessões e posts do clube; cabeçalho fixo com cronômetro durante a sessão. Escuro por padrão (uso ao entardecer e à noite). */
 :root{
-  --bg:#17110D; --surface:#221912; --surface2:#2E231A; --line:#3E2F23;
-  --fg:#F2E8D8; --muted:#BBA98F; --faint:#93826B;
-  --ember:#E58A42; --ember-ink:#1A120C; --sand:#DDB66B;
+  --bg:#1C110A; --surface:#2A190E; --surface2:#3A2313; --line:#4E3520;
+  --fg:#F4E7D2; --muted:#C9B69C; --faint:#BAA589;
+  --ember:#C9A45C; --ember-ink:#1C110A; --sand:#DDB66B;
   --ok:#86B97F; --warn:#E3B84F; --bad:#E8735D;
-  --glow:rgba(229,138,66,.30); --glow2:rgba(229,138,66,.10); --ill:#3A2B1F; --z1:#2A1F17; --z2:#35281D;
+  --glow:rgba(201,164,92,.26); --glow2:rgba(201,164,92,.10); --ill:#3A2313; --z1:#2A190E; --z2:#3A2313;
+  --veio:rgba(255,228,180,.035); --fio:rgba(201,164,92,.22);
+  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0  0.18 0 0 0 0  0.09 0 0 0 0  0 0 0 0 0.42'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%231C110A'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E");
   --mp1:#E2EEFF; --mp2:#9EC5F5; --mp3:#5E95DB; --mp4:#3E6CAD; --mpx:#8A7B6A;
-  --f-display:'Bricolage Grotesque', 'Trebuchet MS', sans-serif;
+  --f-display:'Fraunces', Georgia, 'Times New Roman', serif;
   --f-body:'IBM Plex Sans', 'Segoe UI', Roboto, system-ui, sans-serif;
   --f-mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   color-scheme:dark;
 }
 @media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
-  --bg:#F5EFE5; --surface:#FCF8F2; --surface2:#EDE3D3; --line:#DACDB8;
-  --fg:#2A1E15; --muted:#6B5945; --faint:#7E6C57;
-  --ember:#B4561A; --ember-ink:#FFF8F0; --sand:#8E6A1E;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; } }
+  --bg:#F3E4CC; --surface:#FBF3E5; --surface2:#EBD8BC; --line:#D3BB97;
+  --fg:#2B1A10; --muted:#5E4632; --faint:#6E543C;
+  --ember:#7A5418; --ember-ink:#FFF8EC; --sand:#7A5A1C;
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,84,24,.18); --glow2:rgba(122,84,24,.07); --ill:#F1E2CC; --z1:#F6EAD6; --z2:#E6D2B4;
+  --veio:rgba(110,70,30,.04); --fio:rgba(122,84,24,.20);
+  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0.50  0.20 0 0 0 0.34  0.10 0 0 0 0.18  0 0 0 0 0.16'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%23F3E4CC'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; } }
 :root[data-theme="light"]{
-  --bg:#F5EFE5; --surface:#FCF8F2; --surface2:#EDE3D3; --line:#DACDB8;
-  --fg:#2A1E15; --muted:#6B5945; --faint:#7E6C57;
-  --ember:#B4561A; --ember-ink:#FFF8F0; --sand:#8E6A1E;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(180,86,26,.22); --glow2:rgba(180,86,26,.07); --ill:#F1E2CC; --z1:#F1E8DA; --z2:#E4D6BF; --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; }
+  --bg:#F3E4CC; --surface:#FBF3E5; --surface2:#EBD8BC; --line:#D3BB97;
+  --fg:#2B1A10; --muted:#5E4632; --faint:#6E543C;
+  --ember:#7A5418; --ember-ink:#FFF8EC; --sand:#7A5A1C;
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,84,24,.18); --glow2:rgba(122,84,24,.07); --ill:#F1E2CC; --z1:#F6EAD6; --z2:#E6D2B4;
+  --veio:rgba(110,70,30,.04); --fio:rgba(122,84,24,.20);
+  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0.50  0.20 0 0 0 0.34  0.10 0 0 0 0.18  0 0 0 0 0.16'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%23F3E4CC'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; }
 
 *{box-sizing:border-box}
+/* Madeira (2.32.0): folheado nos cartões e painéis, cedro nos destaques, filete de latão. */
+:root{--veneer:repeating-linear-gradient(91deg,var(--veio) 0 2px,transparent 2px 9px),linear-gradient(170deg,var(--surface2),var(--surface) 70%)}
+.card,.panel{box-shadow:inset 0 1px 0 var(--fio)}
+.cedro,.heroi{background:repeating-linear-gradient(88deg,rgba(0,0,0,.10) 0 3px,transparent 3px 12px),radial-gradient(130% 90% at 100% 0%,rgba(232,190,120,.20),transparent 58%),linear-gradient(135deg,#7A4222,#4E2814)!important; border-color:#8A5A32!important; color:#F4E7D2;
+  --fg:#F4E7D2; --muted:#EAD7BC; --faint:#E0C9A8; --ember:#F0D49A; --ember-ink:#2A1608; --line:#8A5A32; --surface2:#5A3019; --surface:#4A2814; --bg:#2E180C}
+.heroi.ativa{border-color:#F0D49A!important}
+header.top::after{content:""; height:1px; margin-top:6px; background:linear-gradient(90deg,transparent,var(--ember),transparent); opacity:.55}
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
-body{margin:0; background:var(--bg); color:var(--fg); font-family:var(--f-body); font-size:16px; line-height:1.45;
+html{background:var(--bg)}
+html::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:var(--wood-grain) center/100% 100% no-repeat}
+body{margin:0; background:transparent; color:var(--fg); font-family:var(--f-body); font-size:16px; line-height:1.45;
   padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
   padding-top:env(safe-area-inset-top, 0px); padding-bottom:calc(40px + env(safe-area-inset-bottom, 0px))}
 body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:10; background:var(--bg)}
@@ -364,7 +379,7 @@ svg .mp-n1{fill:var(--mp1)} svg .mp-n2{fill:var(--mp2)} svg .mp-n3{fill:var(--mp
 .flg{font-weight:600; font-size:15px; color:var(--fg)}
 
 .list{display:flex; flex-direction:column; gap:12px}
-.card{padding:16px 18px; border-radius:16px; background:var(--surface); border:1px solid var(--line); display:flex; flex-direction:column; gap:10px; min-width:0}
+.card{padding:16px 18px; border-radius:16px; background:var(--veneer); border:1px solid var(--line); display:flex; flex-direction:column; gap:10px; min-width:0}
 .card.live{border-color:var(--ember)}
 .card .head{display:flex; justify-content:space-between; gap:12px; align-items:flex-start}
 .card .meta, .meta{font-size:14px; color:var(--muted)}
@@ -589,7 +604,7 @@ label.check input{width:22px; height:22px; margin:1px 0 0; accent-color:var(--em
 input[type=range]{width:100%; accent-color:var(--ember); min-height:44px}
 .rating{display:flex; align-items:baseline; gap:6px}
 .rating b{font-family:var(--f-display); font-size:44px; font-weight:800; color:var(--ember); line-height:1}
-.panel{padding:16px 18px; border-radius:14px; background:var(--surface); display:flex; flex-direction:column; gap:18px}
+.panel{padding:16px 18px; border-radius:14px; background:var(--veneer); display:flex; flex-direction:column; gap:18px}
 .alert{padding:14px 16px; border-radius:12px; border:1.5px solid var(--warn); color:var(--fg); display:flex; flex-direction:column; gap:4px; font-size:15px}
 .alert b{color:var(--warn)}
 .alert.err{border-color:var(--bad)} .alert.err b{color:var(--bad)}
@@ -1165,7 +1180,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.31.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.32.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -3448,7 +3463,7 @@ function temaSalvo(){try{return localStorage.getItem('diario-tema');}catch(e){re
 function temaAtual(){return temaEfetivo(temaSalvo(),!!(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches));}
 /* Troca o tema sem render(): o botão é trocado no lugar e o foco fica nele. */
 function temaTroca(btn){var t=temaAtual()==='dark'?'light':'dark',m=document.querySelector('meta[name="theme-color"]');document.documentElement.setAttribute('data-theme',t);
-  try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#F5EFE5':'#17110D');
+  try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#F3E4CC':'#1C110A');
   var w=document.createElement('div');w.innerHTML=temaBtnHtml(t);var nb=w.firstChild;if(btn&&btn.parentNode){btn.parentNode.replaceChild(nb,btn);nb.focus();}}
 function viewHeader(){var j=state.loaded&&done().length?journey():null;return '<header class="top"><div class="toprow"><div class="toptitle"><div class="eyebrow">Charutos · paladar e sensações</div><h1>Diário de Degustação</h1></div><div class="topbtns">'+temaBtnHtml(temaAtual())+clubButton()+'</div></div>'+(j?'<button class="linkbtn lvl" style="text-decoration:none" data-act="tab" data-id="paladar"><b>'+esc(j.name)+'</b><span class="num faint">'+j.xp+' pts · '+j.on.length+' conquistas</span></button>':'')+'<p class="mode">'+statusLine()+'</p></header>';}
 /* Conta: Histórico, Paladar, Cesta e Perfil são sub-abas dela (2.11.0). Os valores de state.tab não mudaram;
