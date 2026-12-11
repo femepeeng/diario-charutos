@@ -33,8 +33,8 @@
     // ---- Entrada no Acervo ----
     var bt = act('estudo-abrir');
     var nCat = cat.length, txt = nCat.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    check('o Acervo tem o botão Catálogo abaixo das abas (texto e 44 px)', !!bt && bt.textContent.indexOf('Catálogo · estude ' + txt + ' charutos') >= 0 && bt.getBoundingClientRect().height >= 44 &&
-      !!q('.minitabs[aria-label="Filtrar acervo"]') && (q('.minitabs[aria-label="Filtrar acervo"]').compareDocumentPosition(bt) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+    check('o Acervo tem o botão Catálogo depois da lista (texto e 44 px; 2.35.0)', !!bt && bt.textContent.indexOf('Catálogo · estude ' + txt + ' charutos') >= 0 && bt.getBoundingClientRect().height >= 44 &&
+      !!q('#app .list') && (q('#app .list').compareDocumentPosition(bt) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
     S.cigars = []; S.sessions = []; __t.render(); await wait(80);
     var btV = act('estudo-abrir');
     check('o botão também aparece com o Acervo vazio', !!btV && !q('.minitabs[aria-label="Filtrar acervo"]') && btV.getBoundingClientRect().height >= 44);

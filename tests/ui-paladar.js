@@ -45,7 +45,7 @@
     __t.render(); await wait(150);
     var pn = painel('Sua mandala de sabores');
     check('painel "Sua mandala de sabores" aparece', !!pn);
-    var ordem = qa('#app .panel > h2, #app .panel > h3').map(function (h) { return h.textContent; });
+    var ordem = qa('#app .panel > h2, #app .panel > h3, #app .panel > summary > h3').map(function (h) { return h.textContent; });
     var iJ = ordem.indexOf('Sua jornada'), iM = ordem.indexOf('Sua mandala de sabores'), iA = ordem.indexOf('O que seus registros mostram');
     check('a mandala vem entre a jornada e a análise', iJ >= 0 && iM > iJ && (iA < 0 || iM < iA) && iM < ordem.indexOf('Ranking por nota média'));
     var svg = q('#mandala svg');
@@ -149,6 +149,10 @@
     // ---- Corte e nota (Task 1) ----
     var cn = painel('Corte e nota');
     check('painel "Corte e nota" aparece', !!cn);
+    // 2.35.0: os painéis da análise ficam recolhidos em <details> com resumo de 44 px; jornada, mandala e leituras ficam abertas.
+    var dets = qa('#app details.pdet');
+    check('Paladar: painéis da análise recolhidos, com resumo de 44 px', dets.length >= 3 && dets.every(function (d) { var sm = d.querySelector('summary'); return !d.open && !!sm && sm.getBoundingClientRect().height >= 43.5; }) &&
+      !!cn && cn.tagName === 'DETAILS' && !q('#mandala').closest('details'));
     var txt = cn ? cn.textContent : '';
     check('Corte e nota: Reto com média 8,8 em 2 sessões e Diagonal com 4,8 em 2', /Reto \(guilhotina\)/.test(txt) && /8,8 · 2 sessões/.test(txt) && /Diagonal/.test(txt) && /4,8 · 2 sessões/.test(txt));
 

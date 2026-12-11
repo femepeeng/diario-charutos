@@ -65,6 +65,12 @@ body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
 .hcard b{font-family:var(--f-display); font-size:19px; line-height:1.2}
 .acont{gap:8px} .acont h3{font-size:22px} .acont .btn{align-self:flex-start; margin-top:6px}
 .trilha .ggrid{margin-top:2px}
+details.pdet>summary{min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:10px; cursor:pointer; list-style:none}
+details.pdet>summary::-webkit-details-marker{display:none}
+details.pdet>summary h3{margin:0}
+details.pdet>summary::after{content:'+'; font:600 20px/1 var(--f-mono); color:var(--ember)}
+details.pdet[open]>summary::after{content:'–'}
+details.pdet[open]>summary{margin-bottom:10px}
 header.top::after{content:""; height:1px; margin-top:6px; background:linear-gradient(90deg,transparent,var(--ember),transparent); opacity:.55}
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
@@ -1195,7 +1201,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.34.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.35.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -3580,9 +3586,9 @@ function viewHome(){
   /* Sessão em andamento: na Início, o herói faz esse papel; nas outras abas, o cartão fica abaixo da barra (a barra não muda de lugar). */
   if(live&&state.tab!=='inicio'){h+='<div class="card live"><div class="head"><div><div class="eyebrow">Sessão em andamento</div><h3>'+esc(live.cigarName)+'</h3><div class="meta num">'+fmtClock(elapsed(live))+' · '+esc(live.moment||'momento não marcado')+'</div></div><button class="btn primary" data-act="resume" data-id="'+esc(live.id)+'">Retomar</button></div></div>';}
   if(needsBackup()&&state.tab!=='conta')h+='<div class="banner bk"><span>Há registros novos sem backup.</span><button class="btn" data-act="tab" data-id="conta">Fazer backup</button></div>';
-  if((state.tab==='acervo'||state.tab==='historico')&&done().length)h+=resumoHtml();
+  if(state.tab==='historico'&&done().length)h+=resumoHtml();
   if(state.tab==='inicio')h+=viewInicio();
-  else if(state.tab==='acervo')h+=viewAcervo();
+  else if(state.tab==='acervo')h+=viewAcervo()+(done().length?'<details class="panel pdet resumo-det"><summary><h3>Resumo do diário</h3></summary>'+resumoHtml()+'</details>':'');
   else if(state.tab==='historico')h+=viewHistorico();
   else if(state.tab==='clube')h+=viewClube();
   else if(state.tab==='cesta')h+=CESTA_MODO==='tour'?viewCestaTour():viewCesta();
@@ -4192,7 +4198,6 @@ function viewAcervo(){
   if(state.cigars.length){
     h+='<div class="minitabs" role="tablist" aria-label="Filtrar acervo">'+ACV_FILTERS.map(function(t){var n=state.cigars.filter(function(c){return acvMatch(c,t[0]);}).length;
       return '<button role="tab" aria-selected="'+(f===t[0])+'" data-act="acvfilter" data-id="'+t[0]+'">'+t[1]+' <span class="num faint">'+n+'</span></button>';}).join('')+'</div>';}
-  h+=estudoBtnHtml()+mapasBtnHtml();
   if(f==='todos'&&!state.editCigar)h+=suggestionHtml();
   h+='<div class="list">';
   if(!state.loaded){h+='<div class="empty">Carregando o acervo…</div>';}
@@ -4216,7 +4221,7 @@ function viewAcervo(){
     h+='<div class="row"><button class="opt" aria-pressed="'+fl.cesta+'" data-act="flag" data-field="cesta" data-id="'+esc(c.id)+'">Cesta</button><button class="opt" aria-pressed="'+fl.estoque+'" data-act="flag" data-field="estoque" data-id="'+esc(c.id)+'">Estoque</button></div>';
     h+='<div class="row"><button class="btn primary small" data-act="start" data-id="'+esc(c.id)+'">Iniciar sessão</button><button class="btn small ghost" data-act="editcigar" data-id="'+esc(c.id)+'">Editar</button></div></div>';
   });
-  h+='</div>';
+  h+='</div>'+estudoBtnHtml()+mapasBtnHtml();
   if(state.loaded&&!state.dbError){
     if(!state.addOpen)h+='<button class="btn ghost" data-act="addopen">Adicionar charuto ao acervo</button>';
     else h+='<form class="panel" id="addForm"><h3>Novo charuto</h3>'+cigarForm(null,{ns:'nc',cesta:false,estoque:f!=='historico'})+
@@ -4318,6 +4323,7 @@ function paladarAnalysis(){
   var h='<div class="stats"><div class="stat"><b class="num">'+a.R.length+'</b><span>sessões com nota</span></div><div class="stat"><b class="num">'+fmt1(a.mean)+'</b><span>nota média</span></div><div class="stat"><b class="num">'+(a.dur?Math.round(a.dur)+' min':'—')+'</b><span>duração média</span></div></div>';
   var ins=paladarInsights(a);
   if(ins.length)h+='<div class="panel"><h2>O que seus registros mostram</h2><ul class="insights">'+ins.map(function(t){return '<li>'+t+'</li>';}).join('')+'</ul><p class="faint" style="font-size:13px">Calculado só com as suas sessões. Com poucas sessões, trate como pista, não como regra.</p></div>';
+  var h0=h.length;
   h+=paladarRankingHtml(a);
   h+='<div class="panel"><h3>Força percebida e nota</h3><p class="muted" style="font-size:14px">Nota média em cada nível de força que você marcou no fechamento.</p><div class="hbars">'+a.str.map(function(x){
     return hbar(x.v+' · '+esc(strengthLabel(x.v))+(x.tont?' · tontura '+x.tont+'x':''),x.avg||0,10,x.n?fmt1(x.avg)+' · '+x.n+(x.n>1?' sessões':' sessão'):'sem sessões',!x.n||x.avg<a.mean);}).join('')+'</div></div>';
@@ -4328,8 +4334,16 @@ function paladarAnalysis(){
   h+=paladarSaboresHtml(a)+paladarFamiliasHtml(a)+paladarGapHtml(a);
   var ctx=[];if(a.moments.length)ctx.push('Momento: '+a.moments.map(function(m){return esc(m[0])+' '+m[1];}).join(', '));if(a.drinks.length)ctx.push('Bebida: '+a.drinks.map(function(m){return esc(m[0])+' '+m[1];}).join(', '));
   if(ctx.length)h+='<div class="panel"><h3>Seus hábitos</h3>'+ctx.map(function(t){return '<p class="muted">'+t+'</p>';}).join('')+'</div>';
-  return h;
+  return h.slice(0,h0)+recolhePaineis(h.slice(h0));
 }
+/* 2.35.0: cada '<div class="panel"><h3>…' de primeiro nível vira <details> fechado com o h3 no resumo. Conta os <div> para achar o fim de cada painel. */
+function recolhePaineis(html){var out='',i=0,A='<div class="panel"><h3>';
+  while(i<html.length){var k=html.indexOf(A,i);if(k<0){out+=html.slice(i);break;}out+=html.slice(i,k);
+    var d=0,j=k,re=/<(\/?)div\b[^>]*>/g;re.lastIndex=k;var m;while((m=re.exec(html))){d+=m[1]?-1:1;if(!d){j=re.lastIndex;break;}}
+    if(d){out+=html.slice(k);break;}
+    var p=html.slice(k,j),e=p.indexOf('</h3>')+5;
+    out+='<details class="panel pdet"><summary>'+p.slice(A.length-4,e)+'</summary>'+p.slice(e,p.length-6)+'</details>';i=j;}
+  return out;}
 /* Painéis comuns ao Paladar e aos Mapas (2.27.0), com o mesmo analyze(): as duas telas nunca dizem coisas diferentes. '' quando o painel não aparece. */
 function paladarRankingHtml(a){return '<div class="panel"><h3>Ranking por nota média</h3><div class="hbars">'+a.rank.map(function(r){return hbar(esc(r.name),r.avg,10,fmt1(r.avg)+(r.n>1?' · '+r.n+'x':''));}).join('')+'</div></div>';}
 function paladarSaboresHtml(a){if(!a.up.length&&!a.down.length)return '';

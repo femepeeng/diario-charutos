@@ -466,6 +466,11 @@
 
     // ---- Resumo do diário no Acervo: grade de 2 × 2, sem carrossel ----
     S.cigars = CIG.slice(); S.sessions = [FEITA]; S.tab = 'acervo'; S.acvFilter = 'todos'; __t.render(); await wait(60);
+    // 2.35.0: no Acervo a lista vem primeiro; o resumo fica depois dela, num <details> fechado com resumo de 44 px.
+    var rdet = q('details.resumo-det');
+    check('Acervo: o resumo vem depois da lista, recolhido em "Resumo do diário" de 44 px', !!rdet && !rdet.open && depois('#app .list', 'details.resumo-det') &&
+      /Resumo do diário/.test(txt(rdet.querySelector('summary'))) && alto(rdet.querySelector('summary')));
+    if (rdet) rdet.open = true;
     var rs = q('.stats.resumo'), cards = rs ? Array.prototype.slice.call(rs.querySelectorAll('.stat')) : [];
     var parte = function (i, c) { return cards[i] ? txt(cards[i].querySelector(c)) : ''; };
     check('resumo do Acervo: 4 cartões (sessões, nota média, favorito e estoque), cada um com um detalhe',

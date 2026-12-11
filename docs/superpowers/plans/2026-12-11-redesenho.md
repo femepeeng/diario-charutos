@@ -85,6 +85,8 @@
 - [ ] Step 3: A Escola sai do Paladar; o Voltar do tópico e da lição devolve ao Aprender.
 - [ ] Step 4: Atualizar os testes de interface que entram pela Escola ou pela Início; rodar todos; versão 2.35.0; commit.
 
+> **Decisão na execução:** a Task 5 saiu como 2.35.0. Os botões do Catálogo e dos Mapas ficaram no Acervo, depois da lista, em vez de sair: vários fluxos de Voltar (Catálogo, Régua, Mapas) e seus testes entram por eles.
+
 ### Task 5: 2.36.0, enxugar
 
 **Files:** Modify `index.html` (`viewAcervo`, `resumoHtml`, `viewPaladar`), `tests/ui-paladar.js`, `tests/ui-mapas.js`; CLAUDE.md.

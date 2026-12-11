@@ -97,7 +97,8 @@
     // 7. Painéis iguais aos do Paladar
     ['Ranking por nota média', 'Sabores e sua nota', 'Famílias de sabor mais marcadas', 'Força esperada × sentida'].forEach(function (t) {
       var a = painel(paladarHtml, t), b = painel(q('#app'), t);
-      check('7. "' + t + '" igual no Paladar e nos Mapas', !!a && !!b && a.outerHTML === b.outerHTML);
+      // 2.35.0: no Paladar o painel vem recolhido (<details>); o conteúdo é o mesmo.
+      check('7. "' + t + '" igual no Paladar e nos Mapas', !!a && !!b && a.textContent === b.textContent);
     });
     check('7b. "Você recompraria" traz o charuto cuja última resposta é Sim', q('#mp-ranking').textContent.indexOf('Você recompraria') >= 0 && q('#mp-ranking').textContent.indexOf(A.name) >= 0);
 
