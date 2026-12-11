@@ -1165,7 +1165,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.29.0', APP_BUILD='10/12/2026';
+var APP_VERSION='2.30.0', APP_BUILD='10/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -2595,7 +2595,7 @@ function sommelierLoja(cands,opt,loja){var fora=opt.fora||{},tem=function(k){ret
     var nm=String(it.name||'');if(it.brand&&nm.indexOf(it.brand)===0)nm=nm.slice(it.brand.length);
     var rr=raridadeDe(it.lineLabel,nm).v;if(SOM_RAR[rr]){sc+=0.8;why.push(SOM_RAR[rr]);}
     if(x.pr>=corte){sc+=0.5;}
-    var fr=forcaRef(it).v,lo=fm!=null?fm:3,hi=fm!=null?fm+1:4;if(fr&&fr>=lo&&fr<=hi&&fr>=3){sc+=0.4;why.push('um degrau acima: força '+fr+'/5');}
+    var fr=forcaRef(it).v,lo=fm!=null?fm:3,hi=fm!=null?fm+1:4;if(fr&&fr>=lo&&fr<=hi&&fr>=3){sc+=0.4;why.push((fm!=null?'um degrau acima: força ':'força de referência ')+fr+'/5');}
     var len=x.c.len||(it.p&&it.p.len),ring=x.c.ring||(it.p&&it.p.ring);
     if(faixaComp(len)==='longo'){sc+=0.3;why.push('formato longo ('+len+' mm)');}else if(ring>=52){sc+=0.3;why.push('ring '+ring);}
     if(!why.length)why.push('preço no terço mais caro da loja');
@@ -4410,12 +4410,12 @@ function tourResHtml(t){if(t.carregando)return '<div class="panel" id="tour-res"
   var c=r.cestas[t.idx],p=r.p,site=c.loja!=='C2Go',hv=t.base.histV,outro=c.itens.reduce(function(s,x){return s+x.preco[p.pag==='pix'?'cartao':'pix'];},0);
   var dims=Tour.resumo(c.itens).map(function(d,k){var ch=Tour.DIMS[k][1];return '<div class="tdim"><b>'+d[1].length+' '+esc(d[0])+'</b> '+
     (d[1].map(function(v){var nv=!hv[ch].has(v);return '<span class="chip'+(nv?' novo':'')+'">'+esc(v)+(nv?' <small>novo</small>':'')+'</span>';}).join(' ')||'<span class="faint">sem dado</span>')+'</div>';}).join('');
-  var h='<div class="panel" id="tour-res"><h2>Sugestão</h2><p>Loja: <b>'+esc(c.loja)+'</b>'+(site?' · compra no site da loja':'')+'</p>'+
+  var h='<div class="panel" id="tour-res"><h2>'+(c.som?'Sugestão do Sommelier':'Sugestão')+'</h2><p>Loja: <b>'+esc(c.loja)+'</b>'+(site?' · compra no site da loja':'')+'</p>'+
     '<div class="row tour-nav"><button class="btn" data-act="tour-nav" data-id="-1" aria-label="Opção anterior"'+(t.idx?'':' disabled')+'>‹</button>'+
     '<span id="tour-opcao">Opção '+(t.idx+1)+' de '+r.cestas.length+'</span>'+
     '<button class="btn" data-act="tour-nav" data-id="1" aria-label="Próxima opção"'+(t.idx<r.cestas.length-1?'':' disabled')+'>›</button></div>'+
-    '<p class="tour-tot"><b class="num">'+tourBrl(c.total)+'</b>'+(site?'':' no '+(p.pag==='pix'?'Pix':'cartão'))+' · sobra '+tourBrl(p.orc-c.total)+
-      (site?'':' · '+(p.pag==='pix'?'no cartão: ':'no Pix: ')+tourBrl(outro))+' · '+String(c.pontos).replace('.',',')+' pontos de variedade</p>'+
+    '<p class="tour-tot"><b class="num">'+tourBrl(c.total)+'</b>'+(site?'':' no '+(p.pag==='pix'?'Pix':'cartão'))+(c.som?'':' · sobra '+tourBrl(p.orc-c.total))+
+      (site?'':' · '+(p.pag==='pix'?'no cartão: ':'no Pix: ')+tourBrl(outro))+(c.pontos!=null?' · '+String(c.pontos).replace('.',',')+' pontos de variedade':'')+'</p>'+
     '<div class="tdims">'+dims+'</div><p class="hint">Novo: valor que você ainda não provou nem tem em estoque.</p>'+
     '<div class="list">'+c.itens.map(function(x){return tourCardHtml(x,p,site);}).join('')+'</div>'+tourForaHtml(t)+'</div>';
   var tx=t.texto!=null?t.texto:cestaTourTexto(c.itens,p.pag,c.loja,Mapas);
@@ -4431,7 +4431,24 @@ function viewCestaTour(){var t=tourGet(),h=enviadosHtml()+'<div class="panel" id
   h+='<p class="muted" style="font-size:14px">A cesta com a maior variedade de país, formato, força, capa e marca dentro do valor. O que você já provou ou tem em estoque fica de fora.</p>';
   var mc=state.cigars.filter(function(c){return cflags(c).cesta;});
   if(mc.length)h+='<p class="hint" id="tour-marcados">Marcados com Cesta no Acervo: '+mc.map(function(c){return '<b>'+esc(c.name)+'</b>';}).join(', ')+'. Eles não entram na sugestão; inclua-os no texto do pedido se quiser.</p>';
-  return h+tourStatusHtml(t)+tourCamposHtml(t)+'<button class="btn primary" data-act="tour-sugerir">Sugerir cesta</button></div>'+tourResHtml(t);}
+  return h+tourStatusHtml(t)+tourCamposHtml(t)+'<button class="btn primary" data-act="tour-sugerir">Sugerir cesta</button></div>'+tourResHtml(t)+tourSommelierHtml(t);}
+/* Sugestão do Sommelier (2.30.0): recalculada só quando mudam o diário, a loja, o pagamento ou os pedidos enviados. */
+var SOM_IDX=null;
+function tourSommelier(t){var o=t.op,k=t.baseKey+'|'+o.loja+'|'+o.pag+'|'+cesta.enviados.length;if(t.som&&t.somKey===k)return t.som;
+  if(!SOM_IDX){SOM_IDX={};catalogItems().forEach(function(it){SOM_IDX[it.id]=it;});}
+  var fs=state.sessions.filter(function(s){return s.status==='concluida'&&s.strength>=1&&s.strength<=5;}).map(function(s){return s.strength;});
+  var b=t.base;t.som=sommelierSugere(b.cands,{pag:o.pag,loja:o.loja,fora:new Set(cestaTourForaEnviados(b.cands,cesta.enviados)),itemDe:function(id){return SOM_IDX[id]||null;},
+    P:tasteProfile(state.cigars,state.sessions),forcaMedia:fs.length?Math.round(fs.reduce(function(a,v){return a+v;},0)/fs.length):null});t.somKey=k;return t.som;}
+function tourSommelierHtml(t){if(!t.base)return '';var r=tourSommelier(t),h='<div class="panel" id="tour-sommelier"><h2>Sugestão do Sommelier</h2>'+
+  '<p class="muted" style="font-size:14px">3 a 5 charutos entre R$ 300 e R$ 500, um passo acima do que você costuma fumar: pelo seu gosto, pela raridade, pelo preço e por força e formato um degrau acima.</p>'+
+  (r.aviso?'<p class="hint">'+esc(r.aviso)+'</p>':'');
+  if(!r.itens.length)return h+'<p class="hint">'+esc(r.msg)+'</p></div>';
+  return h+'<p>Loja: <b>'+esc(r.itens[0].c.loja)+'</b> · <b class="num" id="som-total">'+tourBrl(r.total)+'</b></p><div class="list">'+r.itens.map(function(x){
+    return '<div class="card somc"><h3>'+esc(x.c.nome)+'</h3><p class="tour-preco">'+tourBrl(x.preco)+'</p><p class="hint">Por que: '+esc(x.why.join(' · '))+'</p></div>';}).join('')+
+    '</div><p class="hint">O sommelier mede raridade, preço, força e formato; o sabor é com você.</p><button class="btn primary" data-act="som-usar">Usar esta sugestão</button></div>';}
+function tourSomUsar(t){var r=tourSommelier(t),o=t.op;if(!r.itens.length)return;
+  t.res={cestas:[{itens:r.itens.map(function(x){return x.c;}),total:r.total,pontos:null,loja:r.itens[0].c.loja,som:true}],msg:'',p:{n:r.itens.length,orc:o.orc,pag:o.pag,cats:o.cats,filtros:o.filtros,ringMin:o.ringMin,ringMax:o.ringMax,fora:new Set(),loja:r.itens[0].c.loja}};
+  t.idx=0;t.texto=null;t.jaEnviei=false;render();var el=document.getElementById('tour-res');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start'});}
 /* Grava o pedido da opção na tela em Pedidos enviados (sem preço); "Chegou" e "Guardar no estoque" seguem como na Cesta clássica. */
 function tourRegistrar(t){var r=t.res,c=r&&r.cestas[t.idx];if(!c)return;var ta=document.getElementById('tour-pedido');
   var p={id:uid(),em:new Date().toISOString(),seg:'todos',loja:c.loja,itens:c.itens.map(function(x){return cestaTourPedidoItem(x,Mapas);}),texto:ta?ta.value:''};
@@ -4822,6 +4839,7 @@ document.addEventListener('click',function(ev){
   switch(act){
     case 'tema': temaTroca(b); break;
     case 'tour-sugerir': {var tS=tourGet();tS.fora={};tourSugerir(tS);break;}
+    case 'som-usar': tourSomUsar(tourGet());break;
     case 'tour-trocar': {var tT=tourGet();if(id)tT.fora[id]=1;tourSugerir(tT);break;}
     case 'tour-devolver': {var tD=tourGet();tD.fora={};tourSugerir(tD);break;}
     case 'tour-nav': {var tN=tourGet();if(!tN.res)break;tN.idx=Math.max(0,Math.min(tN.res.cestas.length-1,tN.idx+(parseInt(id,10)||0)));tN.texto=null;tN.jaEnviei=false;render();break;}

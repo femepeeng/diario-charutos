@@ -98,6 +98,21 @@
     var baixos = alvos.filter(function (e) { return e.getBoundingClientRect().height < 44; }).map(function (e) { return e.getAttribute('data-act') || e.getAttribute('data-tour') || e.tagName; });
     check('17. alvos de 44 px (' + alvos.length + '; baixos: ' + baixos.slice(0, 5).join(',') + ')', alvos.length > 10 && !baixos.length);
     check('18. sem rolagem horizontal (' + innerWidth + ' px)', document.documentElement.scrollWidth <= innerWidth);
+    // 23-29. Sugestão do Sommelier
+    muda('[data-tour="loja"]', 'C2Go'); muda('[data-tour="pag"]', 'pix'); await wait(30);
+    var pans = qa('#app .panel');
+    check('23. o último painel da Cesta é a Sugestão do Sommelier', pans.length && pans[pans.length - 1].id === 'tour-sommelier');
+    var sc = qa('#tour-sommelier .somc'), tot = parseFloat(((q('#som-total') || {}).textContent || '').replace(/[^\d,]/g, '').replace(',', '.'));
+    check('24. de 3 a 5 charutos, total entre R$ 300 e R$ 500 (' + sc.length + ', ' + tot + ')', sc.length >= 3 && sc.length <= 5 && tot >= 300 && tot <= 500);
+    check('25. cada charuto diz o preço e "Por que:"', sc.length && sc.every(function (c) { return /Por que:/.test(c.textContent) && /R\$\s?\d/.test(c.textContent); }));
+    check('26. com 1 sessão com nota, o aviso do pouco histórico aparece', /Com menos de 3 sessões com nota, o sommelier usa só raridade, preço, força e formato\./.test((q('#tour-sommelier') || {}).textContent || ''));
+    var somN = sc.map(function (c) { return c.querySelector('h3').textContent; }), bu = act('som-usar'); if (bu) bu.focus(); __t.render(); await wait(30);
+    var somN2 = qa('#tour-sommelier .somc h3').map(function (h) { return h.textContent; });
+    check('27. render() em segundo plano mantém a sugestão e o foco no botão', somN.length && somN.join('|') === somN2.join('|') && document.activeElement && document.activeElement.getAttribute('data-act') === 'som-usar');
+    check('28. "Usar esta sugestão" tem 44 px e a tela segue sem rolagem horizontal', !!act('som-usar') && act('som-usar').getBoundingClientRect().height >= 44 && document.documentElement.scrollWidth <= window.innerWidth);
+    click(act('som-usar')); await wait(30);
+    var resN = cards().map(function (c) { return c.querySelector('h3').textContent; });
+    check('29. "Usar esta sugestão" leva os mesmos charutos à Sugestão e ao pedido', somN.length && resN.join('|') === somN.join('|') && /Sommelier/.test((q('#tour-res h2') || {}).textContent || '') && !!q('#tour-pedido') && q('#tour-pedido').value.length > 20);
     // 21. Filtro guardado que a loja não mostra deixa de valer
     S.tour.op.filtros = { marca: ['Marca Que Nao Existe'] }; __t.render();
     check('21. filtro que a loja não mostra sai das escolhas e do resumo', !Object.keys(S.tour.op.filtros).length && /nenhum ativo/.test(q('#tour-filtros summary').textContent));
