@@ -153,6 +153,9 @@
     var dets = qa('#app details.pdet');
     check('Paladar: painéis da análise recolhidos, com resumo de 44 px', dets.length >= 3 && dets.every(function (d) { var sm = d.querySelector('summary'); return !d.open && !!sm && sm.getBoundingClientRect().height >= 43.5; }) &&
       !!cn && cn.tagName === 'DETAILS' && !q('#mandala').closest('details'));
+    cn.open = true; await wait(30); __t.render(); await wait(30);
+    check('o painel aberto continua aberto depois de um render() (revisão 2.35)', !!painel('Corte e nota') && painel('Corte e nota').open === true);
+    painel('Corte e nota').open = false; await wait(30);
     var txt = cn ? cn.textContent : '';
     check('Corte e nota: Reto com média 8,8 em 2 sessões e Diagonal com 4,8 em 2', /Reto \(guilhotina\)/.test(txt) && /8,8 · 2 sessões/.test(txt) && /Diagonal/.test(txt) && /4,8 · 2 sessões/.test(txt));
 

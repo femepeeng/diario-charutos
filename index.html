@@ -1201,7 +1201,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.35.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.35.1', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -3477,12 +3477,14 @@ function render(){renderN++;
   /* Campo da Cesta do Tour (data-tour): o foco volta ao mesmo campo, e na caixa de marcar, à do mesmo valor. */
   var tfoco=!fid&&ae&&app.contains(ae)&&ae.getAttribute&&ae.getAttribute('data-tour')?'[data-tour="'+CSS.escape(ae.getAttribute('data-tour'))+'"]'+(ae.type==='checkbox'?'[value="'+CSS.escape(ae.value)+'"]':''):null;
   var pfoco=!fid&&ae&&ae.tagName!=='BUTTON'&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
+  var dfoco=!fid&&ae&&ae.tagName==='SUMMARY'&&app.contains(ae)&&ae.parentNode.getAttribute('data-pdet');
   var fsel=null,fidx=0;if(!fid&&ae&&ae.tagName==='BUTTON'&&app.contains(ae)&&ae.getAttribute('data-act')){fsel='button[data-act="'+CSS.escape(ae.getAttribute('data-act'))+'"]'+(ae.hasAttribute('data-id')?'[data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':'');fidx=Array.prototype.indexOf.call(app.querySelectorAll(fsel),ae);}
   app.innerHTML=viewHome()+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
   var cq=fid?document.getElementById(fid):null;if(cq){cq.focus({preventScroll:true});try{cq.setSelectionRange(qf[0],qf[1]);}catch(e){}}
   if(tfoco){var tf=app.querySelector(tfoco);if(tf)tf.focus({preventScroll:true});}
   if(pfoco!=null){var pf=app.querySelector('#mandala [data-act="mandala-nota"][data-v="'+CSS.escape(pfoco)+'"]');if(pf)pf.focus({preventScroll:true});}
   if(fsel){var nbs=app.querySelectorAll(fsel),nb=nbs[fidx]||nbs[0];if(nb)nb.focus({preventScroll:true});}
+  if(dfoco){var ds=app.querySelectorAll('details[data-pdet]');for(var di=0;di<ds.length;di++)if(ds[di].getAttribute('data-pdet')===dfoco){ds[di].firstElementChild.focus({preventScroll:true});break;}}
   /* Rolagem pedida por um atalho (Mensagens, Avisos, Ver do aviso): só no Perfil e depois de desenhar o que chegou do clube. */
   if(state.rolarPara){var rp=state.tab==='conta'?document.getElementById(state.rolarPara):null;state.rolarPara=null;if(rp)rp.scrollIntoView({block:'start'});}
   if(state.tab==='conta')restoreAuthForm();
@@ -3588,7 +3590,7 @@ function viewHome(){
   if(needsBackup()&&state.tab!=='conta')h+='<div class="banner bk"><span>Há registros novos sem backup.</span><button class="btn" data-act="tab" data-id="conta">Fazer backup</button></div>';
   if(state.tab==='historico'&&done().length)h+=resumoHtml();
   if(state.tab==='inicio')h+=viewInicio();
-  else if(state.tab==='acervo')h+=viewAcervo()+(done().length?'<details class="panel pdet resumo-det"><summary><h3>Resumo do diário</h3></summary>'+resumoHtml()+'</details>':'');
+  else if(state.tab==='acervo')h+=viewAcervo()+(done().length?'<details class="panel pdet resumo-det" data-pdet="resumo"'+(pdetAberto('resumo')?' open':'')+'><summary><h3>Resumo do diário</h3></summary>'+resumoHtml()+'</details>':'');
   else if(state.tab==='historico')h+=viewHistorico();
   else if(state.tab==='clube')h+=viewClube();
   else if(state.tab==='cesta')h+=CESTA_MODO==='tour'?viewCestaTour():viewCesta();
@@ -4337,12 +4339,14 @@ function paladarAnalysis(){
   return h.slice(0,h0)+recolhePaineis(h.slice(h0));
 }
 /* 2.35.0: cada '<div class="panel"><h3>…' de primeiro nível vira <details> fechado com o h3 no resumo. Conta os <div> para achar o fim de cada painel. */
+function pdetAberto(k){return !!(state.pdetAbertos&&state.pdetAbertos[k]);}
 function recolhePaineis(html){var out='',i=0,A='<div class="panel"><h3>';
   while(i<html.length){var k=html.indexOf(A,i);if(k<0){out+=html.slice(i);break;}out+=html.slice(i,k);
     var d=0,j=k,re=/<(\/?)div\b[^>]*>/g;re.lastIndex=k;var m;while((m=re.exec(html))){d+=m[1]?-1:1;if(!d){j=re.lastIndex;break;}}
     if(d){out+=html.slice(k);break;}
     var p=html.slice(k,j),e=p.indexOf('</h3>')+5;
-    out+='<details class="panel pdet"><summary>'+p.slice(A.length-4,e)+'</summary>'+p.slice(e,p.length-6)+'</details>';i=j;}
+    var tt=p.slice(A.length,e-5);
+    out+='<details class="panel pdet" data-pdet="'+tt+'"'+(pdetAberto(tt)?' open':'')+'><summary>'+p.slice(A.length-4,e)+'</summary>'+p.slice(e,p.length-6)+'</details>';i=j;}
   return out;}
 /* Painéis comuns ao Paladar e aos Mapas (2.27.0), com o mesmo analyze(): as duas telas nunca dizem coisas diferentes. '' quando o painel não aparece. */
 function paladarRankingHtml(a){return '<div class="panel"><h3>Ranking por nota média</h3><div class="hbars">'+a.rank.map(function(r){return hbar(esc(r.name),r.avg,10,fmt1(r.avg)+(r.n>1?' · '+r.n+'x':''));}).join('')+'</div></div>';}
@@ -4977,6 +4981,7 @@ function copyText(id,text){
 }
 function selectInput(id,msg){var el=document.getElementById(id);if(el){el.focus();el.select();toast(msg||'Selecione e copie o link.');}}
 /* Bloco aberto de pedido enviado sobrevive aos redesenhos. */
+document.addEventListener('toggle',function(ev){var d=ev.target,k=d&&d.getAttribute&&d.getAttribute('data-pdet');if(k!=null){state.pdetAbertos=state.pdetAbertos||{};state.pdetAbertos[k]=d.open;}},true);
 document.addEventListener('toggle',function(ev){var d=ev.target,pid=d&&d.getAttribute&&d.getAttribute('data-ped');if(!pid)return;if(d.open)state.pedOpen=pid;else if(state.pedOpen===pid)state.pedOpen=null;},true);
 
 /* ---------- eventos ---------- */
@@ -5082,7 +5087,7 @@ document.addEventListener('click',function(ev){
     case 'tab': if(b.hasAttribute('data-hub'))id=state.diarioSec||'historico';
       if(id==='catalogo'){var eB=estudoGet();estudoSaiRegua(eB);estudoSaiMapas(eB);eB.de={barra:true};eB.dim=null;state.view='catalogo';render();window.scrollTo(0,0);break;}
       if(id==='conta'&&msgNaoVista()&&cloud.me&&cloud.me.is_admin){cloud.club.sec='mensagens';cloud.club.open=null;}
-      state.tab=id; state.view='home'; state.confirm=''; render(); if(id==='clube'&&isMember()&&Date.now()-cloud.feedAt>60000)loadFeed(); if(id==='conta'&&isMember())refreshClub(true); break;
+      var mudouAba=id!==state.tab; state.tab=id; state.view='home'; state.confirm=''; render(); if(mudouAba)window.scrollTo(0,0); if(id==='clube'&&isMember()&&Date.now()-cloud.feedAt>60000)loadFeed(); if(id==='conta'&&isMember())refreshClub(true); break;
     case 'start': {var c=cigarById(id);if(!c)return;iniciarSessao(c);break;}
     case 'inicio-abrir': abrirFolha(id); break;
     case 'inicio-fechar': fecharFolha(); break;

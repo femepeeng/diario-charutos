@@ -471,6 +471,15 @@
     check('Acervo: o resumo vem depois da lista, recolhido em "Resumo do diário" de 44 px', !!rdet && !rdet.open && depois('#app .list', 'details.resumo-det') &&
       /Resumo do diário/.test(txt(rdet.querySelector('summary'))) && alto(rdet.querySelector('summary')));
     if (rdet) rdet.open = true;
+    await wait(30); __t.render(); await wait(30);
+    check('o Resumo aberto continua aberto depois de um render() (revisão 2.35)', !!q('details.resumo-det') && q('details.resumo-det').open === true);
+    // Revisão 2.35: trocar de aba pela barra começa no topo; tocar na aba já aberta não mexe na rolagem.
+    S.tab = 'aprender'; __t.render(); await wait(40); window.scrollTo(0, 1500); var yAp = window.scrollY;
+    click(q('nav.barra [data-act="tab"][data-id="acervo"], nav.barra [data-hub]')); await wait(60);
+    var yNovo = window.scrollY; window.scrollTo(0, 200); var y2 = window.scrollY;
+    click(q('nav.barra [data-hub]')); await wait(60);
+    check('trocar de aba pela barra começa no topo; a mesma aba não rola', yAp > 0 && yNovo === 0 && window.scrollY === y2);
+    S.tab = 'acervo'; __t.render(); await wait(40); var rd2 = q('details.resumo-det'); if (rd2) rd2.open = true;
     var rs = q('.stats.resumo'), cards = rs ? Array.prototype.slice.call(rs.querySelectorAll('.stat')) : [];
     var parte = function (i, c) { return cards[i] ? txt(cards[i].querySelector(c)) : ''; };
     check('resumo do Acervo: 4 cartões (sessões, nota média, favorito e estoque), cada um com um detalhe',
