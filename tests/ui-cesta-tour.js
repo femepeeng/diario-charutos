@@ -17,7 +17,7 @@
   check('1. estado e ganchos expostos para teste', !!S && !!__t.render && !!__t.cestaModo && !!__t.cesta);
   if (!S || !__t.cestaModo) return { ok: false, falhas: 1, resultados: R };
   var cst = __t.cesta(), bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, sec: S.contaSec, tour: S.tour, ped: S.pedOpen, modo: __t.cestaModo(), y: window.scrollY,
-    env: cst.enviados.slice(), lsC: localStorage.getItem('diario-cesta'), lsT: localStorage.getItem('diario-cesta-tour'), Tour: window.Tour };
+    env: cst.enviados.slice(), des: __t.desejos ? __t.desejos() : null, lsD: localStorage.getItem('diario-desejos'), lsC: localStorage.getItem('diario-cesta'), lsT: localStorage.getItem('diario-cesta-tour'), Tour: window.Tour };
   var proto = window.IDBObjectStore && IDBObjectStore.prototype, gravou = 0, orig = {};
   if (proto) ['put', 'add', 'delete', 'clear'].forEach(function (k) { orig[k] = proto[k]; proto[k] = function () { gravou++; return orig[k].apply(this, arguments); }; });
   function rec(o) { return Object.assign({ updatedAt: 1, syncedAt: 1 }, o); }
@@ -142,6 +142,20 @@
     check('36. passar do valor avisa; Substituir, Tirar e Adicionar têm 44 px; sem rolagem horizontal', passa && bts.length > 2 &&
       bts.every(function (b) { return b.getBoundingClientRect().height >= 44; }) && document.documentElement.scrollWidth <= window.innerWidth);
     digita('');
+    // 37-39. Lista de desejos (2.38.0): os favoritos na Sugestão, com preço e "Pôr na cesta"; saem da lista quando o pedido é gravado
+    var cD = S.tour.res.cestas[S.tour.idx], dentroD = {}; cD.itens.forEach(function (x) { dentroD[x.chave] = 1; });
+    var fav = S.tour.base.cands.filter(function (c) { return c.loja === 'C2Go' && c.preco.pix > 0 && !dentroD[c.chave]; })[0];
+    __t.desejos([{ nome: fav.nome, bitola: '', linha: '', em: '' }, { nome: 'Charuto Inexistente Xyz', bitola: '', linha: '', em: '' }]); __t.render(); await wait(20);
+    var pd = qa('#tour-desejos .tourd'), bpd = q('#tour-desejos [data-act="tour-bpor"]');
+    check('37. a Sugestão mostra "Da sua lista de desejos" com o preço e "Pôr na cesta" (44 px), e o que a loja não vende', pd.length === 2 && !!bpd && bpd.getBoundingClientRect().height >= 44 &&
+      /R\$/.test(pd[0].textContent) && /não vendido em C2Go/.test(pd[1].textContent) && document.documentElement.scrollWidth <= window.innerWidth);
+    var nD = cD.itens.length; click(bpd); await wait(30);
+    var cD2 = S.tour.res.cestas[S.tour.idx];
+    check('38. "Pôr na cesta" põe o favorito na cesta e o painel diz "Na cesta"', cD2.itens.length === nD + 1 && cD2.itens.some(function (x) { return x.chave === fav.chave; }) &&
+      /Na cesta/.test(qa('#tour-desejos .tourd')[0].textContent) && q('#tour-pedido').value.toUpperCase().indexOf(fav.nome.toUpperCase()) >= 0);
+    var envD = cst.enviados.slice(), pedD = S.pedOpen; S.tour.jaEnviei = true; __t.render(); click(act('tour-ja')); await wait(30);
+    check('39. gravado o pedido, o favorito pedido sai da lista e o outro fica', __t.desejos().length === 1 && __t.desejos()[0].nome === 'Charuto Inexistente Xyz');
+    __t.desejos([]); cst.enviados = envD; S.pedOpen = pedD; __t.render();
     // 21. Filtro guardado que a loja não mostra deixa de valer
     S.tour.op.filtros = { marca: ['Marca Que Nao Existe'] }; __t.render();
     check('21. filtro que a loja não mostra sai das escolhas e do resumo', !Object.keys(S.tour.op.filtros).length && /nenhum ativo/.test(q('#tour-filtros summary').textContent));
@@ -158,6 +172,7 @@
   } finally {
     if (proto) Object.keys(orig).forEach(function (k) { proto[k] = orig[k]; });
     window.Tour = bk.Tour; cst.enviados = bk.env; S.pedOpen = bk.ped;
+    if (__t.desejos && bk.des) __t.desejos(bk.des); if (bk.lsD == null) localStorage.removeItem('diario-desejos'); else localStorage.setItem('diario-desejos', bk.lsD);
     if (bk.lsC == null) localStorage.removeItem('diario-cesta'); else localStorage.setItem('diario-cesta', bk.lsC);
     if (bk.lsT == null) localStorage.removeItem('diario-cesta-tour'); else localStorage.setItem('diario-cesta-tour', bk.lsT);
     __t.cestaModo(bk.modo);

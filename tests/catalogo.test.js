@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName','estudoToks'];
+const NOMES = ['desejosLe','desejosTem','desejosTroca','desejosTira','desejosJunta','escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName','estudoToks'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('catalogo')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -39,9 +39,9 @@ test('escalaVarejo: pontuação final, caixa e as grafias que a loja realmente u
   [['Suave a Forte'],['Médio e Forte e Leve'],['Médio e Forte'],[undefined],[42]].forEach(([t]) => assert.strictEqual(f(t), null, String(t)));
 });
 
-test('ESTUDO_DIMS: 12 dimensões na ordem dos botões, cada uma com texto didático', () => {
+test('ESTUDO_DIMS: 13 dimensões na ordem dos botões, cada uma com texto didático', () => {
   need('ESTUDO_DIMS');
-  eq(X.ESTUDO_DIMS.map(d => d.id), ['pais','forca','formato','capa','raridade','origem','marca','ring','comp','forma','acervo','degust']);
+  eq(X.ESTUDO_DIMS.map(d => d.id), ['pais','forca','formato','capa','raridade','origem','marca','ring','comp','forma','acervo','degust','desejo']);
   X.ESTUDO_DIMS.forEach(d => { assert.ok(d.rotulo && d.explica && d.explica.length < 330, d.id); });
 });
 
@@ -195,6 +195,48 @@ test('bloco catalogo sem caracteres combinantes crus (o regex de acento usa esca
   assert.ok(!combinante.test(pick('catalogo').join('')), 'há caractere combinante cru no bloco @pure:catalogo');
   need('escalaVarejo');
   assert.strictEqual(X.escalaVarejo('Médio a Forte'), 4, 'texto já decomposto (e + acento solto) tem de valer');
+});
+
+/* Lista de desejos (2.38.0): só no aparelho, pelo nome normalizado, sem o id do catálogo. */
+const DIT = { name: 'Cohiba Siglo VI', bitola: '150 x 52', brand: 'Cohiba', lineLabel: 'Línea 1492' };
+test('desejosLe: valor inválido vira lista vazia; repetido pelo nome e item sem nome saem; teto de 200', () => {
+  need('desejosLe');
+  [null, '', 'xx', '{}', '[1,2]', 42, undefined].forEach(v => eq(X.desejosLe(v), [], String(v)));
+  eq(X.desejosLe(JSON.stringify([{ nome: 'Cohiba Siglo VI', bitola: '150 x 52', linha: 'Cohiba Línea 1492', em: '2026-12-11' }, { nome: 'COHIBA siglo vi' }, { nome: '' }, { bitola: 'x' }])),
+    [{ nome: 'Cohiba Siglo VI', bitola: '150 x 52', linha: 'Cohiba Línea 1492', em: '2026-12-11' }]);
+  const muitos = Array.from({ length: 250 }, (_, i) => ({ nome: 'Charuto ' + i }));
+  assert.strictEqual(X.desejosLe(muitos).length, 200);
+  eq(X.desejosLe([{ nome: 'A', bitola: 5, linha: null }]), [{ nome: 'A', bitola: '', linha: '', em: '' }]);
+});
+test('desejosTroca e desejosTem: marca guardando nome, bitola e linha; o segundo toque tira; acento e caixa não importam', () => {
+  need('desejosTroca');
+  const l1 = X.desejosTroca([], DIT, '2026-12-11');
+  eq(l1, [{ nome: 'Cohiba Siglo VI', bitola: '150 x 52', linha: 'Cohiba Línea 1492', em: '2026-12-11' }]);
+  assert.strictEqual(X.desejosTem(l1, 'cohiba  SIGLO vi'), true);
+  assert.strictEqual(X.desejosTem(l1, 'Cohiba Siglo V'), false);
+  eq(X.desejosTroca(l1, { name: 'COHIBA Siglo VI' }, 'x'), []);
+  assert.strictEqual(l1.length, 1, 'não muda a lista recebida');
+});
+test('desejosTira: sai o que foi pedido, pelo nome normalizado', () => {
+  need('desejosTira');
+  const l = X.desejosLe([{ nome: 'Cohiba Siglo VI' }, { nome: 'Partagás Serie D Nº 4' }]);
+  eq(X.desejosTira(l, ['partagas serie d no 4', 'outro']).map(d => d.nome), ['Cohiba Siglo VI']);
+  eq(X.desejosTira(l, [X.normName('Partagás Serie D Nº 4')]).map(d => d.nome), ['Cohiba Siglo VI']);
+});
+test('desejosJunta: backup importado soma à lista do aparelho, sem repetir', () => {
+  need('desejosJunta');
+  eq(X.desejosJunta(X.desejosLe([{ nome: 'A' }]), [{ nome: 'a' }, { nome: 'B' }, 'lixo']).map(d => d.nome), ['A', 'B']);
+  eq(X.desejosJunta(X.desejosLe([{ nome: 'A' }]), null).map(d => d.nome), ['A']);
+});
+test('estudoItens: dimensão Lista de desejos (sim/nao) pelo nome; filtro e facetas', () => {
+  need('estudoItens');
+  if (!CAT6.length) return;
+  const l = X.estudoItens(CAT6, [], [], X.desejosLe([{ nome: CAT6[0].name.toUpperCase() }]));
+  assert.strictEqual(l[0].a.desejo, 'sim');
+  assert.ok(l.slice(1).every(x => x.a.desejo === 'nao'));
+  eq(ids(X.estudoFiltra(l, { desejo: ['sim'] }, '')), [CAT6[0].id]);
+  eq(X.estudoFacetas(l, {}, '', 'desejo'), [{ v: 'sim', n: 1 }, { v: 'nao', n: CAT6.length - 1 }]);
+  assert.strictEqual(X.estudoItens(CAT6, [], [])[0].a.desejo, 'nao', 'sem lista: nao');
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

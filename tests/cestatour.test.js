@@ -197,5 +197,16 @@ t('edita: tirar um charuto', () => {
   eq(e.itens.map(x => x.chave), ['1']); assert.strictEqual(e.total, 100);
 });
 
+/* Lista de desejos (2.38.0): os favoritos vendidos na loja da cesta, pelo id do catálogo ou pelo nome. */
+t('desejos na loja: acha pelo id do catálogo, depois pelo nome; sem preço ou noutra loja fica sem; marca o que já está na cesta', () => {
+  const ds = P.desejosLe([{ nome: 'Cohiba Siglo VI' }, { nome: 'Charuto Catalogo' }, { nome: 'Cohiba Sem Preço' }, { nome: 'Inexistente' }, { nome: 'Cohiba Robusto' }]);
+  const idDe = k => k === P.normName('Charuto Catalogo') ? '3' : '';
+  const r = P.desejosNaLoja(ds, BC, { loja: 'C2Go', pag: 'pix', dentro: new Set(['1']), idDe });
+  eq(r.map(x => [x.d.nome, x.c ? x.c.chave : null, !!x.dentro]), [['Cohiba Siglo VI', '2', false], ['Charuto Catalogo', '3', false], ['Cohiba Sem Preço', null, false], ['Inexistente', null, false], ['Cohiba Robusto', '1', true]]);
+  const r2 = P.desejosNaLoja(ds, BC, { loja: 'Loja X', pag: 'pix', dentro: new Set(), idDe });
+  eq(r2.filter(x => x.c).map(x => x.c.chave), ['4']);
+  eq(P.desejosNaLoja([], BC, { loja: 'C2Go', pag: 'pix', dentro: new Set(), idDe }), []);
+});
+
 console.log(ok + ' ok, ' + falhas + ' falhas');
 if (falhas) process.exit(1);

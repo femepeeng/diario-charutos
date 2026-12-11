@@ -16,6 +16,7 @@
   check('estado exposto para teste', !!S && !!__t.render && !!__t.catalogItems);
   if (!S || !__t.render || !__t.catalogItems) return { ok: false, falhas: 1, resultados: R };
   var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, acv: S.acvFilter, estudo: S.estudo };
+  var bkDes = __t.desejos ? __t.desejos() : null, bkDesLs = localStorage.getItem('diario-desejos'); if (__t.desejos) __t.desejos([]);
   var T = { updatedAt: 1, syncedAt: 1 };
   function rec(o) { return Object.assign({}, T, o); }
   /* 2.29.0: este teste confere a Cesta clássica (CESTA_MODO), devolvida no finally */
@@ -280,28 +281,21 @@
       check('item sem bitola diz o que falta, sem inventar', /não traz a bitola/.test(t4) && !/Duração típica/.test(t4) && !/\d+ mm, ring/.test(t4) && !/Informe a bitola|em Editar/.test(t4));
     } else check('item sem bitola diz o que falta (pula)', true);
 
-    // ---- Ver só esta linha ----
-    var itL = iFull, rL = await abreFicha(itL), bL = rL && rL.querySelector('[data-act="estudo-linha"]');
-    check('a ficha tem "Ver só esta linha" com 44 px', !!bL && bL.getBoundingClientRect().height >= 44 && /Ver só esta linha/.test(bL.textContent));
-    S.estudo.f = { forca: [String(itL.strength), String(itL.strength === 5 ? 4 : itL.strength + 1)] }; __t.render(); await wait(150);
-    var nL = cat.filter(function (i) { var fvv = i.strength || i.forcaVarejo; return i.line === itL.line && S.estudo.f.forca.indexOf(String(fvv)) >= 0; }).length;
-    click(q('#estudo-lista [data-act="estudo-linha"]')); await wait(300);
-    var tsL = titles(), pre = [itL.brand, itL.lineLabel].filter(Boolean).join(' ');
-    check('"Ver só esta linha" filtra pela linha', tsL.length > 0 && tsL.every(function (t) { return t.indexOf(pre) === 0; }) && new RegExp('^' + nL + ' charutos?').test(q('#estudo-lista .catcount').textContent) &&
-      !!q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2 && q('#estudo-q').value === '' && S.estudo.q === '');
-    click(q('#estudo-filtros [data-act="estudo-linha-tira"]')); await wait(100);
-    check('o chip da linha tira só a linha e mantém os outros filtros', !q('#estudo-filtros [data-act="estudo-linha-tira"]') && S.estudo.f.forca.length === 2 && !!q('#estudo-filtros [data-act="estudo-tira"]'));
-    // O caminho comum: a busca leva à ficha, e "Ver só esta linha" não pode manter a busca (o número do botão é o da linha inteira).
-    S.estudo.f = {}; S.estudo.linha = null; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
-    if (provado) {
-      var inpB = q('#estudo-q'); inpB.focus(); digita(inpB, 'behike'); await wait(300);
-      click(act('estudo-ficha', provado.id)); await wait(100);
-      var bB = q('#estudo-lista [data-act="estudo-linha"]'), nB = bB ? +((bB.textContent.match(/\((\d+)\)/) || [0, -1])[1]) : -1;
-      check('a ficha aberta pela busca "behike" oferece "Ver só esta linha (N)" com a linha inteira', !!bB && nB > titles().length && nB === cat.filter(function (i) { return i.line === provado.line; }).length);
-      click(bB); await wait(300);
-      check('"Ver só esta linha" depois da busca limpa a busca (campo vazio) e mostra os N charutos do botão, sem limpar o campo à mão',
-        q('#estudo-q').value === '' && S.estudo.q === '' && new RegExp('^' + nB + ' charutos?').test(q('#estudo-lista .catcount').textContent) && qa('#estudo-lista .erow').length === Math.min(40, nB));
-    } else check('"Ver só esta linha" depois da busca (pula)', true);
+    // ---- Lista de desejos (2.38.0, no lugar de "Ver só esta linha") ----
+    var itL = iFull, rL = await abreFicha(itL), bL = rL && rL.querySelector('[data-act="estudo-desejo"]');
+    check('a ficha tem "Lista de desejos" (44 px, desligado) e não tem mais "Ver só esta linha"', !!bL && bL.getBoundingClientRect().height >= 44 && /Lista de desejos/.test(bL.textContent) &&
+      bL.getAttribute('aria-pressed') === 'false' && !q('[data-act="estudo-linha"]') && !/Ver só esta linha/.test(rL.textContent));
+    click(bL); await wait(150);
+    var bL2 = q('#estudo-lista [data-act="estudo-desejo"][data-id="' + itL.id + '"]'), rL2 = q('#estudo-lista [data-rid="' + itL.id + '"]');
+    check('o toque marca: aria-pressed, foco no botão, selo "Desejo" na linha e a lista guardada no aparelho pelo nome',
+      !!bL2 && bL2.getAttribute('aria-pressed') === 'true' && document.activeElement === bL2 && !!rL2 && /Desejo/.test(rL2.querySelector('.tags') ? rL2.querySelector('.tags').textContent : '') &&
+      __t.desejos().length === 1 && __t.desejos()[0].nome === itL.name && (localStorage.getItem('diario-desejos') || '').indexOf(itL.name) >= 0 && !/"id"/.test(localStorage.getItem('diario-desejos')));
+    var bDim = q('#estudo-filtros [data-act="estudo-dim"][data-id="desejo"]');
+    S.estudo.f = { desejo: ['sim'] }; S.estudo.q = ''; S.estudo.ficha = itL.id; __t.render(); await wait(150);
+    check('o filtro "Lista de desejos" existe e mostra só os favoritos', !!bDim && /Lista de desejos/.test(bDim.textContent) && /^1 charuto/.test(q('#estudo-lista .catcount').textContent) && titles()[0] === itL.name);
+    click(q('#estudo-lista [data-act="estudo-desejo"]')); await wait(150);
+    check('o segundo toque tira da lista (e do filtro) e apaga a chave', __t.desejos().length === 0 && !q('#estudo-lista .erow') && localStorage.getItem('diario-desejos') === null);
+    S.estudo.f = {}; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
     S.estudo.f = {}; S.estudo.linha = null; S.estudo.ficha = null; S.estudo.q = ''; __t.render(); await wait(120);
 
     // ---- Adicionar à cesta / Ver no Acervo (sem clicar em Adicionar: grava) ----
@@ -342,6 +336,7 @@
   } catch (e) {
     check('sem exceção no teste: ' + e.message, false);
   } finally {
+    if (__t.desejos && bkDes) __t.desejos(bkDes); if (bkDesLs === null) localStorage.removeItem('diario-desejos'); else localStorage.setItem('diario-desejos', bkDesLs); /* 2.38.0 */
     if (window.__t && __t.cestaModo) __t.cestaModo(modoCesta); /* 2.29.0: volta ao modo da Cesta de antes */
     S.estudo && (S.estudo.dim = null); // fecha a folha antes de restaurar
     S.cigars = bk.c; S.sessions = bk.s; S.tab = bk.tab; S.view = bk.view; S.acvFilter = bk.acv; S.estudo = bk.estudo;
