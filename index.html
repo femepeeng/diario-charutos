@@ -4,60 +4,67 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Diário de Degustação</title>
-<meta name="theme-color" content="#1C110A">
+<meta name="theme-color" content="#15100C">
 <meta name="color-scheme" content="dark light">
-<script>try{var _tm=localStorage.getItem('diario-tema');if(_tm==='light'||_tm==='dark'){document.documentElement.setAttribute('data-theme',_tm);document.querySelector('meta[name="theme-color"]').setAttribute('content',_tm==='light'?'#F3E4CC':'#1C110A');}}catch(e){}</script>
+<script>try{var _tm=localStorage.getItem('diario-tema');if(_tm==='light'||_tm==='dark'){document.documentElement.setAttribute('data-theme',_tm);document.querySelector('meta[name="theme-color"]').setAttribute('content',_tm==='light'?'#E9E1D2':'#15100C');}}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700;9..144,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: uma coluna para celular; cartões para charutos, sessões e posts do clube; cabeçalho fixo com cronômetro durante a sessão. Escuro por padrão (uso ao entardecer e à noite). */
 :root{
-  --bg:#1C110A; --surface:#2A190E; --surface2:#3A2313; --line:#4E3520;
-  --fg:#F4E7D2; --muted:#C9B69C; --faint:#BAA589;
-  --ember:#C9A45C; --ember-ink:#1C110A; --sand:#DDB66B;
+  --bg:#15100C; --surface:#1C1611; --surface2:#251D16; --line:#3A2D22;
+  --fg:#EDE3D1; --muted:#B9AA92; --faint:#A08F78;
+  --ember:#C4A46C; --ember-ink:#15100C; --sand:#C4A46C;
   --ok:#86B97F; --warn:#E3B84F; --bad:#E8735D;
-  --glow:rgba(201,164,92,.26); --glow2:rgba(201,164,92,.10); --ill:#3A2313; --z1:#2A190E; --z2:#3A2313;
-  --veio:rgba(255,228,180,.035); --fio:rgba(201,164,92,.22);
-  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0  0.18 0 0 0 0  0.09 0 0 0 0  0 0 0 0 0.42'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%231C110A'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E");
+  --glow:rgba(196,164,108,.14); --glow2:rgba(196,164,108,.07); --ill:#251D16; --z1:#1C1611; --z2:#251D16;
+  --veio:transparent; --fio:rgba(196,164,108,.30); --hero:#1F160F; --hero2:#2A1E14;
+  --wood-grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.004%200.9%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%201%20%200%200%200%200%200.9%20%200%200%200%200%200.75%20%200%200%200%200.05%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27300%27%20height%3D%27300%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E");
   --mp1:#E2EEFF; --mp2:#9EC5F5; --mp3:#5E95DB; --mp4:#3E6CAD; --mpx:#8A7B6A;
-  --f-display:'Fraunces', Georgia, 'Times New Roman', serif;
+  --f-display:'Cormorant Garamond', Garamond, Georgia, serif;
   --f-body:'IBM Plex Sans', 'Segoe UI', Roboto, system-ui, sans-serif;
   --f-mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   color-scheme:dark;
 }
 @media (prefers-color-scheme: light){ :root:not([data-theme="dark"]){
-  --bg:#F3E4CC; --surface:#FBF3E5; --surface2:#EBD8BC; --line:#D3BB97;
-  --fg:#2B1A10; --muted:#5E4632; --faint:#6E543C;
-  --ember:#7A5418; --ember-ink:#FFF8EC; --sand:#7A5A1C;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,84,24,.18); --glow2:rgba(122,84,24,.07); --ill:#F1E2CC; --z1:#F6EAD6; --z2:#E6D2B4;
-  --veio:rgba(110,70,30,.04); --fio:rgba(122,84,24,.20);
-  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0.50  0.20 0 0 0 0.34  0.10 0 0 0 0.18  0 0 0 0 0.16'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%23F3E4CC'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; } }
+  --bg:#E9E1D2; --surface:#F3EEE4; --surface2:#E2D8C6; --line:#CDBFA6;
+  --fg:#21170F; --muted:#54453A; --faint:#65564A;
+  --ember:#6E5124; --ember-ink:#F6F1E7; --sand:#6E5124;
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,90,40,.12); --glow2:rgba(122,90,40,.06); --ill:#EFE8DB; --z1:#F3EEE4; --z2:#E2D8C6;
+  --veio:transparent; --fio:rgba(122,90,40,.28);
+  --wood-grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.004%200.9%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.35%20%200%200%200%200%200.25%20%200%200%200%200%200.15%20%200%200%200%200.06%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27300%27%20height%3D%27300%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; } }
 :root[data-theme="light"]{
-  --bg:#F3E4CC; --surface:#FBF3E5; --surface2:#EBD8BC; --line:#D3BB97;
-  --fg:#2B1A10; --muted:#5E4632; --faint:#6E543C;
-  --ember:#7A5418; --ember-ink:#FFF8EC; --sand:#7A5A1C;
-  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,84,24,.18); --glow2:rgba(122,84,24,.07); --ill:#F1E2CC; --z1:#F6EAD6; --z2:#E6D2B4;
-  --veio:rgba(110,70,30,.04); --fio:rgba(122,84,24,.20);
-  --wood-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 900' preserveAspectRatio='none'%3E%3Cfilter id='v'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.11' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0.30 0 0 0 0.50  0.20 0 0 0 0.34  0.10 0 0 0 0.18  0 0 0 0 0.16'/%3E%3C/filter%3E%3Crect width='400' height='900' fill='%23F3E4CC'/%3E%3Crect width='400' height='900' filter='url(%23v)'/%3E%3C/svg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; }
+  --bg:#E9E1D2; --surface:#F3EEE4; --surface2:#E2D8C6; --line:#CDBFA6;
+  --fg:#21170F; --muted:#54453A; --faint:#65564A;
+  --ember:#6E5124; --ember-ink:#F6F1E7; --sand:#6E5124;
+  --ok:#3D7A37; --warn:#8A650C; --bad:#B03A27; --glow:rgba(122,90,40,.12); --glow2:rgba(122,90,40,.06); --ill:#EFE8DB; --z1:#F3EEE4; --z2:#E2D8C6;
+  --veio:transparent; --fio:rgba(122,90,40,.28);
+  --wood-grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.004%200.9%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%200.35%20%200%200%200%200%200.25%20%200%200%200%200%200.15%20%200%200%200%200.06%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27300%27%20height%3D%27300%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E"); --mp1:#071A3D; --mp2:#123A7E; --mp3:#2860B6; --mp4:#5B8BCE; --mpx:#857767; color-scheme:light; }
 
 *{box-sizing:border-box}
-/* Madeira (2.32.0): folheado nos cartões e painéis, cedro nos destaques, filete de latão. */
-:root{--veneer:repeating-linear-gradient(91deg,var(--veio) 0 2px,transparent 2px 9px),linear-gradient(170deg,var(--surface2),var(--surface) 70%)}
-.card,.panel{box-shadow:inset 0 1px 0 var(--fio)}
-.cedro,.heroi{background:repeating-linear-gradient(88deg,rgba(0,0,0,.10) 0 3px,transparent 3px 12px),radial-gradient(130% 90% at 100% 0%,rgba(232,190,120,.20),transparent 58%),linear-gradient(135deg,#7A4222,#4E2814)!important; border-color:#8A5A32!important; color:#F4E7D2;
-  --fg:#F4E7D2; --muted:#EAD7BC; --faint:#E0C9A8; --ember:#F0D49A; --ember-ink:#2A1608; --line:#8A5A32; --surface2:#5A3019; --surface:#4A2814; --bg:#2E180C}
-.heroi.ativa{border-color:#F0D49A!important}
+/* Tabacaria (2.36.0): superfícies lisas e foscas, grão finíssimo no fundo, latão só em filetes e no botão principal, cantos pequenos. */
+:root{--veneer:var(--surface)}
+/* O herói e o Continue de onde parou: tampa de caixa de cedro escuro, com filete duplo de latão. Escuro nos dois temas. */
+.cedro,.heroi{background:linear-gradient(180deg,#251A11,#1A120C)!important; border:1px solid rgba(196,164,108,.45)!important; box-shadow:inset 0 0 0 4px #1E150E,inset 0 0 0 5px rgba(196,164,108,.30)!important; color:#EDE3D1;
+  --fg:#EDE3D1; --muted:#C2B39B; --faint:#AE9D85; --ember:#C9A970; --ember-ink:#15100C; --line:#3A2D22; --surface2:#2A1F16; --surface:#211810; --bg:#15100C}
+.heroi.ativa{border-color:#C9A970!important}
+.card,.panel,.gcard,.rg-panel,.empty,.isec,.stat,.heroi,.cedro,#app section{border-radius:6px!important; border-width:1px!important; box-shadow:none}
+.btn,.minitabs button,.crown,.tema,.opt,.isec-h .ico,.hcard,#app .acender,.heroi button,.estudo-btn,.badge2,.badge2 .ic{border-radius:4px!important; border-width:1px!important}
+.gtag{border-radius:3px!important}
+.heroi .acender{box-shadow:none!important}
+h1,h2,h3,.h3,.gtitle,.stat b,.score,.hcard b,.lvl b,.avatar,.rnum b{font-weight:600!important}
+h1.marca{font-size:36px} h2{font-size:26px} .gtitle{font-size:21px} .acont h3{font-size:24px} .hcard b{font-size:21px}
+.eyebrow,.gtag,.resumo .rl,.rcard .meta,.rsel .lbl{font-family:var(--f-body)!important; text-transform:none!important; letter-spacing:.01em!important; font-size:13px!important; font-style:italic}
 h1.marca{font-size:30px; line-height:1.05}
 .toprow{align-items:center}
 .tabs.barra{position:fixed; left:0; right:0; bottom:0; z-index:20; display:flex; gap:2px; overflow:visible; border-radius:0; border:0; border-top:1px solid color-mix(in srgb,var(--ember) 55%,transparent);
   padding:6px max(6px,env(safe-area-inset-left,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(6px,env(safe-area-inset-right,0px));
-  background:repeating-linear-gradient(91deg,var(--veio) 0 2px,transparent 2px 9px),var(--surface); box-shadow:0 -8px 24px rgba(0,0,0,.25)}
-.tabs.barra button{flex:1 1 0; min-width:0; min-height:58px; padding:4px 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; color:var(--muted); border-radius:12px}
+  background:var(--bg); box-shadow:none}
+.tabs.barra button{flex:1 1 0; min-width:0; min-height:58px; padding:4px 2px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:600; color:var(--muted); border-radius:0}
 .tabs.barra button span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.tabs.barra button[aria-selected="true"]{color:var(--ember); background:var(--glow2)}
+.tabs.barra button[aria-selected="true"]{color:var(--ember); background:transparent; box-shadow:inset 0 2px 0 var(--ember)}
 body{padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px))}
 .toast{bottom:calc(84px + env(safe-area-inset-bottom, 0px))!important}
 .hoje{display:flex; flex-direction:column; gap:10px}
@@ -71,11 +78,11 @@ details.pdet>summary h3{margin:0}
 details.pdet>summary::after{content:'+'; font:600 20px/1 var(--f-mono); color:var(--ember)}
 details.pdet[open]>summary::after{content:'–'}
 details.pdet[open]>summary{margin-bottom:10px}
-header.top::after{content:""; height:1px; margin-top:6px; background:linear-gradient(90deg,transparent,var(--ember),transparent); opacity:.55}
+header.top::after{content:""; height:1px; margin-top:6px; background:var(--fio)}
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 html{background:var(--bg)}
-html::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:var(--wood-grain) center/100% 100% no-repeat}
+html::before{content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:var(--wood-grain) 0 0/300px 300px repeat}
 body{margin:0; background:transparent; color:var(--fg); font-family:var(--f-body); font-size:16px; line-height:1.45;
   padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
   padding-top:env(safe-area-inset-top, 0px); padding-bottom:calc(40px + env(safe-area-inset-bottom, 0px))}
@@ -1201,7 +1208,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.35.1', APP_BUILD='11/12/2026';
+var APP_VERSION='2.36.0', APP_BUILD='11/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -3510,7 +3517,7 @@ function temaSalvo(){try{return localStorage.getItem('diario-tema');}catch(e){re
 function temaAtual(){return temaEfetivo(temaSalvo(),!!(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches));}
 /* Troca o tema sem render(): o botão é trocado no lugar e o foco fica nele. */
 function temaTroca(btn){var t=temaAtual()==='dark'?'light':'dark',m=document.querySelector('meta[name="theme-color"]');document.documentElement.setAttribute('data-theme',t);
-  try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#F3E4CC':'#1C110A');
+  try{localStorage.setItem('diario-tema',t);}catch(e){}if(m)m.setAttribute('content',t==='light'?'#E9E1D2':'#15100C');
   var w=document.createElement('div');w.innerHTML=temaBtnHtml(t);var nb=w.firstChild;if(btn&&btn.parentNode){btn.parentNode.replaceChild(nb,btn);nb.focus();}}
 /* Cabeçalho (2.33.0): uma linha, com o nome, o nível (abre o Paladar) e os botões Tema, Clube e Perfil. A linha de estado fica no Perfil. */
 var PERFIL_ICON='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg>';

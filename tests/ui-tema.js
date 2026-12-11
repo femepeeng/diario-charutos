@@ -24,7 +24,7 @@
     var t1 = efetivo();
     check('o toque troca o tema', t1 !== t0 && html.getAttribute('data-theme') === t1);
     check('a escolha fica guardada (diario-tema)', localStorage.getItem('diario-tema') === t1);
-    check('a cor da barra do sistema acompanha', meta() === (t1 === 'light' ? '#F3E4CC' : '#1C110A'));
+    check('a cor da barra do sistema acompanha', meta() === (t1 === 'light' ? '#E9E1D2' : '#15100C'));
     check('o rótulo muda e o foco fica no botão', bt() && bt().getAttribute('aria-label') === (t1 === 'dark' ? 'Usar o tema claro' : 'Usar o tema escuro') && document.activeElement === bt());
     S.tab = 'acervo'; __t.render(); await wait(30);
     check('a escolha vale nas outras abas', efetivo() === t1 && bt() && bt().getAttribute('aria-label') === (t1 === 'dark' ? 'Usar o tema claro' : 'Usar o tema escuro'));
