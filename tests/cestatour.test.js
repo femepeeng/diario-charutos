@@ -139,5 +139,20 @@ t('sommelier: Todas as lojas fica com a melhor loja', () => {
   assert.ok(r.itens.length && r.itens.every(x => x.c.loja === 'L2'), r.itens.map(x => x.c.loja).join());
 });
 
+t('sommelier: motivo de preço só no terço mais caro', () => {
+  const r = P.sommelierSugere([cand('a', 'A', 60), cand('b', 'B', 100), cand('c', 'C', 110), cand('d', 'D', 150)], opt({ forcaMedia: 5 }));
+  const barato = r.itens.find(x => x.c.chave === 'a');
+  assert.ok(barato && !barato.why.some(w => /terço mais caro/.test(w)), barato && barato.why.join());
+});
+t('sommelier: força igual à média não é "um degrau acima"', () => {
+  const r = P.sommelierSugere(base6(), opt({ forcaMedia: 3 }));
+  assert.ok(r.itens[0].why.some(w => /na sua média: força 3\/5/.test(w)) && !r.itens[0].why.some(w => /um degrau acima/.test(w)), r.itens[0].why.join());
+});
+t('sommelier: caros demais juntos dão o mais perto, não "faltam"', () => {
+  const r = P.sommelierSugere([cand('a', 'A', 400), cand('b', 'B', 400), cand('c', 'C', 400)], opt());
+  assert.ok(/o mais perto custa R\$ 1\.200/.test(r.msg), r.msg);
+  assert.ok(/nas lojas/.test(P.sommelierSugere([cand('a', 'A', 400), cand('b', 'B', 400), cand('c', 'C', 400)], opt({ loja: '*' })).msg));
+});
+
 console.log(ok + ' ok, ' + falhas + ' falhas');
 if (falhas) process.exit(1);

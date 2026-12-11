@@ -113,6 +113,7 @@
     click(act('som-usar')); await wait(30);
     var resN = cards().map(function (c) { return c.querySelector('h3').textContent; });
     check('29. "Usar esta sugestão" leva os mesmos charutos à Sugestão e ao pedido', somN.length && resN.join('|') === somN.join('|') && /Sommelier/.test((q('#tour-res h2') || {}).textContent || '') && !!q('#tour-pedido') && q('#tour-pedido').value.length > 20);
+    check('29b. a sugestão do sommelier em uso não tem "Trocar"', !q('#tour-res [data-act="tour-trocar"]'));
     // 21. Filtro guardado que a loja não mostra deixa de valer
     S.tour.op.filtros = { marca: ['Marca Que Nao Existe'] }; __t.render();
     check('21. filtro que a loja não mostra sai das escolhas e do resumo', !Object.keys(S.tour.op.filtros).length && /nenhum ativo/.test(q('#tour-filtros summary').textContent));
