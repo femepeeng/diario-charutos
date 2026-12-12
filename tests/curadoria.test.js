@@ -320,6 +320,8 @@ test('2.19.0: Cohiba Short é 83 mm x ring 26 (não ring 65)', () => {
 // Nas próximas ampliações, gere outra foto ANTES de aplicar e acrescente-a aqui; as fotos antigas continuam valendo (nenhum valor não vazio muda desde a 2.21).
 const FOTO = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'catalogo-2.21.json'), 'utf8'));
 const FOTO23 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'catalogo-2.23.json'), 'utf8'));
+// 2.39.0: as divergências decididas pela regra do Felipe (mais informação; empate, sorteio) são as únicas trocas permitidas: {id: [campo, de, para]}.
+const DECIDIDAS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'divergencias-2.39.json'), 'utf8'));
 function confereNaoMudou(foto, total, rotulo) {
   need('CAT_FV');
   const it = {}; X.catalogItems().forEach(i => { it[i.id] = i; });
@@ -334,6 +336,8 @@ function confereNaoMudou(foto, total, rotulo) {
     [['país', pais, i.country || ''], ['bitola', bit, i.bitola || ''], ['força', forca, i.strength == null ? null : i.strength], ['capa', capa, i.wrapper || ''], ['força de varejo', fv, fvAgora]]
       .forEach(([campo, antes, agora]) => {
         const vazio = antes === '' || antes === null || antes === '0';
+        const dec = DECIDIDAS[id];
+        if (dec && dec[0] === campo && dec[1] === antes && dec[2] === agora) return;
         if (!vazio && antes !== agora) erros.push(id + ' ' + campo + ': ' + JSON.stringify(antes) + ' -> ' + JSON.stringify(agora));
       });
   });
@@ -346,6 +350,17 @@ test('2.24.0: nenhum item da foto da 2.23 perdeu ou trocou país, bitola, força
   confereNaoMudou(FOTO23, 1395, 'foto 2.23');
 });
 // A revisão final da 2.24.0 tirou 3 dos 45 itens do plano (sem confirmação em fonte pública ou fora do escopo): ficaram 42, 21 deles nas linhas novas.
+test('2.39.0: as divergências decididas estão aplicadas, e só nas bitolas listadas', () => {
+  const it = {}; X.catalogItems().forEach(i => { it[i.id] = i; });
+  const ids = Object.keys(DECIDIDAS);
+  assert.strictEqual(ids.length, 11, 'decididas: ' + ids.length);
+  ids.forEach(id => {
+    const [campo, , para] = DECIDIDAS[id];
+    assert.strictEqual(campo, 'bitola', id);
+    assert.ok(it[id], id + ' existe');
+    assert.strictEqual(it[id].bitola, para, id + ' bitola');
+  });
+});
 test('2.24.0: tamanho do catálogo: 42 charutos novos no fim, 6 linhas novas no fim, ids de antes intactos', () => {
   const it = X.catalogItems(), lines = Object.keys(X.CAT_LINES), antigos = Object.keys(FOTO23);
   assert.strictEqual(it.length, 1395 + 42, 'total: ' + it.length);
