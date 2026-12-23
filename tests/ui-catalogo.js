@@ -302,6 +302,24 @@
     var rA = await abreFicha(iNovo), btA = rA && rA.querySelector('[data-act="catcesta"]');
     check('"Adicionar à cesta" aparece, e "Ver no Acervo" no lugar quando o charuto já está lá; sem clicar em Adicionar, porque grava',
       !!btA && btA.getAttribute('data-id') === iNovo.id && btA.getBoundingClientRect().height >= 44 && !rA.querySelector('[data-act="estudo-acervo"]'));
+    var bAd = rA && rA.querySelector('.efa .btn');
+    check('"Adicionar" é o botão principal da ficha (44 px)', !!bAd && bAd.getAttribute('data-act') === 'add-abrir' && bAd.classList.contains('primary') && rA.querySelectorAll('.efa .primary').length === 1 && bAd.getBoundingClientRect().height >= 44);
+    var semMais = !!act('estudo-voltar') && !q('.mais'), deEra = S.estudo.de; S.estudo.de = { barra: true }; __t.render(); await wait(120);
+    check('o "+" aparece no Catálogo aberto pela barra, e não no que tem Voltar', semMais && !!q('.mais') && !act('estudo-voltar'));
+    S.estudo.de = deEra; __t.render(); await wait(120);
+    click(act('add-abrir', iNovo.id)); await wait(150);
+    var esA = q('#inicio-lista [aria-pressed="true"]');
+    check('"Adicionar" abre a folha com o charuto da ficha já escolhido, sem gravar', !!esA && esA.querySelector('b').textContent === iNovo.name && !!q('#inicio-destinos [data-act="add-fumar"]') && !S.cigars.some(function (c) { return c.name === iNovo.name; }));
+    click(q('[data-act="add-desejo"]')); await wait(150);
+    check('"Lista de desejos" na folha marca o charuto na ficha e devolve o foco a "Adicionar"', __t.desejos().length === 1 && __t.desejos()[0].nome === iNovo.name && !q('#inicio-folha .ifsheet') &&
+      (q('#estudo-lista [data-act="estudo-desejo"][data-id="' + iNovo.id + '"]') || { getAttribute: function () {} }).getAttribute('aria-pressed') === 'true' && (document.activeElement.getAttribute('data-act') === 'add-abrir'));
+    click(act('add-abrir', iNovo.id)); await wait(150);
+    var tirar = q('[data-act="add-desejo"]').textContent; click(q('[data-act="add-desejo"]')); await wait(150);
+    check('charuto que já está nos desejos: a folha oferece "Tirar dos desejos" e tira', tirar === 'Tirar dos desejos' && __t.desejos().length === 0);
+    var desejoNovo = async function () { click(act('add-abrir', iNovo.id)); await wait(120); var b = q('#inicio-busca'); b.value = 'Java Express'; b.dispatchEvent(new Event('input', { bubbles: true })); await wait(60);
+      click(q('#inicio-lista [data-t="novo"]')); await wait(60); var t = q('[data-act="add-desejo"]').textContent; click(q('[data-act="add-desejo"]')); await wait(120); return t + ':' + __t.desejos().map(function (d) { return d.nome; }).join(); };
+    var dn1 = await desejoNovo(), dn2 = await desejoNovo();
+    check('nome fora do catálogo entra na Lista de desejos e dá para tirar', dn1 === 'Lista de desejos:Java Express' && dn2 === 'Tirar dos desejos:');
     var rP = await abreFicha(provado), btV = rP && rP.querySelector('[data-act="estudo-acervo"]');
     check('charuto já no Acervo: "Ver no Acervo" no lugar de "Adicionar à cesta"', !!btV && !rP.querySelector('[data-act="catcesta"]') && btV.getBoundingClientRect().height >= 44);
     click(btV); await wait(150);

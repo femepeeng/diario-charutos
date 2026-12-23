@@ -24,7 +24,7 @@ function fonte(nome) {
 }
 /* Função que ainda não existe vira um comentário: o teste dela falha sozinho, sem derrubar o arquivo. */
 const APP = ['put', 'saveErr', 'pedById', 'pedGuardar', 'wipeLocalForAccount', 'clone', 'cigarById', 'upsertState', 'sortAll', 'uid',
-  'enviadosHtml', 'flush', 'finishSaved', 'newSession', 'iniciarSessao', 'openSession', 'topNotes',
+  'enviadosHtml', 'flush', 'finishSaved', 'newSession', 'iniciarSessao', 'cflags', 'statusFrom', 'charutoNovo', 'charutoDaEscolha', 'comecarEscolha', 'jaTenho', 'openSession', 'topNotes',
   'nz', 'stamp', 'sessionRow', 'rowToSession', 'subirSessoes', 'missingSql', 'carregarVivos', 'carregarRecebidos'].map(n => { try { return fonte(n); } catch (e) { return '/* ' + n + ' ausente */'; } }).join('\n');
 const DUBLES = `
 var T = { toasts: [], renders: 0, persisted: 0, loads: 0, writes: [], lsMap: {} };
@@ -45,7 +45,7 @@ function ls(k, v) { if (v === undefined) return k in T.lsMap ? T.lsMap[k] : null
 function putRec(col, o) { T.writes.push(o); return OPT.putRec(o); }
 function clearStore() { return Promise.resolve(); }
 function loadAll() { T.loads++; return OPT.loadAll ? OPT.loadAll() : Promise.resolve(); }
-var draft = null, saveTimer = null, sessionSaver = function (d) { return put('sessions', d); };
+var draft = null, saveTimer = null, sessionSaver = function (d) { return put('sessions', d); }, cigarSaver = function (c) { return put('cigars', c); };
 function clearTimeout() {}
 T.anuncios = []; T.entradas = [];
 function enterSession(s) { T.entradas.push(s); }
@@ -441,6 +441,59 @@ test('carregarRecebidos: busca o uid da sessão ao vivo uma vez e traz brindes e
   sb.draft.live = false; let chamou = 0; sb.clubApi.reacoes = () => { chamou++; return Promise.resolve({ data: [], error: null }); };
   await sb.carregarRecebidos();
   assert.strictEqual(chamou, 0, 'consultou com a sessão fora de Fumando agora');
+});
+
+// ---- 2.40.0: adicionar e acender ----
+const charutos = sb => sb.T.writes.filter(w => !w.thirds);
+test('comecarEscolha com item do Catálogo cria o charuto no Arquivo e liga a sessão a ele', async () => {
+  const sb = app(() => Promise.resolve()), it = sb.catalogItems().filter(x => x.strength && x.wrapper && x.bitola && x.country)[0];
+  const s = sb.comecarEscolha({ t: 'cat', id: it.id }, { moment: 'Fim de noite', cut: 'Reto' }); await flush();
+  const c = plain(sb.state.cigars[0]);
+  assert.strictEqual(sb.state.cigars.length, 1);
+  assert.deepStrictEqual([c.name, c.origin, c.vitola, c.strength, c.wrapper, c.status], [it.name, it.country, it.bitola, it.strength, it.wrapper, 'historico']);
+  assert.deepStrictEqual([s.cigarId, s.cigarName, s.moment, s.cut], [c.id, it.name, 'Fim de noite', 'Reto']);
+});
+test('comecarEscolha: a força de varejo não entra no charuto', async () => {
+  const sb = app(() => Promise.resolve()), it = sb.catalogItems().filter(x => !x.strength && x.forcaVarejo)[0];
+  sb.comecarEscolha({ t: 'cat', id: it.id }, {});
+  assert.strictEqual(sb.state.cigars[0].strength, 0);
+});
+test('comecarEscolha com nome novo cria só com o nome; com nome que já existe, usa o existente', async () => {
+  const sb = app(() => Promise.resolve());
+  const s = sb.comecarEscolha({ t: 'novo', id: 'Java Express' }, {}); await flush();
+  const c = plain(sb.state.cigars[0]);
+  assert.deepStrictEqual([c.name, c.origin, c.vitola, c.strength, c.wrapper, c.status], ['Java Express', '', '', 0, '', 'historico']);
+  assert.strictEqual(s.cigarId, c.id);
+  const sb2 = app(() => Promise.resolve()); sb2.state.cigars = [{ id: 'k1', name: 'Cohiba Siglo II', status: 'cesta' }];
+  const s2 = sb2.comecarEscolha({ t: 'novo', id: 'COHIBA  siglo ii' }, {}); await flush();
+  assert.deepStrictEqual([s2.cigarId, s2.cigarName, sb2.state.cigars.length, charutos(sb2).length], ['k1', 'Cohiba Siglo II', 1, 0]);
+});
+test('comecarEscolha com sessão aberta avisa e não cria charuto', async () => {
+  const sb = app(() => Promise.resolve()); sb.state.sessions = [{ id: 'x', status: 'aberta', cigarName: 'Aberta' }];
+  assert.strictEqual(sb.comecarEscolha({ t: 'novo', id: 'Java Express' }, {}), null);
+  assert.deepStrictEqual([sb.state.cigars.length, sb.T.writes.length], [0, 0]);
+  assert.strictEqual(sb.T.toasts[0], 'Termine ou retome a sessão em andamento primeiro.');
+});
+test('comecarEscolha: charuto que sumiu, item inexistente ou escolha vazia não começam', async () => {
+  const sb = app(() => Promise.resolve());
+  [{ t: 'acervo', id: 'nao' }, { t: 'cat', id: 'nao' }, { t: 'novo', id: '  ' }, null].forEach(e => assert.strictEqual(sb.comecarEscolha(e, {}), null, JSON.stringify(e)));
+  assert.strictEqual(sb.T.writes.length, 0);
+});
+test('jaTenho: novo entra no Estoque; o da Cesta ganha Estoque; o do Estoque não regrava', async () => {
+  const sb = app(() => Promise.resolve());
+  sb.state.cigars = [{ id: 'k1', name: 'Cohiba Siglo II', status: 'cesta' }, { id: 'k2', name: 'Oliva', status: 'estoque' }];
+  await sb.jaTenho({ t: 'novo', id: 'Java Express' });
+  assert.strictEqual(sb.state.cigars.filter(c => c.name === 'Java Express')[0].status, 'estoque');
+  await sb.jaTenho({ t: 'acervo', id: 'k1' });
+  assert.strictEqual(sb.cigarById('k1').status, 'cesta,estoque');
+  const n = sb.T.writes.length; await sb.jaTenho({ t: 'acervo', id: 'k2' });
+  assert.strictEqual(sb.T.writes.length, n);
+  assert.strictEqual(sb.T.toasts[0], 'No seu estoque: Java Express');
+});
+test('jaTenho com gravação que falha não diz que guardou', async () => {
+  const sb = app(() => Promise.reject(new Error('cheio')));
+  await sb.jaTenho({ t: 'novo', id: 'Java Express' }); await flush();
+  assert.ok(sb.T.toasts.length >= 1 && !sb.T.toasts.some(t => /No seu estoque/.test(t)), JSON.stringify(sb.T.toasts));
 });
 
 (async () => {

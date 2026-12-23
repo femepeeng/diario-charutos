@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioCharutos', 'abaInicial', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe', 'hojeCartoes'];
+const NOMES = ['inicioMeta', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe', 'hojeCartoes'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -27,18 +27,10 @@ const D = { id: 'd', name: 'Davidoff', status: '', order: 4 };
 const AGORA = new Date(2026, 10, 28, 12, 0).getTime();
 const dia = n => new Date(2026, 10, 28 - n, 12, 0).toISOString();
 
-test('inicioCharutos: estoque, acervo, busca sem acento e ordem', () => {
-  assert.strictEqual(typeof X.inicioCharutos, 'function', 'inicioCharutos fora do bloco @pure:inicio');
-  assert.deepStrictEqual(plain(X.inicioCharutos([D, C, B, A], 'estoque', '')).map(c => c.id), ['a', 'c']);
-  assert.deepStrictEqual(plain(X.inicioCharutos([D, C, B, A], 'acervo', '')).map(c => c.id), ['b', 'a', 'c', 'd']);
-  assert.deepStrictEqual(plain(X.inicioCharutos([D, C, B, A], 'acervo', 'partagas')).map(c => c.id), ['a']);
-  assert.strictEqual(X.inicioCharutos([A], 'acervo', '')[0].meta, 'Cuba · força 4/5 · 124 x 50');
-  assert.strictEqual(X.inicioCharutos([B], 'acervo', '')[0].meta, 'força 4/5 · 124 x 50');
-});
-test('abaInicial: estoque, acervo ou avulso', () => {
-  assert.strictEqual(X.abaInicial([B, A]), 'estoque');
-  assert.strictEqual(X.abaInicial([B, D]), 'acervo');
-  assert.strictEqual(X.abaInicial([]), 'avulso');
+test('inicioMeta: origem, força e bitola, só o que existe', () => {
+  assert.strictEqual(X.inicioMeta(A), 'Cuba · força 4/5 · 124 x 50');
+  assert.strictEqual(X.inicioMeta(B), 'força 4/5 · 124 x 50');
+  assert.strictEqual(X.inicioMeta({}), '');
 });
 test('nivelProgresso: barra, faltam N e nível máximo', () => {
   const p = plain(X.nivelProgresso({ xp: 28, name: 'Iniciante', floor: 0, next: [40, 'Apreciador'] }));

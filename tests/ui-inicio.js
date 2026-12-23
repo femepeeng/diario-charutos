@@ -1,7 +1,7 @@
 /* Verificações de interface da nova Início (2.13.0), rodadas no navegador com o app aberto.
    Uso no console (ou javascript_tool): eval(await (await fetch('/tests/ui-inicio.js?' + Date.now())).text())
    Devolve {ok, falhas, resultados}. Não grava nada: troca charutos e sessões só na memória (syncedAt = updatedAt)
-   e o gravador da sessão por um falso (__t.setSessionSaver). Tira o login do clube só na memória (cloud.user) e,
+   e os gravadores da sessão e do charuto por falsos (__t.setSessionSaver, __t.setCigarSaver). Tira o login do clube só na memória (cloud.user) e,
    nas verificações do Clube, usa um cliente Supabase falso e um clubApi falso, sem rede. No fim, restaura tudo. */
 (async function () {
   var R = [], wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
@@ -47,7 +47,7 @@
       sessaoUid: function () { rec('sessaoUid'); return ok(opt.uid ? { uid: opt.uid } : null); } };
   }
 
-  var S = __t.state, C = __t.cloud, up = Date.now(), nGrav = 0, gravAntes = null, apiAntes = null, visDef = false, onDef = false;
+  var S = __t.state, C = __t.cloud, up = Date.now(), nGrav = 0, gravAntes = null, cigAntes = null, novos = [], apiAntes = null, visDef = false, onDef = false;
   var lsPerfil = localStorage.getItem('clube-profile');
   var bk = { c: S.cigars, s: S.sessions, tab: S.tab, view: S.view, step: S.step, missao: S.proximaMissao, sec: S.contaSec, visto: S.msgVisto, acv: S.acvFilter, regua: S.regua };
   var bkC = { sb: C.sb, user: C.user, profile: C.profile, checked: C.profileChecked, me: C.me, missing: C.clubMissing, feed: C.feed, likes: C.likes,
@@ -80,26 +80,44 @@
   try {
     C.user = null;  // sem login de verdade durante o teste: nenhum toque ou desenho chama o clube
     gravAntes = __t.setSessionSaver(function () { nGrav++; return Promise.resolve(true); });
+    cigAntes = __t.setCigarSaver(function (c) { novos.push(c); S.cigars = S.cigars.filter(function (x) { return x.id !== c.id; }).concat([c]); return Promise.resolve(true); });
     S.cigars = CIG.slice(); S.sessions = []; S.tab = 'inicio'; S.view = 'home'; __t.render(); await wait(120);
 
     // ---- Folha "Iniciar sessão" (Task 2) ----
     var abrir = q('[data-act="inicio-abrir"]');
     click(abrir); await wait(80);
-    check('Iniciar sessão abre a folha com o foco na primeira aba',
-      !!folha() && folha().getAttribute('aria-modal') === 'true' && !!document.activeElement && document.activeElement.getAttribute('data-act') === 'inicio-aba');
+    check('Iniciar sessão abre a folha com o foco no título (o teclado não abre sozinho)',
+      !!folha() && folha().getAttribute('aria-modal') === 'true' && document.activeElement === q('#if-t') && !!q('#inicio-busca') && !q('[data-act="inicio-aba"]'));
     var appEl = document.getElementById('app'), atras = q('#app button');
     if (atras) atras.focus();
     check('com a folha aberta, a tela de trás fica inerte (sem foco nem leitor de tela)', !!appEl && appEl.inert === true && !!atras && document.activeElement !== atras);
     check('os avisos rápidos aparecem por cima da folha', +getComputedStyle(q('#toast')).zIndex > +getComputedStyle(q('#inicio-folha .ifsheet')).zIndex);
-    check('a aba Estoque lista só o estoque, na ordem do Acervo', linhas().join(',') === 'ui-a,ui-c');
+    check('com a busca vazia, a lista traz só o estoque, na ordem do Acervo', linhas().join(',') === 'ui-a,ui-c');
     check('Começar fica desativado até escolher', !!q('[data-act="inicio-comecar"]') && q('[data-act="inicio-comecar"]').disabled);
-    click(q('[data-act="inicio-aba"][data-v="acervo"]')); await wait(60);
     var bu = q('#inicio-busca'); if (bu) bu.focus();
     digitar(bu, 'partagas'); await wait(60);
-    check('a busca do Acervo ignora acento', linhas().join(',') === 'ui-a' && document.activeElement === q('#inicio-busca'));
-    click(q('[data-act="inicio-aba"][data-v="avulso"]')); await wait(60);
-    digitar(q('#inicio-avulso'), 'Robusto da casa'); await wait(60);
-    check('o avulso libera Começar com o nome', !!q('[data-act="inicio-comecar"]') && !q('[data-act="inicio-comecar"]').disabled);
+    var grupos = qa('#inicio-lista .ifgrupo').map(function (g) { return g.getAttribute('aria-label'); });
+    check('a busca ignora acento, mantém o foco e traz o estoque antes do catálogo (até 6, com o total)',
+      linhas()[0] === 'ui-a' && document.activeElement === bu && grupos.join('|') === 'No seu estoque|No catálogo' &&
+      qa('#inicio-lista [data-t="cat"]').length === 6 && /Mostrando 6 de \d+\. Escreva mais do nome\./.test(txt(q('#inicio-lista'))));
+    digitar(bu, 'bolivar royal'); await wait(60);
+    check('charuto do Acervo fora do estoque aparece em "No seu acervo", sem se repetir no catálogo',
+      qa('#inicio-lista [data-t="acervo"]').length === 1 && linhas()[0] === 'ui-b' && !qa('#inicio-lista [data-t="cat"] b').some(function (b) { return txt(b) === 'Bolívar Royal Corona'; }));
+    digitar(bu, 'x<b>"&\' y'); await wait(60);
+    var nvE = q('#inicio-lista [data-t="novo"]');
+    check('nome com sinais aparece como texto, não como código', !!nvE && !nvE.querySelector('b b') && txt(nvE.querySelector('b')) === '+ Adicionar “x<b>"&\' y”' && nvE.getAttribute('data-id') === 'x<b>"&\' y');
+    digitar(bu, 'Robusto da'); await wait(60);
+    click(q('#inicio-lista [data-t="novo"]')); await wait(60);
+    digitar(q('#inicio-busca'), 'Robusto da casa'); await wait(60);
+    var nvO = q('#inicio-lista [data-t="novo"]');
+    check('o nome fora do catálogo libera Começar, e a escolha acompanha o texto', !!nvO && nvO.getAttribute('aria-pressed') === 'true' && S.inicioEscolha.id === 'Robusto da casa' && !q('[data-act="inicio-comecar"]').disabled);
+    digitar(q('#inicio-busca'), '   '); await wait(60);
+    check('apagar o texto desfaz a escolha do nome novo', q('[data-act="inicio-comecar"]').disabled && linhas().join(',') === 'ui-a,ui-c');
+    click(q('[data-act="inicio-escolher"][data-id="ui-c"]')); await wait(60);
+    digitar(q('#inicio-busca'), 'partagas'); await wait(60);
+    check('o escolhido que saiu dos resultados continua marcado no topo',
+      txt(q('#inicio-lista .ifgrupo .iflbl')) === 'Escolhido' && linhas()[0] === 'ui-c' && q('#inicio-lista [data-id="ui-c"]').getAttribute('aria-pressed') === 'true' && !q('[data-act="inicio-comecar"]').disabled);
+    check('abrir, buscar e escolher não gravam nada', novos.length === 0 && nGrav === 0);
     check('alvos de 44 px na folha e 56 px em Começar',
       qa('#inicio-folha button').filter(function (b) { return b.offsetParent; }).every(function (b) { return alto(b); }) && alto(q('[data-act="inicio-comecar"]'), 56));
     tecla(document.activeElement, 'Escape'); await wait(60);
@@ -140,10 +158,13 @@
     click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
     check('trocar para outro charuto volta à sugestão pela bitola (Diagonal)', marcado() === 'Diagonal' && dica());
     click(q('#inicio-folha [data-act="inicio-corte"][data-v="Em V"]')); await wait(60);
-    click(q('[data-act="inicio-aba"][data-v="avulso"]')); await wait(60);
-    digitar(q('#inicio-avulso'), 'Robusto da casa'); await wait(40);
-    check('o Avulso vem sem marcação', marcado() === '' && !dica());
-    click(q('[data-act="inicio-aba"][data-v="estoque"]')); await wait(60);
+    digitar(q('#inicio-busca'), 'Robusto da casa'); await wait(40);
+    click(q('#inicio-lista [data-t="novo"]')); await wait(60);
+    check('o nome digitado vem sem corte marcado', marcado() === '' && !dica());
+    digitar(q('#inicio-busca'), 'piramides'); await wait(60);
+    var itF = qa('#inicio-lista [data-t="cat"]')[0]; click(itF); await wait(60);
+    check('charuto do catálogo também traz o corte sugerido', !!itF && marcado() === 'Diagonal' && dica());
+    digitar(q('#inicio-busca'), ''); await wait(60);
     click(q('[data-act="inicio-escolher"][data-id="ui-fig"]')); await wait(60);
     click(q('#inicio-folha [data-act="inicio-corte"][data-v="Furador"]')); await wait(60);
     nGrav = 0; click(q('[data-act="inicio-comecar"]')); await wait(150);
@@ -160,15 +181,54 @@
     // Com sessão aberta o herói não tem "Iniciar sessão": o caso real é a sessão aberta chegar (de outro aparelho,
     // pela sincronização) com a folha já aberta.
     click(q('[data-act="inicio-abrir"]')); await wait(80);
-    click(q('[data-act="inicio-aba"][data-v="avulso"]')); await wait(40);
-    digitar(q('#inicio-avulso'), 'Outro'); await wait(40);
+    digitar(q('#inicio-busca'), 'Outro da casa'); await wait(40);
+    click(q('#inicio-lista [data-t="novo"]')); await wait(40);
     S.sessions = [{ id: 'ui-aberta', cigarName: 'Sessão aberta', status: 'aberta', visibility: 'private', createdAt: new Date().toISOString(), thirds: [], timer: { acc: 0, running: false }, updatedAt: up, syncedAt: up }];
     __t.render(); await wait(60);
-    var nAntes = nGrav;
+    var nAntes = nGrav, cAntes = novos.length;
     click(q('[data-act="inicio-comecar"]')); await wait(120);
-    check('com sessão aberta, Começar avisa e não troca a sessão',
-      S.view === 'home' && nGrav === nAntes && /Termine ou retome a sessão em andamento primeiro/.test((q('#toast') || {}).textContent || ''));
+    check('com sessão aberta, Começar avisa, não troca a sessão e não cria charuto',
+      S.view === 'home' && nGrav === nAntes && novos.length === cAntes && /Termine ou retome a sessão em andamento primeiro/.test((q('#toast') || {}).textContent || ''));
     if (folha()) tecla(document, 'Escape');
+
+    // ---- "+" e Adicionar charuto (2.40.0) ----
+    S.cigars = CIG.slice(); S.sessions = []; novos = [];
+    var onde = [];
+    ['inicio', 'historico', 'acervo', 'paladar', 'cesta', 'aprender', 'conta', 'clube'].forEach(function (t) { S.tab = t; S.view = 'home'; __t.render(); if (q('.mais')) onde.push(t); });
+    check('o "+" aparece em Hoje, nas partes do Diário e na Cesta, e não em Aprender, Perfil e Clube', onde.join(',') === 'inicio,historico,acervo,paladar,cesta');
+    S.tab = 'inicio'; __t.render(); await wait(60);
+    var ma = q('.mais'), rm = ma.getBoundingClientRect();
+    check('o "+" tem 56 px, nome acessível e fica acima da barra', rm.width >= 56 && rm.height >= 56 && ma.getAttribute('aria-label') === 'Adicionar charuto' && rm.bottom <= q('nav.barra').getBoundingClientRect().top && rm.right <= innerWidth);
+    S.tab = 'acervo'; __t.render(); await wait(60); scrollTo(0, document.documentElement.scrollHeight); await wait(60);
+    var ubs = qa('#app button, #app input, #app label, #app .appfoot').filter(function (b) { return b.offsetParent && !b.closest('nav.barra') && !b.classList.contains('mais'); }), rm2 = q('.mais').getBoundingClientRect();
+    check('no fim da página, o "+" não cobre nada', ubs.length > 0 && ubs.every(function (b) { var r = b.getBoundingClientRect(); return r.bottom <= rm2.top || r.top >= rm2.bottom || r.right <= rm2.left; }));
+    scrollTo(0, 0);
+    click(q('.mais')); await wait(80);
+    check('o "+" abre Adicionar charuto com o cursor na busca, sem destinos antes da escolha', txt(q('#if-t')) === 'Adicionar charuto' && document.activeElement === q('#inicio-busca') && !q('#inicio-destinos button') && !q('[data-act="inicio-comecar"]'));
+    digitar(q('#inicio-busca'), 'Java Express'); await wait(60);
+    click(q('#inicio-lista [data-t="novo"]')); await wait(60);
+    check('com a escolha aparecem Fumar agora, Já tenho e Lista de desejos, com 44 px ou mais',
+      qa('#inicio-destinos button').map(txt).join('|') === 'Fumar agora|Já tenho|Lista de desejos' && qa('#inicio-destinos button').every(function (b) { return alto(b) && !b.disabled; }));
+    click(q('[data-act="add-tenho"]')); await wait(100);
+    check('Já tenho guarda no estoque, avisa, fecha a folha e devolve o foco ao "+"',
+      novos.length === 1 && novos[0].name === 'Java Express' && novos[0].status === 'estoque' && !folha() && S.tab === 'acervo' && document.activeElement === q('.mais') && /No seu estoque: Java Express/.test(txt(q('#toast'))));
+    click(q('.mais')); await wait(60);
+    click(q('[data-act="inicio-escolher"][data-id="ui-a"]')); await wait(60);
+    check('charuto que já está no estoque: o botão diz isso e fica desativado', q('[data-act="add-tenho"]').disabled && txt(q('[data-act="add-tenho"]')) === 'Já está no estoque');
+    digitar(q('#inicio-busca'), 'Java Dois'); await wait(60);
+    click(q('#inicio-lista [data-t="novo"]')); await wait(60);
+    click(q('[data-act="add-fumar"]')); await wait(80);
+    check('Fumar agora leva a Iniciar sessão com o charuto já escolhido, sem gravar', txt(q('#if-t')) === 'Iniciar sessão' && !q('[data-act="inicio-comecar"]').disabled && novos.length === 1);
+    click(q('[data-act="inicio-comecar"]')); await wait(150);
+    var dJ = __t.sessao();
+    check('Começar cria o charuto no Arquivo e liga a sessão a ele', novos.length === 2 && novos[1].name === 'Java Dois' && novos[1].status === 'historico' && !!dJ && dJ.cigarId === novos[1].id && dJ.cigarName === 'Java Dois');
+    __t.sessao(null); S.cigars = CIG.slice(); S.tab = 'inicio'; S.view = 'home';
+    S.sessions = [{ id: 'ui-aberta2', cigarName: 'Sessão aberta', status: 'aberta', visibility: 'private', createdAt: new Date().toISOString(), thirds: [], timer: { acc: 0, running: false }, updatedAt: up, syncedAt: up }];
+    __t.render(); await wait(60);
+    click(q('.mais')); await wait(60); click(q('[data-act="inicio-escolher"][data-id="ui-a"]')); await wait(60);
+    check('com sessão aberta, Fumar agora fica desativado e diz por quê', q('[data-act="add-fumar"]').disabled && /Termine a sessão em andamento para fumar outro\./.test(txt(q('#inicio-destinos'))));
+    tecla(document.activeElement, 'Escape'); await wait(60);
+    check('Esc fecha e devolve o foco ao "+"', !folha() && document.activeElement === q('.mais'));
 
     // ---- Folha com lista longa (revisão final): escolher não pula a rolagem, e Começar sessão fica à vista ----
     var MUITOS = [];
@@ -208,12 +268,10 @@
     S.tab = 'inicio'; __t.render(); await wait(60);
     S.cigars = CIG.slice(); __t.render(); await wait(60);
     click(q('.heroi .sug')); await wait(80);
-    var esc1 = q('[data-act="inicio-escolher"][data-id="ui-a"]'), abaE = q('[data-act="inicio-aba"][data-v="estoque"]');
+    var esc1 = q('[data-act="inicio-escolher"][data-id="ui-a"]');
     check('tocar na sugestão abre a folha com o charuto escolhido',
-      !!folha() && !!esc1 && esc1.getAttribute('aria-pressed') === 'true' && !!abaE && abaE.getAttribute('aria-pressed') === 'true' &&
+      !!folha() && !!esc1 && esc1.getAttribute('aria-pressed') === 'true' &&
       !!q('[data-act="inicio-comecar"]') && !q('[data-act="inicio-comecar"]').disabled);
-    click(q('[data-act="inicio-aba"][data-v="estoque"]')); await wait(40);
-    check('tocar de novo na aba ativa mantém o charuto escolhido', (q('[data-act="inicio-escolher"][data-id="ui-a"]') || { getAttribute: function () { return ''; } }).getAttribute('aria-pressed') === 'true');
     tecla(document.activeElement, 'Escape'); await wait(60);
     check('fechar a folha aberta pela sugestão devolve o foco à sugestão', !folha() && document.activeElement === q('.heroi .sug'));
 
@@ -259,9 +317,11 @@
     var vazioOk = !!bv && /Seu diário está vazio\. Adicione o primeiro charuto ou importe um backup\./.test(txt(bv)) &&
       !!bv.querySelector('[data-act="novo-charuto"]') && !!bv.querySelector('#import-file') && qa('.gwelcome').length === 1;
     click(q('.heroi .acender')); await wait(80);
-    var abaAv = q('[data-act="inicio-aba"][data-v="avulso"]');
-    check('diário vazio: a linha de boas-vindas fica dentro do herói e a folha abre no Avulso',
-      vazioOk && !!abaAv && abaAv.getAttribute('aria-pressed') === 'true' && !!q('#inicio-avulso'));
+    var vaziaDica = txt(q('#inicio-lista')) === 'Escreva o nome que está na anilha.' && q('[data-act="inicio-comecar"]').disabled;
+    tecla(document.activeElement, 'Escape'); await wait(60);
+    click(q('.gwelcome [data-act="novo-charuto"]')); await wait(80);
+    check('diário vazio: boas-vindas dentro do herói, a busca diz o que escrever e "Adicionar primeiro charuto" abre o "+"',
+      vazioOk && vaziaDica && txt(q('#if-t')) === 'Adicionar charuto' && document.activeElement === q('#inicio-busca'));
     tecla(document.activeElement, 'Escape'); await wait(60);
 
     // ---- Seu diário ----
@@ -643,6 +703,7 @@
     if (folha()) tecla(document, 'Escape');
     if (__t.sessao && __t.sessao()) __t.sessao(null);
     if (gravAntes && __t.setSessionSaver) __t.setSessionSaver(gravAntes);
+    if (cigAntes) __t.setCigarSaver(cigAntes);
     if (apiAntes && __t.setClubApi) __t.setClubApi(apiAntes);
     C.sb = bkC.sb; C.user = bkC.user; C.profile = bkC.profile; C.profileChecked = bkC.checked; C.me = bkC.me; C.clubMissing = bkC.missing;
     C.feed = bkC.feed; C.likes = bkC.likes; C.comments = bkC.comments; C.feedAt = bkC.feedAt; C.membros = bkC.membros; C.configured = bkC.configured;

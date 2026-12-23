@@ -512,9 +512,20 @@ legend{font-weight:600; font-size:15px; padding:0; margin-bottom:10px}
 .ifin .grab{width:40px; height:5px; border-radius:999px; background:var(--line); margin:0 auto 2px}
 .ifhead{display:flex; align-items:center; justify-content:space-between; gap:10px}
 .ifx{width:44px; height:44px; border-radius:12px; border:1.5px solid var(--line); background:transparent; display:inline-flex; align-items:center; justify-content:center}
-.ifseg{display:flex; gap:4px; padding:3px; border-radius:12px; background:var(--bg); border:1px solid var(--line)}
-.ifseg button{flex:1 1 0; min-height:44px; border:0; border-radius:9px; background:transparent; color:var(--muted); font-weight:600; font-size:14px}
-.ifseg button[aria-pressed="true"]{background:var(--surface2); color:var(--fg)}
+.ifhead h2:focus{outline:none}
+/* Folha com busca: altura cheia, para o campo não pular enquanto os resultados mudam nem ficar atrás do teclado. */
+.ifsheet.busca{min-height:90vh; display:flex; flex-direction:column}
+.ifsheet.busca .ifin{flex:1 0 auto; width:100%}
+.ifsheet.busca .ifacao{margin-top:auto}
+.ifacao:empty{display:none}
+.ifgrupo{display:flex; flex-direction:column; gap:8px}
+.iflista .ifgrupo + *{margin-top:6px}
+.adest{margin-top:10px}
+.adest .btn{flex:1 1 0; min-height:48px}
+/* "+" flutuante (2.40.0): acima da barra e abaixo do aviso rápido e das folhas; a página ganha espaço no fim para ele não cobrir o último botão. */
+.mais{position:fixed; z-index:19; right:max(16px, calc(50vw - 304px)); bottom:calc(86px + env(safe-area-inset-bottom, 0px)); width:56px; height:56px; border:0; border-radius:50%; background:var(--ember); color:var(--ember-ink);
+  display:inline-flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(8,5,3,.35)}
+html body:has(.mais){padding-bottom:calc(160px + env(safe-area-inset-bottom, 0px))}
 .iflista{display:flex; flex-direction:column; gap:8px}
 .ifopt{width:100%; min-height:56px; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:14px; border:1.5px solid var(--line); background:var(--bg); text-align:left; color:var(--fg)}
 .ifopt[aria-pressed="true"]{border-color:var(--ember)}
@@ -1210,7 +1221,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.39.0', APP_BUILD='11/12/2026';
+var APP_VERSION='2.40.0', APP_BUILD='22/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -1486,15 +1497,9 @@ function mandalaSvg(p,o){o=o||{};var top=(p&&p.top)||[],N=top.length,h='<svg cla
   return h+'</svg>';}
 /* @end:sabores */
 /* @pure:inicio */
-/* Nova Início (2.13.0): lista da folha "Iniciar sessão", progresso do nível e textos do herói. */
+/* Nova Início (2.13.0): progresso do nível e textos do herói. */
 function temEstoque(c){return String(c&&c.status||'').indexOf('estoque')>=0;}
 function inicioMeta(c){var p=[];if(c.origin)p.push(String(c.origin));if(c.strength)p.push('força '+c.strength+'/5');if(c.vitola)p.push(String(c.vitola));return p.join(' · ');}
-/* Estoque: só o que tem estoque. Acervo: todos, filtrados pelo nome sem acento. Ordem do Acervo (order, depois nome). */
-function inicioCharutos(cigars,aba,busca){var q=normSabor(busca||'');
-  var l=(cigars||[]).filter(function(c){if(aba==='estoque')return temEstoque(c);return !q||normSabor(c.name).indexOf(q)>=0;});
-  l.sort(function(a,b){var oa=a.order==null?1e9:a.order,ob=b.order==null?1e9:b.order;if(oa!==ob)return oa-ob;return String(a.name||'').localeCompare(String(b.name||''),'pt-BR');});
-  return l.map(function(c){return {id:c.id,name:c.name,meta:inicioMeta(c)};});}
-function abaInicial(cigars){cigars=cigars||[];if(cigars.some(temEstoque))return 'estoque';return cigars.length?'acervo':'avulso';}
 /* j vem de journey(): xp, name, floor e next ([pontos, nome] ou null no último nível). */
 function nivelProgresso(j){var pts=(j&&j.xp)||0,atual=(j&&j.name)||'',nx=j&&j.next;
   if(!nx)return {atual:atual,proximo:'',pts:pts,alvo:pts,pct:100,faltam:0,max:true};
@@ -2289,6 +2294,16 @@ function estudoCasa(x,filtros,toks,pula){var a=x.a,i,d,sel,v,j,ok;
 function estudoFiltra(lista,filtros,q){var toks=estudoToks(q);return lista.filter(function(x){return estudoCasa(x,filtros,toks,'');});}
 var ESTUDO_ORDEM_V={forca:['1','2','3','4','5'],ring:['fino','medio','grosso','muito'],comp:['curto','medio','longo'],raridade:['regular','limitada','exclusivo','comemorativo','safra'],
   origem:['c','f','n'],forma:['parejo','figurado'],acervo:['estoque','acervo','fora'],degust:['provado','nunca'],desejo:['sim','nao']};
+/* Busca única (2.40.0), de "Iniciar sessão" e do "+". base = estudoItens. Vazio: o Estoque ou, sem ele, o Acervo. 1 letra: só o Acervo.
+   Daí em diante, também o Catálogo, sem o que já está no Acervo, com o nome exato primeiro. novo = o texto, quando nenhum charuto tem exatamente esse nome. */
+var BUSCA_MAX=6;
+function buscaCharutos(cigars,base,q){cigars=cigars||[];var k=normName(q).trim(),est=[],acv=[],cat=[],tem={},exato=false,toks=estudoToks(q);
+  cigars.forEach(function(c){var n=normName(c.name);tem[n]=1;if(k&&n===k)exato=true;if(!toks.every(function(t){return n.indexOf(t)>=0;}))return;
+    (String(c.status||'').split(',').indexOf('estoque')>=0?est:acv).push(c);});
+  if(!k)return {est:est,acv:est.length?[]:acv,cat:[],nCat:0,novo:''};
+  if(k.length>1)cat=estudoOrdena(estudoFiltra((base||[]).filter(function(x){return !tem[x.a.chave];}),{},q),'nome').map(function(x){return x.it;});
+  var ex=cat.filter(function(it){return normName(it.name)===k;});if(ex.length){exato=true;cat=ex.concat(cat.filter(function(it){return ex.indexOf(it)<0;}));}
+  return {est:est,acv:acv,cat:cat.slice(0,BUSCA_MAX),nCat:cat.length,novo:exato?'':String(q).replace(/\s+/g,' ').trim().slice(0,120)};}
 /* Contagens de uma dimensão com os outros filtros e a busca aplicados; traz toda opção que existe na lista, inclusive com n = 0. '' é "sem referência". */
 function estudoFacetas(lista,filtros,q,dim){var toks=estudoToks(q),cont={},vals=[];
   function soma(v){if(!(v in cont)){cont[v]=0;vals.push(v);}}
@@ -3492,7 +3507,7 @@ function render(){renderN++;
   if(state.view==='mapas'){var am=document.activeElement,ms=am&&app.contains(am)&&am.getAttribute('data-act')?'[data-act="'+CSS.escape(am.getAttribute('data-act'))+'"]'+(am.hasAttribute('data-id')?'[data-id="'+CSS.escape(am.getAttribute('data-id'))+'"]':''):null;
     app.innerHTML=viewMapas();var mf=ms?app.querySelector(ms):null;if(mf)mf.focus({preventScroll:true});return;}
   if(state.view==='catalogo'){var ae0=document.activeElement,qf0=ae0&&ae0.id==='estudo-q'?[ae0.selectionStart,ae0.selectionEnd]:null;
-    app.innerHTML=viewEstudo()+(estudoNaBarra()?barraHtml('catalogo'):'');var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
+    app.innerHTML=viewEstudo()+(estudoNaBarra()?maisHtml()+barraHtml('catalogo'):'');var q0=qf0?document.getElementById('estudo-q'):null;if(q0){q0.focus({preventScroll:true});try{q0.setSelectionRange(qf0[0],qf0[1]);}catch(e){}}return;}
   /* Régua de bitola: a medida vem de state.regua. O controle que tinha o foco o recebe de volta: o deslizante, o botão de passo, o de vitola, a fileira do quadro
      ou o de forma, no chip dos controles ou nos Formatos do quadro (reguaFocoSel separa os dois). A fileira volta à mesma rolagem, e a dica "deslize →" é refeita. */
   if(state.view==='regua'){var ar=document.activeElement,rsel=ar&&app.contains(ar)?reguaFocoSel(ar):null,rfo=document.getElementById('regua-vitolas'),rsl=rfo?rfo.scrollLeft:0;
@@ -3509,7 +3524,7 @@ function render(){renderN++;
   var pfoco=!fid&&ae&&ae.tagName!=='BUTTON'&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
   var dfoco=!fid&&ae&&ae.tagName==='SUMMARY'&&app.contains(ae)&&ae.parentNode.getAttribute('data-pdet');
   var fsel=null,fidx=0;if(!fid&&ae&&ae.tagName==='BUTTON'&&app.contains(ae)&&ae.getAttribute('data-act')){fsel='button[data-act="'+CSS.escape(ae.getAttribute('data-act'))+'"]'+(ae.hasAttribute('data-id')?'[data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':'');fidx=Array.prototype.indexOf.call(app.querySelectorAll(fsel),ae);}
-  app.innerHTML=viewHome()+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
+  app.innerHTML=viewHome()+(MAIS_ABAS.indexOf(state.tab)>=0?maisHtml():'')+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
   var cq=fid?document.getElementById(fid):null;if(cq){cq.focus({preventScroll:true});try{cq.setSelectionRange(qf[0],qf[1]);}catch(e){}}
   if(tfoco){var tf=app.querySelector(tfoco);if(tf)tf.focus({preventScroll:true});}
   if(pfoco!=null){var pf=app.querySelector('#mandala [data-act="mandala-nota"][data-v="'+CSS.escape(pfoco)+'"]');if(pf)pf.focus({preventScroll:true});}
@@ -3676,7 +3691,7 @@ window.__t={renderN:function(){return renderN;},lessonsRead:function(){return le
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
   /* Teste da roda: abre (ou fecha, com null) uma sessão só na memória e troca o gravador da sessão. */
   sessao:function(d){if(d!==undefined){draft=d;state.bebidaOutra=false;state.view=d?'session':'home';state.step=0;rodaReset();render();}return draft;},
-  setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},
+  setSessionSaver:function(fn){var p=sessionSaver;sessionSaver=fn;return p;},setCigarSaver:function(fn){var p=cigarSaver;cigarSaver=fn;return p;},
   /* Teste da Início: diz se o relógio do herói está correndo (só lê). */
   photoURL:photoURL,inicioTick:function(){return !!heroiTimer;},aoVivoTick:function(){aoVivoTick();}};
 window.__t.reguaCamStream=function(){return reguaCamS;};window.__t.reguaCamPara=reguaCamPara;window.__t.reguaCamDesenha=reguaCamDesenha;
@@ -3846,7 +3861,7 @@ function estudoFichaHtml(x){var it=x.it,a=x.a,dl='',nome=it.name,pre=[it.brand,i
   dl+='<dt>Linha</dt><dd>'+esc(estudoLinhaRot(it.line))+'</dd>';
   var no=a.acervo.indexOf('acervo')>=0||a.acervo.indexOf('estoque')>=0;
   return '<div class="efc">'+fichaHtml({name:it.name,vitola:it.bitola,origin:it.country,wrapper:it.wrapper},it.name,{cat:true,dl:dl})+(it.forcaVarejo?'<p class="eaviso">'+esc(ESTUDO_AVISO_VAREJO)+'</p>':'')+
-    '<div class="row efa">'+(no?'<button type="button" class="btn primary" data-act="estudo-acervo" data-id="'+esc(it.id)+'">Ver no Acervo</button>':'<button type="button" class="btn primary" data-act="catcesta" data-id="'+esc(it.id)+'">Adicionar à cesta</button>')+
+    '<div class="row efa"><button type="button" class="btn primary" data-act="add-abrir" data-id="'+esc(it.id)+'">Adicionar</button>'+(no?'<button type="button" class="btn" data-act="estudo-acervo" data-id="'+esc(it.id)+'">Ver no Acervo</button>':'<button type="button" class="btn" data-act="catcesta" data-id="'+esc(it.id)+'">Adicionar à cesta</button>')+
     (it.p?'<button type="button" class="btn" data-act="regua-item" data-id="'+esc(it.id)+'">Ver na régua</button>':'')+
     '<button type="button" class="btn ghost desejo-btn" data-act="estudo-desejo" data-id="'+esc(it.id)+'" aria-pressed="'+(a.desejo==='sim')+'">'+CORACAO_ICON+'Lista de desejos</button></div></div>';}
 var CORACAO_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.4 4.5 7 4.5c2.1 0 3.6 1.2 5 3 1.4-1.8 2.9-3 5-3 3.6 0 5.5 3.5 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"></path></svg>';
@@ -4683,9 +4698,12 @@ function cmpSimilarHtml(A,B){var ra=typeof A.rating==='number'?A.rating:null,rb=
   var S=similarTo(cigarById(W.cigarId)||{name:W.cigarName},W.strength,catalogItems(),tasteProfile(state.cigars,state.sessions),3);if(!S.length)return '';
   return '<div class="panel cmpsim"><h3>Para provar a partir desta comparação</h3><p class="muted" style="font-size:14px">'+(tie?esc(W.cigarName)+' e '+esc(O.cigarName)+' empataram':esc(W.cigarName)+' levou a nota maior')+' ('+numStr(W.rating)+'). Do catálogo, os mais próximos dele:</p>'+
     '<div class="list">'+S.map(function(r){return catCard(r);}).join('')+'</div></div>';}
+/* Registro novo do Acervo: do item do Catálogo (a força de varejo não entra) ou, sem item, só com o nome. */
+function charutoNovo(nome,it,status){it=it||{};
+  return {id:uid(),order:100+state.cigars.length,name:nome,origin:it.country||'',vitola:it.bitola||'',strength:it.strength||0,wrapper:it.wrapper||'',expected:'',pairing:'',status:status};}
 function addFromCatalog(id){var it=catalogItems().filter(function(x){return x.id===id;})[0];if(!it)return;
   if(state.cigars.some(function(c){return normName(c.name)===normName(it.name);})){toast(it.name+' já está no acervo.');return;}
-  put('cigars',{id:uid(),order:100+state.cigars.length,name:it.name,origin:it.country||'',vitola:it.bitola,strength:it.strength||0,wrapper:it.wrapper||'',expected:'',pairing:'',status:'cesta'});
+  put('cigars',charutoNovo(it.name,it,'cesta'));
   render();toast(it.name+' entrou na cesta.');}
 function viewLado(){
   var ds=done();
@@ -4930,22 +4948,59 @@ function iniciarSessao(c,opts){opts=opts||{};if(!c)return null;
   /* Chave "Aparecer em Fumando agora" (só aparece para membro, com a fase 3): ligada, sincroniza logo para a sessão surgir no clube. */
   if(typeof opts.live==='boolean')s.live=opts.live;
   sessionSaver(s);enterSession(s);if(s.live&&isMember())setTimeout(sync,300);return s;}
+/* ---------- Adicionar e acender (2.40.0). A escolha da folha é {t:'acervo'|'cat'|'novo', id}; em 'novo', id é o nome digitado. ---------- */
+/* Gravador do charuto: o teste de interface troca por um falso (__t.setCigarSaver), como o da sessão. */
+var cigarSaver=function(c){return put('cigars',c);};
+/* Resolve a escolha sem gravar: {c, novo}. c é o charuto do Acervo (pelo id ou pelo nome) ou, com novo, um registro a gravar. null se não dá para usar. */
+function charutoDaEscolha(e,status){if(!e)return null;var c;if(e.t==='acervo'){c=cigarById(e.id);return c?{c:c,novo:false}:null;}
+  var it=e.t==='cat'?catalogItems().filter(function(x){return x.id===e.id;})[0]:null;if(e.t==='cat'&&!it)return null;
+  var nome=it?it.name:String(e.id||'').trim(),k=normName(nome).trim();if(!k)return null;
+  c=state.cigars.filter(function(x){return normName(x.name).trim()===k;})[0];
+  return c?{c:c,novo:false}:{c:charutoNovo(nome,it,status||'historico'),novo:true};}
+/* Com sessão aberta, só o aviso do iniciarSessao: nenhum charuto é criado. */
+function comecarEscolha(e,opts){if(openSession())return iniciarSessao({},opts);
+  var r=charutoDaEscolha(e);if(!r)return null;if(r.novo)cigarSaver(r.c);return iniciarSessao(r.c,opts);}
+/* Já tenho: marca Estoque sem mexer na Cesta. O aviso só sai depois que a gravação confirma. */
+function jaTenho(e){var r=charutoDaEscolha(e,'estoque'),p=true;if(!r)return Promise.resolve(null);var fl=cflags(r.c);
+  if(r.novo)p=cigarSaver(r.c);else if(!fl.estoque){var x=clone(r.c);x.status=statusFrom(fl.cesta,true);p=cigarSaver(x);}
+  return Promise.resolve(p).then(function(ok){if(ok===false)return null;toast('No seu estoque: '+r.c.name);return r.c;});}
+/* Lista de desejos pela folha: põe ou tira. Tirar aqui é o único jeito para um nome fora do catálogo, que não tem ficha. A lista guarda até DESEJOS_MAX. */
+function trocaDesejo(e){var r=charutoDaEscolha(e);if(!r)return;var tinha=desejosTem(desejos,r.c.name);
+  var it=e.t==='cat'?catalogItems().filter(function(x){return x.id===e.id;})[0]:{name:r.c.name,bitola:r.c.vitola};
+  desejos=desejosTroca(desejos,it,new Date().toISOString());desejosSalva();estudoBase=null;
+  toast(tinha?'Fora da lista de desejos: '+r.c.name:desejosTem(desejos,r.c.name)?'Na lista de desejos: '+r.c.name:'A lista de desejos está cheia ('+DESEJOS_MAX+' charutos).');}
 /* ---------- Início: folha "Iniciar sessão" (2.13.0), desenhada em #inicio-folha, fora do #app ---------- */
 var CHAMA_ICON='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-5.5-4-9-2 1.5-3 3.5-3 5.5-1-.5-1.6-1.5-1.8-2.5C7.5 10.5 6 12.5 6 15a6 6 0 0 0 6 6z"></path></svg>';
 var FECHAR_ICON='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>';
-function inicioListaHtml(lista,aba){
-  if(!lista.length)return '<p class="faint" style="font-size:14px">'+(aba==='estoque'?'Nada no estoque. Veja o Acervo ou use Avulso.':'Nenhum charuto com esse nome.')+'</p>';
-  return lista.map(function(c){var on=state.inicioEscolha===c.id;
-    return '<button type="button" class="ifopt" data-act="inicio-escolher" data-id="'+esc(c.id)+'" aria-pressed="'+on+'"><span class="ifradio" aria-hidden="true"></span><span class="iftxt"><b>'+esc(c.name)+'</b>'+(c.meta?'<span>'+esc(c.meta)+'</span>':'')+'</span></button>';}).join('');}
-function inicioPodeComecar(){return state.inicioAba==='avulso'?!!String(state.inicioAvulso||'').trim():!!(state.inicioEscolha&&cigarById(state.inicioEscolha));}
-function folhaInicioHtml(){var aba=state.inicioAba||'estoque',nE=inicioCharutos(state.cigars,'estoque','').length;
-  var h='<div class="ifscrim" data-act="inicio-fechar"></div><div class="ifsheet" role="dialog" aria-modal="true" aria-labelledby="if-t"><div class="ifin"><div class="grab" aria-hidden="true"></div>'+
-    '<div class="ifhead"><h2 id="if-t">Iniciar sessão</h2><button type="button" class="ifx" data-act="inicio-fechar" aria-label="Fechar">'+FECHAR_ICON+'</button></div>'+
-    '<div class="ifseg" role="group" aria-label="De onde vem o charuto">'+[['estoque','Estoque · '+nE],['acervo','Acervo'],['avulso','Avulso']].map(function(t){
-      return '<button type="button" data-act="inicio-aba" data-v="'+t[0]+'" aria-pressed="'+(aba===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>';
-  if(aba==='avulso')h+='<label class="f" for="inicio-avulso">Nome do charuto<input type="text" id="inicio-avulso" value="'+esc(state.inicioAvulso||'')+'" placeholder="ex.: Robusto que ganhei" autocomplete="off" maxlength="120"></label>';
-  else{if(aba==='acervo')h+='<input type="search" id="inicio-busca" value="'+esc(state.inicioBusca||'')+'" placeholder="Buscar no acervo" aria-label="Buscar no acervo" autocomplete="off">';
-    h+='<div class="iflista" id="inicio-lista">'+inicioListaHtml(inicioCharutos(state.cigars,aba,state.inicioBusca),aba)+'</div>';}
+/* Resultados da busca única: Estoque, Acervo, Catálogo e o nome novo. A escolha que saiu dos resultados continua no topo. */
+function inicioListaHtml(){var e=state.inicioEscolha,r=buscaCharutos(state.cigars,reguaBuscaBase(),state.inicioBusca||''),vis=false,h='';
+  function op(t,id,nome,meta){var on=!!e&&e.t===t&&e.id===id;if(on)vis=true;
+    return '<button type="button" class="ifopt" data-act="inicio-escolher" data-t="'+t+'" data-id="'+esc(id)+'" aria-pressed="'+on+'"><span class="ifradio" aria-hidden="true"></span><span class="iftxt"><b>'+esc(nome)+'</b>'+(meta?'<span>'+esc(meta)+'</span>':'')+'</span></button>';}
+  function grupo(rot,l){return l.length?'<div class="ifgrupo" role="group" aria-label="'+rot+'"><span class="iflbl" aria-hidden="true">'+rot+'</span>'+l.join('')+'</div>':'';}
+  function doAcervo(c){return op('acervo',c.id,c.name,inicioMeta(c));}
+  h+=grupo('No seu estoque',r.est.map(doAcervo))+grupo('No seu acervo',r.acv.map(doAcervo));
+  h+=grupo('No catálogo',r.cat.map(function(it){return op('cat',it.id,it.name,[it.country||SEG_LABEL[it.seg],it.fmt,it.bitola].filter(Boolean).join(' · '));}));
+  if(r.nCat>r.cat.length)h+='<p class="hint">Mostrando '+r.cat.length+' de '+r.nCat+'. Escreva mais do nome.</p>';
+  if(r.novo)h+=op('novo',r.novo,'+ Adicionar “'+r.novo+'”','Entra no seu Acervo. Os outros dados você completa depois.');
+  if(!h)h='<p class="hint">Escreva o nome que está na anilha.</p>';
+  var d=e&&!vis?charutoDaEscolha(e):null;
+  return (d?grupo('Escolhido',[op(e.t,e.id,d.c.name,inicioMeta(d.c))]):'')+h;}
+function inicioPodeComecar(){return !!charutoDaEscolha(state.inicioEscolha);}
+/* Corte que o Guia recomenda para a escolha; nome digitado não tem bitola, então fica sem marcação. */
+function inicioSugereCorte(){var e=state.inicioEscolha,r=e&&e.t!=='novo'?charutoDaEscolha(e):null;state.inicioCorte=r?corteSugerido(r.c):'';state.inicioCorteSug=!!state.inicioCorte;}
+/* Destinos do "+": aparecem depois da escolha. */
+function inicioDestinosHtml(){var r=charutoDaEscolha(state.inicioEscolha);if(!r)return '';
+  var viva=!!openSession(),est=!r.novo&&cflags(r.c).estoque,des=desejosTem(desejos,r.c.name);
+  return '<button type="button" class="acender" data-act="add-fumar"'+(viva?' disabled aria-describedby="add-viva"':'')+'>'+CHAMA_ICON+'Fumar agora</button>'+
+    (viva?'<p class="hint" id="add-viva">Termine a sessão em andamento para fumar outro.</p>':'')+
+    '<div class="row adest"><button type="button" class="btn" data-act="add-tenho"'+(est?' disabled>Já está no estoque':'>Já tenho')+'</button>'+
+    '<button type="button" class="btn" data-act="add-desejo">'+(des?'Tirar dos desejos':'Lista de desejos')+'</button></div>';}
+function folhaInicioHtml(){var add=state.inicioModo==='add';
+  var h='<div class="ifscrim" data-act="inicio-fechar"></div><div class="ifsheet busca" role="dialog" aria-modal="true" aria-labelledby="if-t"><div class="ifin"><div class="grab" aria-hidden="true"></div>'+
+    '<div class="ifhead"><h2 id="if-t" tabindex="-1">'+(add?'Adicionar charuto':'Iniciar sessão')+'</h2><button type="button" class="ifx" data-act="inicio-fechar" aria-label="Fechar">'+FECHAR_ICON+'</button></div>'+
+    '<label class="f" for="inicio-busca">Qual charuto?<input type="search" id="inicio-busca" value="'+esc(state.inicioBusca||'')+'" placeholder="o nome que está na anilha" autocomplete="off" maxlength="120"></label>'+
+    '<div class="iflista" id="inicio-lista">'+inicioListaHtml()+'</div>';
+  if(add)return h+'<div class="ifacao" id="inicio-destinos">'+inicioDestinosHtml()+'</div></div></div>';
   h+='<span class="iflbl">Momento</span><div class="opts">'+MOMENTS.map(function(m){
     return '<button type="button" class="opt" data-act="inicio-momento" data-v="'+esc(m)+'" aria-pressed="'+(state.inicioMomento===m)+'">'+esc(m)+'</button>';}).join('')+'</div>';
   /* Corte (2.21.0): vem marcado o que o Guia recomenda para o charuto escolhido; tocar de novo na marcada desmarca. */
@@ -4960,16 +5015,17 @@ function folhaInicioHtml(){var aba=state.inicioAba||'estoque',nE=inicioCharutos(
 function desenharFolha(foco){var el=document.getElementById('inicio-folha');if(!el)return;var sh=el.querySelector('.ifsheet'),st=sh?sh.scrollTop:0;el.innerHTML=state.inicioFolha?folhaInicioHtml():'';
   var sh2=el.querySelector('.ifsheet');if(sh2&&st)sh2.scrollTop=st;
   document.body.style.overflow=state.inicioFolha?'hidden':'';var appEl=document.getElementById('app');if(appEl)appEl.inert=!!state.inicioFolha;if(foco){var f=el.querySelector(foco);if(f)f.focus({preventScroll:true});}}
-/* Abre a folha; com escolha (a sugestão do herói), o charuto já vem marcado. Ao fechar, o foco volta ao botão do herói. */
-function abrirFolha(escolha){var c=escolha&&cigarById(escolha);state.inicioFolha=true;state.inicioEscolha=c?c.id:null;state.inicioDe=c?c.id:'';
-  state.inicioAba=c?(temEstoque(c)?'estoque':'acervo'):abaInicial(state.cigars);state.inicioBusca='';state.inicioAvulso='';state.inicioMomento=lastMoment()||'';
-  state.inicioCorte=c?corteSugerido(c):'';state.inicioCorteSug=!!state.inicioCorte;
+/* Abre a folha no modo 'iniciar' (sessão) ou 'add' (o "+"), com o charuto já marcado se vier escolha. de = seletor do botão que recebe o foco de volta.
+   O teclado só abre sozinho no "+" sem escolha: em Iniciar sessão, quem tem Estoque escolhe com um toque. */
+function abrirFolha(escolha,modo,de){var r=charutoDaEscolha(escolha);state.inicioFolha=true;state.inicioModo=modo;state.inicioDe=de;
+  state.inicioEscolha=r?(r.novo?escolha:{t:'acervo',id:r.c.id}):null;state.inicioBusca='';state.inicioMomento=lastMoment()||'';inicioSugereCorte();
   state.inicioAoVivo=ls('diario-aovivo')==='1';
-  desenharFolha('[data-act="inicio-aba"]');}
-/* Ao fechar, o foco volta ao botão que abriu: a sugestão (data-id) ou o Iniciar sessão. */
-function fecharFolha(){state.inicioFolha=false;desenharFolha();
-  var b=state.inicioDe?document.querySelector('.sug[data-act="inicio-abrir"][data-id="'+CSS.escape(state.inicioDe)+'"]'):null;
-  if(!b)b=document.querySelector('[data-act="inicio-abrir"]');if(b)b.focus();}
+  desenharFolha(modo==='add'&&!r?'#inicio-busca':'#if-t');}
+function fecharFolha(){state.inicioFolha=false;desenharFolha();folhaFocoVolta();}
+function folhaFocoVolta(){var b=(state.inicioDe&&document.querySelector(state.inicioDe))||document.querySelector('[data-act="inicio-abrir"]')||document.querySelector('.mais');if(b)b.focus({preventScroll:true});}
+/* "+" (2.40.0): fica acima da barra, nas abas de MAIS_ABAS e no Catálogo da barra. Só depois de carregar os registros, para não criar charuto repetido. */
+var MAIS_ABAS=['inicio','historico','acervo','paladar','cesta'];
+function maisHtml(){return state.loaded&&!state.dbError?'<button type="button" class="mais" data-act="add-abrir" aria-label="Adicionar charuto" title="Adicionar charuto"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>':'';}
 function enterSession(s){draft=clone(s);state.bebidaOutra=false;state.cigarCustom=!(draft.cigarId&&cigarById(draft.cigarId));if(!draft.thirds)draft.thirds=newSession({}).thirds;if(!draft.visibility)draft.visibility='club';state.view='session';state.step=0;rodaReset();render();window.scrollTo(0,0);requestWake();}
 function scheduleSave(){clearTimeout(saveTimer);saveTimer=setTimeout(flush,600);}
 /* Gravador da sessão: o teste de interface troca por um falso (__t.setSessionSaver) para marcar notas sem gravar no IndexedDB. */
@@ -5136,14 +5192,17 @@ document.addEventListener('click',function(ev){
       if(id==='conta'&&msgNaoVista()&&cloud.me&&cloud.me.is_admin){cloud.club.sec='mensagens';cloud.club.open=null;}
       var mudouAba=id!==state.tab; state.tab=id; state.view='home'; state.confirm=''; render(); if(mudouAba)window.scrollTo(0,0); if(id==='clube'&&isMember()&&Date.now()-cloud.feedAt>60000)loadFeed(); if(id==='conta'&&isMember())refreshClub(true); break;
     case 'start': {var c=cigarById(id);if(!c)return;iniciarSessao(c);break;}
-    case 'inicio-abrir': abrirFolha(id); break;
+    case 'inicio-abrir': case 'add-abrir': case 'novo-charuto': abrirFolha(id?{t:act==='add-abrir'?'cat':'acervo',id:id}:null,act==='inicio-abrir'?'iniciar':'add',
+      '[data-act="'+act+'"]'+(id?'[data-id="'+CSS.escape(id)+'"]':':not([data-id])')); break;
+    case 'add-fumar': {state.inicioModo='iniciar';desenharFolha('#if-t');var shF=document.querySelector('#inicio-folha .ifsheet');if(shF)shF.scrollTop=0;break;}
+    case 'add-tenho': case 'add-desejo': {var eD=state.inicioEscolha;state.inicioFolha=false;desenharFolha();if(act==='add-tenho')jaTenho(eD);else trocaDesejo(eD);render();folhaFocoVolta();break;}
     case 'inicio-fechar': fecharFolha(); break;
-    case 'inicio-aba': {var ab=b.getAttribute('data-v');if(ab!==state.inicioAba){state.inicioAba=ab;state.inicioEscolha=null;state.inicioCorte='';state.inicioCorteSug=false;}desenharFolha('[data-act="inicio-aba"][data-v="'+ab+'"]');break;}
-    case 'inicio-escolher': if(id!==state.inicioEscolha){state.inicioCorte=corteSugerido(cigarById(id)); state.inicioCorteSug=!!state.inicioCorte;} state.inicioEscolha=id; desenharFolha('[data-act="inicio-escolher"][data-id="'+CSS.escape(id)+'"]'); break;
+    case 'inicio-escolher': {var tE=b.getAttribute('data-t'),eA=state.inicioEscolha;if(!eA||eA.t!==tE||eA.id!==id){state.inicioEscolha={t:tE,id:id};inicioSugereCorte();}
+      desenharFolha('[data-act="inicio-escolher"][data-t="'+tE+'"][data-id="'+CSS.escape(id)+'"]');break;}
     case 'inicio-momento': {var mv=b.getAttribute('data-v');state.inicioMomento=state.inicioMomento===mv?'':mv;desenharFolha('[data-act="inicio-momento"][data-v="'+mv+'"]');break;}
     case 'inicio-corte': {var cv=b.getAttribute('data-v');state.inicioCorte=state.inicioCorte===cv?'':cv;state.inicioCorteSug=false;desenharFolha('[data-act="inicio-corte"][data-v="'+cv+'"]');break;}
-    case 'inicio-comecar': {if(!inicioPodeComecar())break;var cc=state.inicioAba==='avulso'?{id:'',name:String(state.inicioAvulso).trim()}:cigarById(state.inicioEscolha),mo=state.inicioMomento;
-      state.inicioFolha=false;desenharFolha();iniciarSessao(cc,{moment:mo,cut:state.inicioCorte||'',live:aoVivoPode()?!!state.inicioAoVivo:undefined});break;}
+    case 'inicio-comecar': {if(!inicioPodeComecar())break;
+      state.inicioFolha=false;desenharFolha();comecarEscolha(state.inicioEscolha,{moment:state.inicioMomento,cut:state.inicioCorte||'',live:aoVivoPode()?!!state.inicioAoVivo:undefined});break;}
     case 'inicio-aovivo': state.inicioAoVivo=!state.inicioAoVivo; ls('diario-aovivo',state.inicioAoVivo?'1':'0'); desenharFolha('[data-act="inicio-aovivo"]'); break;
     /* Faixa da sessão: liga ou desliga Fumando agora, grava e sincroniza; o foco fica no botão que aparece no lugar. */
     case 'aovivo-parar': case 'aovivo-ligar': {if(!draft)break;draft.live=act==='aovivo-ligar';if(draft.live&&cloud.aoVivoTent)cloud.aoVivoTent.rec=0;
@@ -5237,7 +5296,6 @@ document.addEventListener('click',function(ev){
     case 'catmore': state.catN=(state.catN||12)+12; var cl=document.getElementById('cat-list'); if(cl)cl.innerHTML=catListHtml(); break;
     case 'catcesta': addFromCatalog(id);
       if(state.view==='catalogo'){var fCc=document.querySelector('#estudo-lista [data-act="estudo-ficha"][data-id="'+id+'"]');if(fCc)fCc.focus({preventScroll:true});}break;
-    case 'novo-charuto': state.tab='acervo'; state.view='home'; state.acvFilter='todos'; state.addOpen=true; state.editCigar=null; state.confirm=''; render(); var nf=document.getElementById('nc-name'); if(nf)nf.focus(); break;
     case 'export': exportDownload(); break;
     case 'share': exportShare(); break;
     case 'install': if(installPrompt){installPrompt.prompt();installPrompt.userChoice.then(function(){installPrompt=null;render();}).catch(function(){});} break;
@@ -5278,11 +5336,11 @@ document.addEventListener('input',function(ev){var el=ev.target,k=el.getAttribut
   var o=document.getElementById('umid-out');if(o){var r=humidorStatus(state.umid,state.temp);o.textContent=r.texto;o.className='gout '+r.nivel;}});
 /* Rascunhos de mensagem e de aviso: sobrevivem aos redesenhos. */
 document.addEventListener('input',function(ev){var el=ev.target,k=el&&el.getAttribute&&el.getAttribute('data-cin');if(k)cloud.club.drafts[k]=el.value;});
-/* Folha "Iniciar sessão": a busca e o avulso atualizam só a lista e o botão; Esc fecha. */
-document.addEventListener('input',function(ev){var el=ev.target;if(!el||!state.inicioFolha)return;
-  var bc=function(){var b=document.querySelector('[data-act="inicio-comecar"]');if(b)b.disabled=!inicioPodeComecar();};
-  if(el.id==='inicio-busca'){state.inicioBusca=el.value;var l=document.getElementById('inicio-lista');if(l)l.innerHTML=inicioListaHtml(inicioCharutos(state.cigars,'acervo',state.inicioBusca),'acervo');bc();}
-  else if(el.id==='inicio-avulso'){state.inicioAvulso=el.value;bc();}});
+/* Folha da busca única: digitar atualiza só a lista e os botões do pé; Esc fecha. O nome novo já escolhido acompanha o texto. */
+document.addEventListener('input',function(ev){var el=ev.target,e=state.inicioEscolha;if(!el||el.id!=='inicio-busca'||!state.inicioFolha)return;state.inicioBusca=el.value;
+  if(e&&e.t==='novo'){var nv=buscaCharutos(state.cigars,reguaBuscaBase(),el.value).novo;state.inicioEscolha=nv?{t:'novo',id:nv}:null;}
+  document.getElementById('inicio-lista').innerHTML=inicioListaHtml();
+  var ds=document.getElementById('inicio-destinos'),bc=document.querySelector('[data-act="inicio-comecar"]');if(ds)ds.innerHTML=inicioDestinosHtml();if(bc)bc.disabled=!inicioPodeComecar();});
 document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&state.inicioFolha){ev.preventDefault();fecharFolha();}
   else if(ev.key==='Escape'&&state.view==='catalogo'&&state.estudo&&state.estudo.dim){ev.preventDefault();estudoFechaFolha();}});
 /* Comentário de Fumando agora: o texto sobrevive aos redesenhos; Enter envia e Esc cancela. */

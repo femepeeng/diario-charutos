@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['desejosLe','desejosTem','desejosTroca','desejosTira','desejosJunta','escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName','estudoToks'];
+const NOMES = ['desejosLe','desejosTem','desejosTroca','desejosTira','desejosJunta','escalaVarejo','ESTUDO_DIMS','raridadeDe','faixaRing','faixaComp','forcaRef','estudoItens','estudoFiltra','estudoFacetas','estudoOrdena','estudoSemFiltro','catalogItems','parseVitola','vitolaClass','normName','estudoToks','buscaCharutos'];
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(pick('base').concat(pick('curadoria'), pick('catalogo')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
@@ -237,6 +237,50 @@ test('estudoItens: dimensão Lista de desejos (sim/nao) pelo nome; filtro e face
   eq(ids(X.estudoFiltra(l, { desejo: ['sim'] }, '')), [CAT6[0].id]);
   eq(X.estudoFacetas(l, {}, '', 'desejo'), [{ v: 'sim', n: 1 }, { v: 'nao', n: CAT6.length - 1 }]);
   assert.strictEqual(X.estudoItens(CAT6, [], [])[0].a.desejo, 'nao', 'sem lista: nao');
+});
+
+// ---- 2.40.0: busca única (Iniciar sessão e "+") ----
+const BC = { est: { id: 'e', name: 'Partagás Serie D Nº 4', status: 'estoque' }, estCesta: { id: 'ec', name: 'Oliva Serie V', status: 'cesta,estoque' },
+  arq: { id: 'q', name: 'Romeo y Julieta Mille Fleurs', status: 'historico' }, ces: { id: 'c', name: 'Partagás Lusitanias', status: 'cesta' } };
+const itBC = (id, name) => ({ id, name, brand: '', lineLabel: '', country: 'Cuba', bitola: '', p: null });
+const baseBC = X.estudoItens ? X.estudoItens(['Partagás Serie P Nº 2', 'Partagas Lusitanias', 'Partagás Shorts', 'Partagás Aristocrats', 'Partagás Coronas', 'Partagás Habaneros', 'Partagás Presidentes',
+  'Partagás Princess', 'Partagás Super', 'Romeo y Julieta Churchill', 'A Fuente Serie Lusitania Extra', 'Serie P'].map((n, i) => itBC('k' + i, n)), [], []) : [];
+const buscaBC = (cs, q) => { need('buscaCharutos'); const r = X.buscaCharutos(cs, baseBC, q); return { est: r.est.map(c => c.id), acv: r.acv.map(c => c.id), cat: r.cat.map(i => i.name), nCat: r.nCat, novo: r.novo }; };
+const todosBC = [BC.est, BC.estCesta, BC.arq, BC.ces];
+test('buscaCharutos: vazio mostra o Estoque; sem Estoque, o Acervo; sem nada, vazio', () => {
+  eq(buscaBC(todosBC, ''), { est: ['e', 'ec'], acv: [], cat: [], nCat: 0, novo: '' });
+  eq(buscaBC([BC.arq, BC.ces], ' '), { est: [], acv: ['q', 'c'], cat: [], nCat: 0, novo: '' });
+  eq(buscaBC([], ''), { est: [], acv: [], cat: [], nCat: 0, novo: '' });
+  eq(buscaBC(null, null), { est: [], acv: [], cat: [], nCat: 0, novo: '' });
+});
+test('buscaCharutos: 1 letra procura só no Acervo', () => {
+  const r = buscaBC(todosBC, 'o');
+  eq([r.est, r.acv, r.cat, r.nCat, r.novo], [['ec'], ['q'], [], 0, 'o']);
+});
+test('buscaCharutos: Estoque, Acervo e Catálogo sem repetir; até 6 com o total', () => {
+  const r = buscaBC(todosBC, 'PARTAGAS');
+  eq(r.est, ['e']); eq(r.acv, ['c']);
+  assert.strictEqual(r.nCat, 8, 'Lusitanias já está no Acervo e não conta');
+  assert.strictEqual(r.cat.length, 6);
+  eq(r.cat.slice(0, 2), ['Partagás Aristocrats', 'Partagás Coronas']);
+  assert.ok(r.cat.indexOf('Partagas Lusitanias') < 0);
+  assert.strictEqual(r.novo, 'PARTAGAS');
+});
+test('buscaCharutos: o nome exato vem primeiro e esconde o "+ Adicionar"', () => {
+  const r = buscaBC([], 'serie p');
+  eq(r.cat, ['Serie P', 'Partagás Serie P Nº 2']);
+  assert.strictEqual(r.novo, '');
+  assert.strictEqual(buscaBC(todosBC, 'partagas  SERIE d nº 4').novo, '', 'exato no Acervo');
+});
+test('buscaCharutos: apelido de marca vale no Acervo e no Catálogo', () => {
+  const r = buscaBC(todosBC, 'romeu e julieta');
+  eq([r.acv, r.cat], [['q'], ['Romeo y Julieta Churchill']]);
+});
+test('buscaCharutos: nome novo, só com espaços ou símbolos, e longo', () => {
+  eq(buscaBC(todosBC, '  Java   Express '), { est: [], acv: [], cat: [], nCat: 0, novo: 'Java Express' });
+  assert.strictEqual(buscaBC(todosBC, '   ').novo, '');
+  assert.strictEqual(buscaBC(todosBC, '!!').novo, '');
+  assert.strictEqual(buscaBC([], 'x'.repeat(200)).novo.length, 120);
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

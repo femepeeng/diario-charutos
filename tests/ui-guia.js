@@ -151,8 +151,9 @@
     check('botões das boas-vindas com 44px', qa('.gwelcome .btn').length >= 2 && qa('.gwelcome .btn').every(function (b) { return b.getBoundingClientRect().height >= 44; }));
     check('Início com boas-vindas sem rolagem horizontal', document.documentElement.scrollWidth <= innerWidth);
     click(q('.gwelcome [data-act="novo-charuto"]')); await wait(150);
-    check('Adicionar primeiro charuto abre o Acervo com o formulário', (q('[role=tab][aria-selected=true]') || {}).innerText === 'Acervo' && !!q('#addForm'));
-    check('foco vai para o nome do charuto', document.activeElement === q('#nc-name'));
+    check('Adicionar primeiro charuto abre a folha Adicionar charuto, com o foco na busca', (q('#if-t') || {}).textContent === 'Adicionar charuto' && document.activeElement === q('#inicio-busca'));
+    click(q('#inicio-folha .ifx')); await wait(100);
+    check('fechar a folha devolve o foco a Adicionar primeiro charuto', !q('#inicio-folha .ifsheet') && document.activeElement === q('.gwelcome [data-act="novo-charuto"]'));
     S.cigars = [{ id: 'teste-ui', name: 'Teste', status: 'estoque', strength: 2, updatedAt: 1, syncedAt: 1 }]; S.tab = 'inicio'; S.addOpen = false; __t.render(); await wait(120);
     check('diário com charuto: sem boas-vindas', !q('.gwelcome'));
     S.cigars = []; S.sessions = [{ id: 'teste-ui', cigarName: 'Teste', status: 'concluida', visibility: 'private', thirds: [], updatedAt: 1, syncedAt: 1 }]; __t.render(); await wait(120);
