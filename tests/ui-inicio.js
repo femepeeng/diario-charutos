@@ -207,8 +207,8 @@
     check('o "+" abre Adicionar charuto com o cursor na busca, sem destinos antes da escolha', txt(q('#if-t')) === 'Adicionar charuto' && document.activeElement === q('#inicio-busca') && !q('#inicio-destinos button') && !q('[data-act="inicio-comecar"]'));
     digitar(q('#inicio-busca'), 'Java Express'); await wait(60);
     click(q('#inicio-lista [data-t="novo"]')); await wait(60);
-    check('com a escolha aparecem Fumar agora, Já tenho e Lista de desejos, com 44 px ou mais',
-      qa('#inicio-destinos button').map(txt).join('|') === 'Fumar agora|Já tenho|Lista de desejos' && qa('#inicio-destinos button').every(function (b) { return alto(b) && !b.disabled; }));
+    check('com a escolha aparecem Fumar agora, Pôr na cesta, Já tenho e Lista de desejos, com 44 px ou mais',
+      qa('#inicio-destinos button').map(txt).join('|') === 'Fumar agora|Pôr na cesta|Já tenho|Lista de desejos' && qa('#inicio-destinos button').every(function (b) { return alto(b) && !b.disabled; }));
     click(q('[data-act="add-tenho"]')); await wait(100);
     check('Já tenho guarda no estoque, avisa, fecha a folha e devolve o foco ao "+"',
       novos.length === 1 && novos[0].name === 'Java Express' && novos[0].status === 'estoque' && !folha() && S.tab === 'acervo' && document.activeElement === q('.mais') && /No seu estoque: Java Express/.test(txt(q('#toast'))));

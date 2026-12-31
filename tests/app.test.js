@@ -236,10 +236,13 @@ test('topNotes ignora terços, notas e sabores que não são lista ou texto', as
 test('Apagar os registros do aparelho também zera a Cesta', async () => {
   const sb = app(() => Promise.resolve());
   montar(sb); sb.cesta.fora = ['x']; sb.cesta.size = 7; sb.T.lsMap['diario-cesta'] = '{"v":1,"size":7}'; sb.T.lsMap['diario-cesta-tour'] = '{"n":7}';
+  sb.minhaCesta = [{ nome: 'A' }]; sb.listas = { 'cesta|a': { s: '{}', at: 1 } }; sb.T.lsMap['diario-minha-cesta'] = '[]'; sb.T.lsMap['diario-listas'] = '{}'; // 2.42.0
   await sb.wipeLocalForAccount(); await flush();
   assert.deepStrictEqual(plain(sb.cesta), { v: 1, size: 5, seg: 'todos', fora: [], enviados: [] });
   assert.ok(!('diario-cesta' in sb.T.lsMap), 'diario-cesta continuou no localStorage');
   assert.ok(!('diario-cesta-tour' in sb.T.lsMap), 'diario-cesta-tour continuou no localStorage');
+  assert.ok(!('diario-minha-cesta' in sb.T.lsMap) && !('diario-listas' in sb.T.lsMap), 'a Minha cesta ou o registro das listas continuou no localStorage');
+  assert.deepStrictEqual([plain(sb.minhaCesta), plain(sb.listas)], [[], {}], 'a lista de uma conta não pode subir para a outra');
   assert.strictEqual(sb.T.lsMap['clube-owner'], 'u2');
 });
 

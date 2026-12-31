@@ -68,7 +68,8 @@ t('pedido item sem preço', () => {
 t('texto C2Go e loja', () => {
   const its = [{ nome: 'A B', bitola: '124 x 50', produto: 'A B 124 X 50' }];
   assert.ok(/\nPagamento: Pix$/.test(P.cestaTourTexto(its, 'pix', 'C2Go', M)));
-  assert.ok(/^Lista de compra \(Loja X\):\n1 A B/.test(P.cestaTourTexto(its, 'cartao', 'Loja X', M)));
+  const on = P.cestaTourTexto(its, 'cartao', 'Loja X', M);
+  assert.ok(/^Lista de compra \(Loja X\):\n1 A B/.test(on)); assert.ok(!/Pagamento/.test(on));
 });
 t('load: lixo e faixas', () => {
   eq(P.cestaTourLoad('x'), PAD);
@@ -88,11 +89,11 @@ t('url: só https', () => {
   assert.strictEqual(P.cestaTourUrl('https://loja.com.br/x'), 'https://loja.com.br/x');
   ['javascript:alert(1)', '/caminho', 'http://x.com', '', null, undefined, 42].forEach(u => assert.strictEqual(P.cestaTourUrl(u), '', String(u)));
 });
-t('pedidos enviados saem da sugestão pelo nome', () => {
-  const cands = [{ chave: 'a', nome: 'Cohiba Robusto' }, { chave: 'b', nome: 'Partagás Serie D Nº 4' }, { chave: 'c', nome: 'Cohíba  robusto' }];
-  const env = [{ id: 'p1', itens: [{ name: 'COHIBA ROBUSTO' }] }];
-  eq(P.cestaTourForaEnviados(cands, env), ['a', 'c']);
-  eq(P.cestaTourForaEnviados(cands, []), []);
+t('o que está na cesta ou já foi pedido sai da sugestão, pelo nome ou pelo id do catálogo', () => {
+  const cands = [{ chave: 'a', nome: 'Cohiba Robusto' }, { chave: 'b', nome: 'Partagás Serie D Nº 4' }, { chave: 'c', nome: 'Cohíba  robusto' }, { chave: 'd', nome: 'Nome Que Só A Loja Usa' }];
+  eq(P.cestaTourFora(cands, ['cohiba robusto'], () => ''), ['a', 'c']);
+  eq(P.cestaTourFora(cands, ['nome do catalogo'], k => k === 'nome do catalogo' ? 'd' : ''), ['d']);
+  eq(P.cestaTourFora(cands, [], () => ''), []);
 });
 
 /* Sugestão do Sommelier (2.30.0): candidatos e itens de catálogo sintéticos. */
@@ -152,60 +153,6 @@ t('sommelier: caros demais juntos dão o mais perto, não "faltam"', () => {
   const r = P.sommelierSugere([cand('a', 'A', 400), cand('b', 'B', 400), cand('c', 'C', 400)], opt());
   assert.ok(/o mais perto custa R\$ 1\.200/.test(r.msg), r.msg);
   assert.ok(/nas lojas/.test(P.sommelierSugere([cand('a', 'A', 400), cand('b', 'B', 400), cand('c', 'C', 400)], opt({ loja: '*' })).msg));
-});
-
-/* Busca da cesta (2.31.0): inserir ou substituir um charuto na cesta da tela. */
-const bc = (chave, nome, loja, pix) => ({ chave, nome, produto: '', loja, preco: { pix, cartao: pix + 10 } });
-const BC = [bc('1', 'Cohiba Robusto', 'C2Go', 100), bc('2', 'Cohiba Siglo VI', 'C2Go', 200), bc('3', 'Partagás Serie D Nº 4', 'C2Go', 90),
-  bc('4', 'Cohiba Robusto', 'Loja X', 120), bc('5', 'Cohiba Sem Preço', 'C2Go', 0)];
-const bopt = x => Object.assign({ loja: 'C2Go', pag: 'pix', dentro: new Set(), selos: {}, naBase: new Set(['1', '2', '3', '4', '5']) }, x);
-t('busca: menos de 2 letras dá a dica', () => {
-  const r = P.cestaTourBusca(BC, 'c', bopt());
-  assert.strictEqual(r.itens.length, 0); assert.ok(/2 letras/.test(r.msg));
-});
-t('busca: sem acento, só a loja, com preço, fora da cesta, em ordem de nome', () => {
-  const r = P.cestaTourBusca(BC, 'COHIBA', bopt({ dentro: new Set(['2']) }));
-  eq(r.itens.map(x => x.c.chave), ['1']); assert.strictEqual(r.n, 1);
-  eq(P.cestaTourBusca(BC, 'partagas d', bopt()).itens.map(x => x.c.chave), ['3']);
-});
-t('busca: até 6 e o total', () => {
-  const muitos = Array.from({ length: 9 }, (_, i) => bc('m' + i, 'Marca ' + (9 - i), 'C2Go', 50));
-  const r = P.cestaTourBusca(muitos, 'marca', bopt({ naBase: new Set(muitos.map(c => c.chave)) }));
-  assert.strictEqual(r.itens.length, 6); assert.strictEqual(r.n, 9); assert.strictEqual(r.itens[0].c.nome, 'Marca 1');
-});
-t('busca: nada achado diz a loja', () => {
-  assert.ok(/Nenhum charuto.*Loja X/.test(P.cestaTourBusca(BC, 'partagas', bopt({ loja: 'Loja X' })).msg));
-});
-t('busca: selos de estoque e comprado antes', () => {
-  const r = P.cestaTourBusca(BC, 'cohiba', bopt({ selos: { 'cohiba robusto': 'no estoque' }, naBase: new Set(['1']) }));
-  eq(r.itens.map(x => x.selo), ['no estoque', 'já comprado']);
-});
-t('edita: substitui no lugar e refaz o total', () => {
-  const c = { itens: [BC[0], BC[2]], total: 190, loja: 'C2Go', pontos: 3, som: true };
-  const e = P.cestaTourEdita(c, BC[1], '1', 'pix');
-  eq(e.itens.map(x => x.chave), ['2', '3']); assert.strictEqual(e.total, 290); assert.strictEqual(e.editada, true); assert.strictEqual(e.pontos, null);
-  eq(c.itens.map(x => x.chave), ['1', '3']);
-});
-t('edita: sem alvo acrescenta; alvo sumido também', () => {
-  const c = { itens: [BC[0]], total: 100, loja: 'C2Go' };
-  assert.strictEqual(P.cestaTourEdita(c, BC[2], '', 'cartao').total, 210);
-  assert.strictEqual(P.cestaTourEdita(c, BC[2], 'zz', 'pix').itens.length, 2);
-});
-t('edita: tirar um charuto', () => {
-  const c = { itens: [BC[0], BC[2]], total: 190, loja: 'C2Go' };
-  const e = P.cestaTourEdita(c, null, '3', 'pix');
-  eq(e.itens.map(x => x.chave), ['1']); assert.strictEqual(e.total, 100);
-});
-
-/* Lista de desejos (2.38.0): os favoritos vendidos na loja da cesta, pelo id do catálogo ou pelo nome. */
-t('desejos na loja: acha pelo id do catálogo, depois pelo nome; sem preço ou noutra loja fica sem; marca o que já está na cesta', () => {
-  const ds = P.desejosLe([{ nome: 'Cohiba Siglo VI' }, { nome: 'Charuto Catalogo' }, { nome: 'Cohiba Sem Preço' }, { nome: 'Inexistente' }, { nome: 'Cohiba Robusto' }]);
-  const idDe = k => k === P.normName('Charuto Catalogo') ? '3' : '';
-  const r = P.desejosNaLoja(ds, BC, { loja: 'C2Go', pag: 'pix', dentro: new Set(['1']), idDe });
-  eq(r.map(x => [x.d.nome, x.c ? x.c.chave : null, !!x.dentro]), [['Cohiba Siglo VI', '2', false], ['Charuto Catalogo', '3', false], ['Cohiba Sem Preço', null, false], ['Inexistente', null, false], ['Cohiba Robusto', '1', true]]);
-  const r2 = P.desejosNaLoja(ds, BC, { loja: 'Loja X', pag: 'pix', dentro: new Set(), idDe });
-  eq(r2.filter(x => x.c).map(x => x.c.chave), ['4']);
-  eq(P.desejosNaLoja([], BC, { loja: 'C2Go', pag: 'pix', dentro: new Set(), idDe }), []);
 });
 
 console.log(ok + ' ok, ' + falhas + ' falhas');
