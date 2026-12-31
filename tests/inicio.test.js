@@ -1,14 +1,14 @@
 // Testes das funções puras da nova Início (2.13.0): lista da folha "Iniciar sessão", progresso do nível e textos do herói.
 // Uso: node tests/inicio.test.js
-// Avalia, num sandbox vm, os blocos @pure:base, @pure:sabores (normSabor) e @pure:inicio de index.html.
+// Avalia, num sandbox vm, os blocos @pure:base, @pure:sabores (normSabor), @pure:inicio e @pure:novidades de index.html.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const pick = tag => [...html.matchAll(new RegExp('\\/\\* @pure:' + tag + ' \\*\\/([\\s\\S]*?)\\/\\* @end:' + tag + ' \\*\\/', 'g'))].map(m => m[1]);
-const NOMES = ['inicioMeta', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe', 'hojeCartoes'];
+const NOMES = ['inicioMeta', 'nivelProgresso', 'quandoTexto', 'ultimaSessaoTexto', 'relogioTexto', 'resumoDiario', 'recebidosLinhas', 'haMin', 'vivosOrdem', 'temaEfetivo', 'temaBtnHtml', 'abaDe', 'hojeCartoes', 'APP_VERSION', 'NOVIDADES', 'novidadesPendentes'];
 const sb = {};
 vm.createContext(sb);
-vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
+vm.runInContext(pick('base').concat(pick('sabores'), pick('inicio'), pick('novidades')).join('\n') + '\nthis.__x={' + NOMES.map(n => n + ':typeof ' + n + '!=="undefined"?' + n + ':undefined').join(',') + '};', sb);
 const X = sb.__x;
 const plain = v => JSON.parse(JSON.stringify(v));
 
@@ -177,6 +177,29 @@ test('hojeCartoes: no máximo 2 cartões, na ordem pedido, lição e nível (2.3
   assert.deepStrictEqual(f({ prog: { faltam: 0, max: true, proximo: '' } }), []);
   const todos = f({ enviados: [{ itens: [{ name: 'B' }] }], sessoes: tres, prog: { faltam: 10, max: false, proximo: 'X' } });
   assert.deepStrictEqual(todos.map(c => c.tipo), ['pedido', 'licao']);
+});
+
+// ---- Aviso de atualização (2.42.1). Regra do Felipe: toda versão publicada diz aos membros o que mudou. ----
+test('a versão atual tem o texto do aviso, claro e curto', () => {
+  const N = plain(X.NOVIDADES);
+  assert.strictEqual(N[0].v, X.APP_VERSION, 'escreva a entrada da ' + X.APP_VERSION + ' no começo de NOVIDADES');
+  assert.strictEqual(new Set(N.map(n => n.v)).size, N.length, 'versão repetida');
+  N.forEach(n => {
+    assert.ok(n.itens.length >= 1 && n.itens.length <= 4, n.v + ': de 1 a 4 linhas');
+    n.itens.forEach(i => {
+      assert.ok(i.length === 2 && i[0].length > 0 && i[0].length <= 30 && i[1].length > 0 && i[1].length <= 140, n.v + ': ' + i[0]);
+      assert.ok(!/R\$|https?:|localStorage|SQL|\p{Extended_Pictographic}/u.test(i.join(' ')), n.v + ': preço, endereço, termo técnico ou emoji em ' + i[0]);
+    });
+  });
+});
+test('novidadesPendentes: só as que a pessoa não viu, até 3', () => {
+  const L = ['5', '4', '3', '2', '1'].map(v => ({ v, itens: [] })), f = vista => plain(X.novidadesPendentes(L, vista)).map(n => n.v).join('');
+  assert.strictEqual(f('5'), '', 'em dia');
+  assert.strictEqual(f('4'), '5');
+  assert.strictEqual(f('3'), '54', 'pulou uma');
+  assert.strictEqual(f('1'), '543', 'pulou muitas: as 3 últimas');
+  assert.strictEqual(f(null), '543', 'vinha de antes do aviso existir');
+  assert.strictEqual(f('0.9'), '543', 'versão fora da lista');
 });
 
 console.log(`\n${pass} ok, ${fail} falha(s)`);

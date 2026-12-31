@@ -720,7 +720,12 @@ details.terms div{display:flex; flex-direction:column; gap:8px; padding-top:10px
 details.lesson{border-top:1px solid var(--line); padding-top:10px}
 details.lesson summary{display:flex; justify-content:space-between; gap:10px}
 @media (max-width:380px){ .badges{grid-template-columns:1fr} }
-.appfoot{margin-top:12px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; color:var(--faint); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+.appfoot{margin-top:12px; padding-top:16px; border-top:1px solid var(--line); font-size:13px; color:var(--faint); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap}
+.appfoot button{min-height:44px; padding:0; border:0; background:none; color:inherit; font:inherit; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.novid h2{font-size:19px; line-height:1.25; margin:0}
+.novid ul{margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; font-size:15px; line-height:1.4}
+.novid .btn{align-self:flex-start; min-height:44px}
+.novid:focus{outline:none}
 .kv{display:grid; grid-template-columns:auto 1fr; gap:6px 14px; font-size:15px}
 .kv dt{color:var(--faint)} .kv dd{margin:0; font-weight:600; overflow-wrap:anywhere}
 .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(20px + env(safe-area-inset-bottom, 0px)); background:var(--fg); color:var(--bg); padding:10px 16px; border-radius:12px; font-weight:600; z-index:50; max-width:calc(100% - 32px)}
@@ -1231,8 +1236,20 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 (function(){
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
-/* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.42.0', APP_BUILD='31/12/2026';
+/* @pure:novidades */
+/* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO), sempre com a entrada dela no começo de NOVIDADES. */
+var APP_VERSION='2.42.1', APP_BUILD='31/12/2026';
+/* Aviso de atualização (2.42.1): o que mudou, para quem usa, de 1 a 4 linhas [título, texto]; a mais nova primeiro. nome: o número mostrado, se não for o da versão. */
+var NOVIDADES=[
+  {v:'2.42.1',nome:'2.42',itens:[
+    ['Minha cesta','guarde na aba Cesta os charutos que quer comprar, já separados por loja.'],
+    ['Pôr na cesta','o botão está no "+", no Catálogo e no Acervo.'],
+    ['Pedido pronto','confira o texto e envie ou copie. Os charutos pedidos saem da cesta.'],
+    ['Celular e PC iguais','com a mesma conta do clube, a cesta, os desejos e os pedidos aparecem nos dois.']]}
+];
+/* As que a pessoa não viu, até 3. vista fora da lista (ou null) é anterior a todas. */
+function novidadesPendentes(lista,vista){var i=lista.map(function(n){return n.v;}).indexOf(vista);return lista.slice(0,i<0?3:Math.min(i,3));}
+/* @end:novidades */
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -3745,7 +3762,7 @@ function render(){renderN++;
   var pfoco=!fid&&ae&&ae.tagName!=='BUTTON'&&ae.getAttribute&&ae.getAttribute('data-act')==='mandala-nota'&&app.contains(ae)?ae.getAttribute('data-v'):null;
   var dfoco=!fid&&ae&&ae.tagName==='SUMMARY'&&app.contains(ae)&&(ae.parentNode.getAttribute('data-pdet')||ae.parentNode.getAttribute('data-dobra'));
   var fsel=null,fidx=0;if(!fid&&ae&&ae.tagName==='BUTTON'&&app.contains(ae)&&ae.getAttribute('data-act')){fsel='button[data-act="'+CSS.escape(ae.getAttribute('data-act'))+'"]'+(ae.hasAttribute('data-id')?'[data-id="'+CSS.escape(ae.getAttribute('data-id'))+'"]':'');fidx=Array.prototype.indexOf.call(app.querySelectorAll(fsel),ae);}
-  app.innerHTML=viewHome()+(MAIS_ABAS.indexOf(state.tab)>=0?maisHtml():'')+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><span class="num">Versão '+APP_VERSION+' · '+APP_BUILD+'</span></footer>';
+  app.innerHTML=viewHome()+(MAIS_ABAS.indexOf(state.tab)>=0?maisHtml():'')+barraHtml(abaDe(state.tab))+'<footer class="appfoot"><span>Diário de Degustação</span><button type="button" class="num" data-act="nov-ver">Versão '+APP_VERSION+' · '+APP_BUILD+'<span class="sr">, ver novidades</span></button></footer>';
   var cq=fid?document.getElementById(fid):null;if(cq){cq.focus({preventScroll:true});try{cq.setSelectionRange(qf[0],qf[1]);}catch(e){}}
   if(tfoco){var tf=app.querySelector(tfoco);if(tf)tf.focus({preventScroll:true});}
   if(pfoco!=null){var pf=app.querySelector('#mandala [data-act="mandala-nota"][data-v="'+CSS.escape(pfoco)+'"]');if(pf)pf.focus({preventScroll:true});}
@@ -3911,7 +3928,7 @@ function ritmoTick(){var c=Math.floor((Date.now()-ritmo.inicio)/(ritmo.periodo*1
 function ritmoStart(){ritmo.on=true;ritmo.inicio=Date.now();ritmo.ciclo=0;if(!ritmo.timer)ritmo.timer=setInterval(ritmoTick,250);requestWake();}
 function ritmoStop(){var era=ritmo.on||ritmo.timer;ritmo.on=false;if(ritmo.timer)clearInterval(ritmo.timer);ritmo.timer=null;if(era)releaseWake();}
 /* Ganchos de teste (tests/ui-guia.js). */
-window.__t={renderN:function(){return renderN;},lessonsRead:function(){return lessonsRead();},mapasDados:function(){return mapasDados(catalogItems(),state.cigars,state.sessions);},
+window.__t={novidades:function(v){if(v!==undefined){novVista=v;novAberto=false;}return novVista;},novidadesEntrada:novidadesEntrada,renderN:function(){return renderN;},lessonsRead:function(){return lessonsRead();},mapasDados:function(){return mapasDados(catalogItems(),state.cigars,state.sessions);},
   estudoProvados:function(){return estudoItens(catalogItems(),state.cigars,state.sessions).filter(function(x){return x.a.degust==='provado';}).length;},guideOfDay:guideOfDay,journey:function(){return journey();},guiaLidos:function(){return guiaLidos();},guiaChave:guiaChave,GUIDE:GUIDE,humidorStatus:humidorStatus,ritmo:ritmo,state:state,render:function(){render();},rerender:function(){rerender();},
   cesta:function(v){if(v!==undefined)cesta=v;return cesta;},desejos:function(v){if(v!==undefined){desejos=v;estudoBase=null;}return desejos;},minhaCesta:function(v){if(v!==undefined)minhaCesta=v;return minhaCesta;},listas:function(v){if(v!==undefined)listas=v;return listas;},syncListas:function(sb,u){return syncListas(sb,u);},cestaEntrada:function(){cestaEntrada();},cestaModo:function(v){if(v!==undefined){CESTA_MODO=v;render();}return CESTA_MODO;},catalogItems:function(){return catalogItems();},
   cloud:cloud,setClubApi:function(o){var p=clubApi;clubApi=o;return p;},refreshClub:function(f){return refreshClub(f);},canSync:function(){return canSync();},
@@ -4039,7 +4056,17 @@ function reguaInicioHtml(){
   return '<section class="isec ireg" aria-labelledby="rg-t"><div class="isec-h"><span class="ico">'+REGUA_ICON+'</span><div class="tt"><h2 id="rg-t">Régua de bitola</h2><span>Formatos, medidas e composição</span></div></div>'+
     '<div class="ireg-corpo">'+reguaSilhuetaSvg(124,50,'parejo',{icone:true,uid:'ini',escala:200})+'<p>Mexa no comprimento e no ring e veja o formato mudar.</p></div>'+
     '<button type="button" class="btn" data-act="regua-abrir" data-id="inicio">Abrir a régua</button></section>';}
-function viewInicio(){return heroiHtml()+hojeHtml()+vivosInicioHtml()+diarioInicioHtml()+clubeInicioHtml();}
+/* Aviso de atualização (2.42.1): cartão no topo da Hoje até o "Entendi"; com sessão aberta, abaixo dela. A versão vista é do aparelho. */
+var novVista=ls('diario-novidades'),novAberto=false;
+function novidadesVistas(){novAberto=false;novVista=NOVIDADES[0].v;ls('diario-novidades',novVista);}
+/* Aparelho novo não tem novidade a contar. O convite do link (clube-convite) chega antes do primeiro uso e não conta como uso. */
+function novidadesEntrada(){if(novVista)return;var usado=state.cigars.length+state.sessions.length>0;
+  try{usado=usado||Object.keys(localStorage).some(function(k){return /^diario-|^clube-profile$/.test(k);});}catch(e){}
+  if(!usado)novidadesVistas();}
+function novidadesHtml(){if(!state.loaded)return '';var L=novAberto?NOVIDADES.slice(0,3):novidadesPendentes(NOVIDADES,novVista);if(!L.length)return '';
+  return '<section class="card novid" id="novidades" aria-label="Novidades do app" tabindex="-1">'+L.map(function(n){return '<h2>Novidades da versão '+esc(n.nome||n.v)+'</h2><ul>'+
+    n.itens.map(function(i){return '<li><b>'+esc(i[0])+':</b> '+esc(i[1])+'</li>';}).join('')+'</ul>';}).join('')+'<button type="button" class="btn primary" data-act="nov-ok">Entendi</button></section>';}
+function viewInicio(){return (openSession()?heroiHtml()+novidadesHtml():novidadesHtml()+heroiHtml())+hojeHtml()+vivosInicioHtml()+diarioInicioHtml()+clubeInicioHtml();}
 /* Cartões da Hoje (2.34.0): hojeCartoes decide; aqui só os dados e o desenho. */
 var HOJE_ROT={pedido:'Na sua cesta',licao:'Para você agora',nivel:'Seu nível'};
 function hojeHtml(){if(!state.loaded)return '';
@@ -5572,6 +5599,8 @@ document.addEventListener('click',function(ev){
     case 'refreshfeed': loadFeed(); break;
     case 'clubrefresh': refreshClub(true); break;
     case 'msgsend': sendMsg(id); break;
+    case 'nov-ok': {novidadesVistas();render();var fn=document.querySelector('#app .heroi button');if(fn)fn.focus({preventScroll:true});break;}
+    case 'nov-ver': {novAberto=true;state.tab='inicio';state.view='home';render();scrollTo(0,0);var nv=document.getElementById('novidades');if(nv)nv.focus({preventScroll:true});break;}
     case 'avisook': {dismissAviso();var fa=document.querySelector('#app [data-act="inicio-avisos"]');if(fa)fa.focus({preventScroll:true});break;}
     case 'avisover': state.tab='conta'; state.view='home'; dismissAviso(); refreshClub(true).then(function(){state.rolarPara='avisos';rerender();}); break;
     case 'post': state.postDe={view:state.view,tab:state.tab,y:window.scrollY}; state.view='post'; state.postUid=id; render(); window.scrollTo(0,0); fetchFeedPhotos(); break;
@@ -5686,7 +5715,7 @@ window.addEventListener('appinstalled',function(){installPrompt=null;toast('App 
 
 function init(){
   render();aoVivoTimer=setInterval(aoVivoTick,15000);
-  openDB().then(function(d){idb=d;return loadAll();}).catch(function(){state.dbError=true;state.loaded=true;}).then(function(){cestaEntrada();render();cloudInit();});
+  openDB().then(function(d){idb=d;return loadAll();}).catch(function(){state.dbError=true;state.loaded=true;}).then(function(){novidadesEntrada();cestaEntrada();render();cloudInit();});
   try{if(navigator.storage&&navigator.storage.persisted){navigator.storage.persisted().then(function(p){busy.persisted=p;if(!p&&navigator.storage.persist)return navigator.storage.persist().then(function(v){busy.persisted=v;});}).then(function(){if(state.tab==='conta'&&state.view==='home')render();}).catch(function(){});}}catch(e){}
   /* 2.26.0: o medidor na tela saiu; apaga a calibração que ele guardava. */
   try{localStorage.removeItem('diario-regua-pxmm');}catch(e){}
