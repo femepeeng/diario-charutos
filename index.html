@@ -650,6 +650,7 @@ input[type=range]{width:100%; accent-color:var(--ember); min-height:44px}
 .alert b{color:var(--warn)}
 .alert.err{border-color:var(--bad)} .alert.err b{color:var(--bad)}
 .hint{font-size:14px; color:var(--muted); padding:12px 14px; border-radius:12px; background:var(--surface2)}
+.hint ul{list-style:none; margin:6px 0 0; padding:0; display:grid; gap:6px}
 details.terms{font-size:14px; color:var(--muted)}
 details.terms summary{cursor:pointer; color:var(--fg); font-weight:600}
 details.terms div{display:flex; flex-direction:column; gap:8px; padding-top:10px}
@@ -705,6 +706,7 @@ details.terms div{display:flex; flex-direction:column; gap:8px; padding-top:10px
 .suggest{border-color:var(--ember)}
 .ficha{display:flex; flex-direction:column; gap:10px}
 .ficha dl{display:grid; grid-template-columns:auto 1fr; gap:6px 12px; margin:0; font-size:14px}
+.ficha .terms summary{padding:12px 0}
 .ficha dt{color:var(--faint)} .ficha dd{margin:0; color:var(--fg)}
 details.lesson{border-top:1px solid var(--line); padding-top:10px}
 details.lesson summary{display:flex; justify-content:space-between; gap:10px}
@@ -1221,7 +1223,7 @@ window.TOUR_DADOS = {"nome":"Cardápios Charutos 2 Go 19-11-2026 - com preços d
 'use strict';
 var APP_ID='diario-degustacao', BACKUP_VERSION=1;
 /* Versão do app: atualize a cada publicação no GitHub (MAIOR.MENOR.CORREÇÃO). */
-var APP_VERSION='2.40.0', APP_BUILD='22/12/2026';
+var APP_VERSION='2.41.0', APP_BUILD='31/12/2026';
 /* Cesta: 'tour' (2.29.0, a cesta do Tour com preço e lojas, decisão do Felipe em 10/12/2026) ou 'classica' (a de até a 2.28.0, sem preço; volta se o app for comercializado). */
 var CESTA_MODO='tour';
 /* @pure:base */
@@ -1632,21 +1634,21 @@ function vitolaClass(p){if(!p)return null;var L=p.len,G=p.ring;
 function ringEffect(p){if(!p)return '';if(p.ring<=44)return 'Bitola fina: a capa responde por boa parte do sabor, e a brasa esquenta rápido. Pede baforadas mais espaçadas.';
   if(p.ring>=52)return 'Bitola grossa: mais tripa no blend, fumaça mais fresca e volumosa. O sabor vem mais do miolo do que da capa.';
   return 'Bitola média: equilíbrio entre o sabor da capa e o do blend da tripa.';}
-/* opt (Catálogo de estudo): {cat:true} para um item do catálogo, sem id de diário e com os avisos do que o catálogo não traz; {dl:'<dt>…'} acrescenta linhas à lista. */
+/* opt: {cat:true} item do Catálogo de estudo, sem id de diário; {dl:'<dt>…'} acrescenta linhas; {curta:true} (sessão) deixa à vista país, capa, capote, recheio e formato, e fecha o resto em "Ver ficha completa". */
 function fichaHtml(c,name,opt){
-  opt=opt||{};var cc=c||{name:name},p=parseVitola(cc.vitola),vc=vitolaClass(p),w=wrapperOf(cc),tr=terroirOf(cc),own=c&&c.id!=null&&!opt.cat?done().filter(function(s){return s.cigarId===c.id&&s.durationMin;}):[];
-  var h='<div class="ficha"><dl>';
-  if(vc)h+='<dt>Formato</dt><dd>'+esc(vc[0])+' · '+p.len+' mm, ring '+p.ring+' ('+numStr(p.mm)+' mm)</dd><dt>Duração típica</dt><dd>'+esc(vc[1])+(own.length?' · a sua: '+Math.round(avg(own.map(function(s){return s.durationMin;})))+' min':'')+'</dd>';
-  if(w&&WRAPPERS[w])h+='<dt>Capa</dt><dd>'+esc(WRAPPERS[w][0])+(cc.wrapper?'':' <span class="faint">(estimada pelo nome/origem)</span>')+'</dd>';
-  if(cc.origin)h+='<dt>Origem</dt><dd>'+esc(cc.origin)+'</dd>';
-  h+=(opt.dl||'')+'</dl>';
-  if(w&&WRAPPERS[w])h+='<p>'+esc(WRAPPERS[w][1])+'</p>';
-  if(p)h+='<p>'+esc(ringEffect(p))+'</p>';
-  if(tr)h+='<p>'+esc(tr)+'</p>';
-  h+='<p>'+esc(cutTipOf(cc))+'</p>';
-  if(opt.cat){if(!p||!w)h+='<p class="faint" style="font-size:13px">'+(!p?'O catálogo não traz a bitola deste item, então o formato e a duração ficam sem estimativa. ':'')+(!w?'O catálogo não informa a capa deste item.':'')+'</p>';}
-  else if(!p||!w)h+='<p class="faint" style="font-size:13px">'+(!p?'Informe a bitola como comprimento x ring (ex.: 129 x 42 mm ou 5 x 50) para ver o formato. ':'')+(!w?'Escolha a capa em Editar para ver o perfil da folha.':'')+'</p>';
-  return h+'</div>';
+  opt=opt||{};var cc=c||{name:name},d=fichaDados(cc),p=d.p,vc=vitolaClass(p),tr=terroirOf({origin:d.pais}),noDiario=!!c&&c.id!=null&&!opt.cat,own=noDiario?done().filter(function(s){return s.cigarId===c.id&&s.durationMin;}):[];
+  var lin=function(t,v,obs){return '<dt>'+t+'</dt><dd>'+(v?esc(v)+(obs?' <span class="faint">('+obs+')</span>':''):'<span class="faint">sem informação</span>')+'</dd>';};
+  var h='<div class="ficha"><dl>'+lin('País',d.pais)+lin('Capa',d.capa,d.capaEstimada?'estimada pelo nome/origem':'')+lin('Capote',d.capote)+lin('Recheio',d.recheio)+
+    lin('Formato',vc?vc[0]+', '+p.len+' mm, ring '+p.ring:d.fmt,vc?'':'pelo nome, sem medidas')+'</dl>';
+  if(d.peloNome)h+='<p class="faint" style="font-size:13px">Composição encontrada pelo nome; confira no rótulo.</p>';
+  if(noDiario&&(!p||!d.capa))h+='<p class="faint" style="font-size:13px">'+(!p?'Informe a bitola como comprimento x ring (ex.: 129 x 42 mm ou 5 x 50) para ver o formato. ':'')+(!d.capa?'Escolha a capa em Editar para ver o perfil da folha.':'')+'</p>';
+  var dl=(vc?lin('Duração típica',vc[1]+(own.length?' · a sua: '+Math.round(avg(own.map(function(s){return s.durationMin;})))+' min':''))+lin('Diâmetro',numStr(p.mm)+' mm'):'')+(opt.dl||''),r=dl?'<dl>'+dl+'</dl>':'';
+  if(WRAPPERS[d.w])r+='<p>'+esc(WRAPPERS[d.w][1])+'</p>';
+  if(p)r+='<p>'+esc(ringEffect(p))+'</p>';
+  if(tr)r+='<p>'+esc(tr)+'</p>';
+  r+='<p>'+esc(cutTipOf(cc))+'</p>';
+  if(opt.cat&&!p)r+='<p class="faint" style="font-size:13px">O catálogo não traz a bitola deste item, então o formato e a duração ficam sem estimativa.</p>';
+  return h+(opt.curta?'<details class="terms"><summary>Ver ficha completa</summary><div>'+r+'</div></details>':r)+'</div>';
 }
 /* ===== Curadoria: Catálogo da aba Cesta (ex-Para provar) ===== */
 /* @pure:curadoria */
@@ -2509,6 +2511,138 @@ function reguaCamLenMm(pontasPx,cartaoPx,f,dMm){var p=_camN(pontasPx),c=_camN(ca
   return p*RG_CARTAO.w/c*(H-d/2)/H;}
 function reguaRingDoMm(mm){var m=_camN(mm);return m?Math.round(m*64/25.4):null;}
 /* @end:regua */
+/* @pure:ficha */
+/* Composição por linha (2.41.0), de fonte pública: página do fabricante, da loja ou da crítica. Regra: [palavras do nome, capa, capote, recheio, país de fabricação].
+   Vale a primeira regra com todas as palavras no nome; '' nas palavras = a linha inteira; '' num texto = sem fonte. Só as palavras = edição de composição própria, que não herda a da linha.
+   Onde as fontes se contradizem, fica só a parte em que concordam. O país entra aqui só nas linhas sem país em CAT_LINES. Sem loja, preço ou endereço (Lei 9.294/1996). */
+var CAT_BLEND=(function(){
+  var N='Nicarágua',R='República Dominicana',H='Honduras',M='México',I='Indonésia',B='Brasil',K='Camarões',HN='Honduras e Nicarágua',RN='República Dominicana e Nicarágua',
+    CE='Connecticut, cultivada no Equador',CS='Connecticut Shade, cultivada no Equador',CB='Connecticut Broadleaf, EUA',OL='Olor, cultivado na República Dominicana',SE='Sumatra, cultivada no Equador',HE='Habano, cultivada no Equador',HR='Habano Rosado, cultivada no Equador',
+    ES='Equador, cultivada ao sol',SA='San Andrés, México',CN='Corojo, cultivada na Nicarágua',CH='Corojo, cultivada em Honduras',J='Nicarágua (Jalapa)',MF='Mata Fina, Brasil',CU='Cubra, Brasil',AR='Arapiraca, Brasil',
+    BA='Brasil (Bahia)',BF='Brasil (Mata Fina)',BN='Brasil (Mata Fina e Mata Norte)',BC='Brasil (Mata Fina e Cubra)',BS='Brasil (sementes cubanas)',BZ='Brasil (Amazônia, Mata Fina e Cubra)',CV='Cuba e Nicarágua, segundo o varejo';
+  return {
+  /* fora de Cuba */
+  afa:[['',CB,R,R]],afcz:[['','','',R]],afcu:[['','Connecticut Broadleaf maduro, EUA','',R]],afcl:[['',K,R,R]],afex:[['maduro','Connecticut maduro','',R],['',ES,'',R]],
+  afch:[['rosado'],['sun grown',ES,R,R],['natural','Connecticut Shade, EUA',R,R]],afda:[['pasion',R,R,R]],afdc:[['',K,R,R]],
+  afgr:[['candela','Candela, cultivada no Equador',R,R],['maduro',CB,R,R],['sun grown',ES,R,R],['natural',K,R,R]],
+  afhe:[['between'],['natural',K,R,R],['',K,R,R]],afmg:[['','Habano Rosado, cultivada ao sol no Equador',R,R]],
+  afox:[['society','não divulgada','não divulgado','não divulgado'],['oro oscuro',R,R,R],['',R,R,R]],afrp:[['happy ending','Equador',R,RN],['signature','Equador','','']],
+  ajf:[['','Connecticut Shade',SA,N]],ajfer:[['puro especial',N,N,N],['cameroon',K,N,N],['oscuro',N,J,N],['enclave',HR,K,N],['bellas artes','Nicarágua (folha híbrida)','Nicarágua (Quilalí)',''],['dias de gloria',N,N,N],['last call',HR,N,N]],
+  aba:[['','Habano, cultivada ao sol na Nicarágua',N,N]],abb:[['',N,'inclui Nicarágua',N]],abh:[['hooligan','','','',H],['',N,SE,'Honduras e Panamá',H]],abd:[['','',HN,HN]],abk:[['','Habano, cultivada em Honduras','inclui Nicarágua',HN,N]],
+  abm:[['','Habano, cultivada em Honduras',HN,HN]],abp:[['',CH,J,HN]],ab4:[['maduro','San Andrés maduro, México',B,N],['',N,B,N]],alebra:[['gatekeeper',HE,N,RN],['sumatra',SE,'','']],
+  avo:[['','Equador',M,RN]],cap:[['jack',N,N,N]],avo2:[['classic',CE,R,R]],bri:[['','',N,N]],brihou:[['double connecticut','Connecticut Shade','Connecticut Broadleaf',N]],bvd:[['',CE,'Sumatra, cultivado no Brasil','Brasil, República Dominicana, Nicarágua e EUA (Kentucky)']],bvi:[['','Equador',M,'não divulgado',R]],
+  cao:[['amazon basin',SE,N,'Brasil (Bragança), Colômbia e República Dominicana',N],['thunder smoke','Honduras (Olancho)',SA,'Camarões, África do Sul e Zimbábue',N],
+    ['bones',CB,'Connecticut Shade, EUA','inclui Honduras e Nicarágua',H],['bx3',MF,AR,'Brasil (Mata Fina), Nicarágua, Honduras e México',N],['cameron',K,N,N,N],['gold maduro',AR,N,N,N],['gold',CE,'',N,N],
+    ['vision',K,R,'Nicarágua, Honduras e República Dominicana'],['session','Connecticut Shade',R,RN,R],['camshaft',CB,'Habano de Connecticut, EUA','inclui República Dominicana'],['zocalo',SA,'África',N],['piston',CB,'',N],
+    ['consigliere',B,H,'Colômbia, República Dominicana e Nicarágua',N],['colombia','Honduras (Jamastrán)',K,'Brasil e Colômbia',N],['fasa noche','Connecticut Broadleaf',K,RN],['surplus maduro','','','',N],['surplus shade','','','',N],['surplus','','','',N],['flavours','','','',N]],
+  caobr:[['',AR,'','']],caom:[['','Maduro Medio Tiempo, EUA',R,RN,R]],caon:[['','Colorado','Honduras (Jamastrán)',N]],caop:[['',HE,N,N]],
+  davm:[['',CE,R,R]],davy:[['','República Dominicana (Yamasá)','República Dominicana (Yamasá)',RN]],davw:[['late hour',HE,M,RN,R],['',HE,SA,RN,R]],
+  davn:[['box pressed',N,'',N,N],['diadema','','',N,N],['',N,J,'Nicarágua (Estelí, Condega e Ometepe)',N]],dav:[['signature',CE,'',R],['grand cru',CE,R,R],['escurio','Habano 2000, cultivada no Equador',CU,'Brasil e República Dominicana'],['aniversario',CE,R,R],['puro dominicano',R,R,R]],
+  dcm:[['',ES,R,R]],diacro:[['julius','Havana, cultivada no Equador',R,'inclui República Dominicana'],['black diamond','Connecticut Havana',R,R]],
+  ddc:[['special edition',CE,R,'República Dominicana e Honduras'],['cask'],['',CS,R,'Brasil e República Dominicana']],dda:[['',CS,'','']],dea:[['',R,M,R]],
+  defs:[['',CS,I,I]],defm:[['','',I,I]],de9:[['',CB,MF,HN]],det:[['','Habano, cultivada em Connecticut (EUA)',MF,HN]],de10:[['','Criollo, cultivada em Connecticut (EUA)',SA,HN]],defg:[['','Habano 2000, cultivada na Nicarágua',I,I]],
+  deu:[['h99','Corojo, cultivada em Connecticut (EUA)',SA,'Honduras, Nicarágua e EUA'],['papas fritas','Connecticut Broadleaf maduro, EUA',MF,HN]],
+  den:[['brujito',CB,SA,'Nicarágua (Estelí e Jalapa)'],['adobe','Habano',B,'Nicarágua (Estelí e Jalapa)']],deu10:[['',SA,CB,N]],deum:[['','San Andrés maduro, México','Connecticut, EUA','Brasil e Nicarágua']],deus:[['',CS,'Sumatra',RN]],desg:[['','Sumatra, cultivada ao sol no Equador','Connecticut, EUA','inclui Nicarágua']],
+  epe:[['',N,N,N]],epp:[['','Habano, cultivada em Connecticut (EUA)','Equador',N]],ep:[['black swan',HE,'',''],['new wave',CE,R,RN],['dusk','Connecticut Broadleaf','','']],espino:[['wasabi','Candela','',''],['murcielago','San Andrés maduro, México',N,N]],
+  fdc:[['maduro','San Andrés maduro, México',H,HN],['','Connecticut','',HN]],fdcp:[['','Honduras (Copán)','Honduras (Copán)','Honduras (Copán)']],fdo:[['maduro',N,N,N],['','Connecticut, cultivada na Nicarágua',N,N]],
+  frt:[['inverso','Habano, cultivada na Nicarágua',HE,RN,N],['navetta',HE,R,N,N],['bianco',SA,R,'EUA, Peru e Nicarágua'],['classico',N,'Equador','Peru e Nicarágua',N],['oro',CE,'','inclui República Dominicana',R],['arlequin ct','','','',N],['arlequin',SA,'Equador','Peru e Nicarágua',N],['camo rosso','Habano','','',N]],
+  gkc:[['15','Criollo 98, cultivada na República Dominicana',OL,R,R],['12','Equador','',N,N],['18','Corojo, cultivada na República Dominicana',R,R,R],['21','Connecticut Shade, EUA',R,R,R]],gkg:[['silver',AR,'Criollo, cultivado na República Dominicana','Brasil e Nicarágua'],['gold',HE,'Criollo 97','República Dominicana, Nicarágua e EUA']],gkn:[['',CN,N,N]],
+  gur:[['coleccion especial','Connecticut (folha híbrida)','Sumatra, cultivada no México','Habano e Connecticut Broadleaf',R],['classic coffee',CE,N,'Habano',R],['cafe tabac','','','',R],['revenant maduro',SA,K,'Nicarágua e folha híbrida T-13',R],['havana blend',SA,'','',N],['pure evil','Habano',N,N,N],['35th','Habano',I,'Criollo 98 e Nicarágua (Estelí)',R]],
+  jdna:[['brasil',N,N,'Brasil (Mata Fina) e Nicarágua'],['',N,N,N]],jdnct:[['',CE,N,N]],jdnd:[['',CN,N,N]],jdng:[['',N,N,N]],jdnc:[['','dupla: Connecticut do Equador e Criollo da Nicarágua',N,N]],
+  jdn5:[['',SA,N,N]],jdn50:[['',N,N,N]],jdncl:[['gordito','Habano Criollo, cultivada na Nicarágua',N,N],['',CE,N,N]],jdnms:[['gordito','Habano Criollo, cultivada na Nicarágua',N,N],['','Equador',N,N]],jdn45:[['',N,N,N]],jdnu:[['',CE,N,N]],jdnr:[['',N,N,N]],
+  joyden:[['dos cientos',HE,M,'República Dominicana, Honduras e Nicarágua']],lm:[['','','',N]],
+  mac:[['emissary','Broadleaf claro, EUA','Nicarágua (Condega)','inclui República Dominicana',H],['estate reserve',CS,CB,'inclui Brasil (Mata Fina) e Nicarágua (Jalapa)'],['gran reserva','Equador',R,'Brasil e Nicarágua'],['heritage',CS,M,'República Dominicana e México'],
+    ['brazilian shade','Connecticut Shade, cultivada no Brasil',SA,'Brasil (Mata Fina), Nicarágua (Jalapa) e República Dominicana'],['inspirado green',AR,I,'inclui Colômbia',R],['inspirado orange',H,'Honduras (Jamastrán)','República Dominicana, Honduras e Nicarágua'],['inspirado black',CB,'Sumatra, cultivado no Equador',N,R],['inspirado red',HE,N,HN,N],['inspirado white',CS,I,'Nicarágua e México'],
+    ['vintage 2013 maduro','Connecticut Broadleaf maduro, EUA','Honduras (Olancho)','inclui Brasil (Mata Fina)'],['maduro','Connecticut Broadleaf maduro, EUA',SA,'República Dominicana e México',R]],
+  dpgc:[['',N,N,N]],dpgo:[['',CN,N,N]],dpgj:[['',CN,N,N]],myfat:[['flor de las antillas','Nicarágua, cultivada ao sol',N,N]],mfa:[['','Habano Oscuro, cultivada no Equador',N,N]],mob:[['liga maestro',N,N,N],['tierra volcan',J,'Nicarágua (Condega)','Nicarágua (Jalapa e Condega)']],
+  mto:[['maduro','Sumatra, cultivada no México',B,'Brasil e Nicarágua',R],['',CE,'Sumatra, cultivada no México','República Dominicana e Indonésia',R]],
+  nub:[['cameroon',K,N,N],['connecticut',CE,N,N],['maduro',B,N,N],['sun grown',ES,N,N]],olmb:[['','','Habano, cultivado na Nicarágua',N]],olct:[['',CE,N,N]],olg:[['',K,N,N]],olo:[['maduro','',N,N],['','Habano, cultivada na Nicarágua',N,N]],
+  olv:[['maduro','',N,J],['tabolisa'],['','',N,J]],olm:[['maduro','San Andrés maduro, México',N,J],['2024',ES,N,N],['2022',SE,N,N],['2023'],['2025'],['',SE,N,J]],oli:[['snake',SE,'',N]],
+  pcb:[['',MF,'Sumatra, cultivada no México','Brasil e República Dominicana']],pdm:[['corojo','Corojo, cultivada no Equador',N,N],['maduro','Connecticut Broadleaf maduro, EUA',N,N],['shade',CS,N,N]],
+  quo:[['maduro','Sumatra maduro','Connecticut Broadleaf',N],['shade',CS,'Sumatra',N],['','Sumatra, cultivada ao sol no Equador',N,N]],
+  ssmq:[['',CB,N,N]],sssc:[['paladin'],['',SA,HE,N]],ssso:[['brulee'],['',HE,M,'Nicarágua e EUA (Pensilvânia)']],
+  vf98:[['25 anos'],['nabateos'],['',HE,I,'Nicarágua, Colômbia e República Dominicana']],vfc:[['ano'],['tributo'],['brasilis','Equador','',RN],['',CE,I,'Colômbia, República Dominicana e Honduras']],
+  vfn:[['salomones'],['gran reserva'],['','Habano 2000, cultivada na Nicarágua',J,'Nicarágua (Jalapa e Estelí)']],vf2:[['coupage'],['capa 20'],['','Criollo, cultivada no México',R,R]],
+  grahon:[['gh house corojo','Corojo','',''],['gh house connecticut','Connecticut','',''],['gh house criollo','Criollo','',''],['connecticut','Connecticut',N,N],['corojo',CN,'Habano','Nicarágua e Costa Rica'],['criollo',N,'','Nicarágua, Costa Rica e México'],
+    ['vintage 2003','Corojo','','Nicarágua, Costa Rica e República Dominicana'],['cristales','','',HN],['seconds robusto','','','Nicarágua e Costa Rica'],['seconds toro','','','Nicarágua e Costa Rica']],
+  mgar:[['edmundo'],['',R,R,R]],
+  rocpat:[['conviction',SA,N,N,H],['year of the horse',SA,'',HN,N],['20th anniversary',SE,'','',H],['decade',SE,N,N,H],['dark star',CH,H,HN,H],['vintage 2003',K,N,RN,H],['dbs',SA,N,'inclui Honduras',N],['vintage 1999','Connecticut, EUA',N,RN,H],['second edition',SA,'','',N],
+    ['emerald',HE,'Nicarágua e México',HN,N],['sun grown maduro','Broadleaf, EUA','','',N],['sun grown','Sumatra, cultivada ao sol no Equador',R,RN,N],['fifty five',N,'Costa Rica',N,N],['number 6',CH,'Honduras (Jamastrán)',HN,H],['edge corojo',CH,N,HN,H],['edge habano nicaragua','Habano, cultivada na Nicarágua',N,N,N],['edge maduro','Costa Rica (maduro)',N,HN,H],['edge connecticut',CE,N,HN,H],
+    ['lb1','','',HN,H],['vintage 1990','Broadleaf, cultivada em Honduras',N,RN,H],['vintage 1992',SE,N,RN,H],['disciple',SA,N,N,N],['sixty',SA,N,N,N],['grand reserve','não divulgada','não divulgado','não divulgado',N],['smoke shade','','','',H]],
+  donfer:[['cuban sandwich'],['generosos','Candela ou Broadleaf, conforme a versão','',''],['exigente maduro',CU,'Sumatra, Indonésia','Nicarágua, República Dominicana e Peru'],['boss maduro','',J,'Nicarágua (Jalapa, Estelí e Condega)'],['boss','Habano 2000, cultivada no Equador',J,'Nicarágua (Jalapa, Estelí e Condega)'],
+    ['maximus','Habano 2000, cultivada no Equador',J,'Nicarágua (Jalapa, Estelí e Condega)'],['maduro','','',N],['','','','inclui Nicarágua']],
+  per:[['terra de santa cruz','Habano 2000 Rosado','Criollo, cultivado na Nicarágua (Condega)','Nicarágua (Estelí)'],['carlos pereda','Habano 2000','','Corojo e Criollo',N],['ferrera','','','Honduras, Nicarágua, Indonésia e Costa Rica'],['artesano persa','Habano, cultivada em Honduras','','Criollo e Corojo'],
+    ['rico cigars'],['serie artesano'],['diosa latina'],['mf brasil'],['brasil','Cuba, segundo o varejo','',''],['mf robusto','Habano 2000, cultivada na Nicarágua','Criollo, cultivado na Nicarágua (Condega)','Nicarágua (Jalapa e Ometepe) e Honduras (Jamastrán)'],
+    ['mf toro','Habano 2000, cultivada na Nicarágua','Criollo, cultivado na Nicarágua (Condega)','Nicarágua (Jalapa e Ometepe) e Honduras (Jamastrán)'],['maduro','','',CV],['','Cuba, segundo o varejo','',CV]],
+  flodel:[['president maduro','Habano, cultivada no Equador e envelhecida em barril de carvalho',N,RN],['15 anniversary','','Criollo, cultivado na Nicarágua (Somoto)',RN],['legend'],['silver'],['double wrapper','dupla: Habano e Connecticut','',''],['lanceros maduro',HE,'',RN],['maduro',HE,'',N],['',HE,'',N]],
+  tos:[['toscanello rosso','Kentucky, Itália','','Itália, América do Sul e Extremo Oriente'],['toscanello nero','Kentucky, Itália','','Itália, América do Sul e Extremo Oriente'],['toscanello macchiato','Kentucky, Itália','','Itália, América do Sul e Extremo Oriente'],['garibaldi','Kentucky, Itália','','Itália e EUA'],['antico','Kentucky, Itália','','Itália e EUA'],['','Kentucky, Itália','','']],
+  donble:[['senior',CN,N,HN],['alma libre','Criollo 98','',N],['reserva exclusivo nicaragua','','',N,N],['linea classica','Habano','',H],['churchill habano','Habano','',H],['geniales especial','Habano','',H],['petit wide','Habano','',H]],
+  pic:[['sumatra',SE,N,N],['san andres',SA,'',N],['connecticut',CE,R,N],['maduro',AR,N,N],['natural',ES,'','']],los3ca:[['magnifico','Habano maduro','','Nicarágua (Estelí e Condega)']],par2:[['','Habano maduro, cultivada na Nicarágua',N,N]],
+  bal:[['oscuro',SA,OL,'República Dominicana, Nicarágua e Brasil'],['',AR,OL,'inclui República Dominicana e Nicarágua']],gen:[['','Habano Criollo, cultivada no Equador','',RN]],guaoft:[['',N,'',N]],
+  rep96:[['maduro','Equador (maduro)',N,N],['connecticut','Connecticut','',R],['colorado','','',R]],zin:[['nicaragua',CE,N,'República Dominicana, Honduras e Nicarágua',R]],inc:[['','Peru','Peru','Peru','Peru']],la107:[['maduro','Connecticut Broadleaf maduro, EUA',R,'República Dominicana, Nicarágua e Peru'],['','Sumatra, cultivada ao sol no Equador','Corojo, cultivado na República Dominicana','República Dominicana, Nicarágua e Peru']],laadn:[['',R,K,'República Dominicana, Nicarágua e EUA']],
+  oscval:[['leaf','Connecticut',H,H],['2012 connecticut','Connecticut, cultivada em Honduras',H,HN],['barber pole','',N,HN],['2012','Habano, cultivada na Nicarágua (Jalapa)',HN,HN]],lagal:[['habano',HE,R,R],['connecticut',CE,'Corojo, cultivado na República Dominicana',R]],tat:[['noellas',HE,N,N,N]],
+  juamor:[['','Criollo, cultivada em Honduras','',H]],leo:[['corojo',CN,'Habano 98','Honduras (Copán)'],['cosecha','','',N]],crrob:[['maduro','Habano maduro, cultivada no Equador',J,'Nicarágua (Estelí)'],['',HE,J,'Nicarágua (Estelí)']],
+  grspe:[['red','Corojo','',''],['black','Habano','','Colômbia, Costa Rica e Nicarágua']],doc:[['','','',N]],
+  /* nacionais */
+  dp:[['premium',CU,'',BN],['mf',CU,'',BN]],
+  dfl:[['puro mata fina',MF,MF,BF],['itapora','Itaporã, Brasil (semente cubana)',B,BN],['black','Itaporã, Brasil (semente cubana)',MF,'Brasil (Mata Fina, Mata Norte e Cubra)'],['ruby','','','inclui Mata Norte e Cubra (Brasil)'],['reserva especial',MF,'Brasil (semente cubana)',BN],['puritos'],['claro','',B,B],['escuro',MF,B,BN],['',MF,B,BN]],
+  jam:[['the one',CU,CU,BC],['jp50 maduro',CU,CU,BC],['premium','','',BC],['jp50','','',BC],['petit lonsdale','','',BC],['lancero','','',BC],['half corona','',B,BC],['small cigar','','',BC]],
+  com:[['alma forte',CU,CU,'Brasil (Cubra)'],['maduro',CU,BA,BA],['',CU,BA,BA]],uba:[['hu y','Burley, Brasil','Burley, Brasil','Brasil (Burley, Mói e Jaguari)'],['petyngua','','',B]],isa:[['',CU,BA,BA]],
+  leialv:[['besuki','Besuki, Indonésia','',BF],['mata sul','Mata Sul, Brasil','',B],['arapiraca',AR,MF,B],['stalk cut',MF,MF,BF]],
+  bucs:[['azteca maduro','','Havana 98',BC],['azteca piramide','','Havana 98',BC],['azteca','Havana 2000','Havana 98',BC],['imperiales silver','Cubra Corojo, Brasil',CU,'Brasil (Cubra)'],['comodore silver','Cubra Corojo, Brasil',CU,'Brasil (Cubra)'],['diamond','','',BC],['maduro','','',BS],['corojo','','',BS],['','','',BS]],
+  lecig:[['habano equador',HE,'Havana, Brasil','Brasil (Mata Fina e Criollo)'],['toro maduro',AR,'Criollo','Mata Fina, Criollo e Besuki'],['criollo brasil','Criollo, Brasil','',''],['besuki','Besuki, Indonésia','',''],['capa arapiraca',AR,'','']],
+  graama:[['capa arapiraca',AR,'',''],['capa cubra',CU,'',''],['uba','','',BZ],['maice','','',BZ],['ajuba','','',BZ],['yaguarete','','','Brasil (Amazônia e Bahia)']],
+  alomen:[['patron duo',CU,'',B],['patron',CU,MF,BN],['rustico',MF,CU,''],['gold'],['claro','',B,BN],['escuro',MF,B,BN],['',MF,B,BN]],
+  monpas:[['mata ouro','Mata Ouro, Brasil','Mata Ouro, Brasil','Brasil (Mata Ouro)'],['divinos','Mata Ouro, Brasil','Mata Ouro, Brasil',BN],['mata fina',MF,MF,'Brasil (inclui Mata Fina)']],
+  dam:[['claro','Sumatra','',''],['escuro',MF,'',''],['graduado',MF,'',''],['torpedo mo','','',BF]],dan:[['montesco santo antonio','Santo Antônio, Brasil','',BN],['montesco',MF,'',BN],['torpedo santo antonio','Santo Antônio, Brasil','',BF],['torpedo',MF,'',BF],['santo antonio','Santo Antônio, Brasil',B,B],['mata fina',MF,B,B]],
+  mus:[['cubra',CU,'','Brasil (Recôncavo Baiano)'],['connecticut','Connecticut','','Brasil (Recôncavo Baiano)']],tal:[['','','','Brasil (Recôncavo Baiano)']],del:[['','','',BC]]
+  };})();
+/* Palavras que mudam a composição: quando aparecem no nome e a regra não fala delas, a regra não vale (um "Maduro" não herda a capa da versão clara). */
+var BLEND_VAR=['maduro','oscuro','natural','claro','escuro','connecticut','shade','habano','corojo','criollo','cameroon','camaroes','sumatra','broadleaf','candela','san andres','sun grown','rosado','colorado','besuki','arapiraca','mata sul','infused'];
+/* Nomes que marcas de fora de Cuba usam com o nome de uma marca cubana (ex.: Montecristo White). */
+var NAO_CUBANO=/\b(connecticut|shade|habano|corojo|cameroon|sumatra|broadleaf|nicaragua|dominican[ao]?|honduras|white|black|blue|red dot|epic|americana)\b/;
+function blendDe(lid,nome){var L=CAT_LINES[lid],n=normName(nome).replace(/\bsungrown\b/g,'sun grown');if(!L)return null;
+  if(L[5]==='c')return {capa:/\bmaduro\b/.test(n)?'Maduro, cubana':'Cubana',capote:'Cuba',recheio:'Cuba',pais:''};
+  var rs=CAT_BLEND[lid]||[],lab=normName(L[1]);
+  for(var i=0;i<rs.length;i++){var r=rs[i];if(!r[0].split(' ').every(function(p){return !p||hasWords(n,p);}))continue;
+    if(r.length===1)return null;
+    var fala=normName(r[0]+' '+lab+' '+r[1]).replace(/\bao sol\b/g,'sun grown');
+    if(BLEND_VAR.some(function(v){return hasWords(n,v)&&!hasWords(fala,v)&&!(v==='cameroon'&&hasWords(fala,'camaroes'));}))continue;
+    return {capa:r[1],capote:r[2],recheio:r[3],pais:r[4]||''};}
+  return null;}
+/* Chave de WRAPPERS a partir da folha (antes da vírgula; depois vem onde foi cultivada, e "Criollo, cultivada em Connecticut" não é a folha Connecticut); '' quando a folha não está em WRAPPERS. */
+function capaChave(t){t=normName(String(t||'').split(',')[0]);return /broadleaf|maduro|oscuro/.test(t)?'maduro':/habano|havana/.test(t)?'habano':/corojo/.test(t)?'corojo':/connecticut/.test(t)?'connecticut':/camaroes/.test(t)?'camaroes':/sumatra/.test(t)?'sumatra':/mata fina/.test(t)?'matafina':/cubana/.test(t)?'cubana':'';}
+/* País que o app não reconhece ('Nacional', 'BR') não prova que o charuto é outro; só as marcas cubanas, que têm homônimas de fora, exigem 'cuba' no texto. */
+function mesmoPais(a,b){var k=countryOf(a);return k?k===(countryOf(b)||b):b!=='Cuba'||/cuba/.test(normName(a));}
+/* Tudo o que a ficha mostra de um charuto: o que está no diário vem primeiro; o resto vem do item do catálogo de mesmo nome ou, sem item, da marca e da linha do nome.
+   Se o país do diário não é o do catálogo, o charuto é outro (há marcas homônimas) e nada do catálogo entra. */
+function fichaDados(c){c=c||{};var nome=c.name||'',n=normName(nome),ig=n?reguaIndiceNomes(catalogItems())[n]||[]:[],it=ig[0]||null,m=n&&!it?matchLine(nome):null,lid=it?it.line:m?m.line:'';
+  if(m&&!lid)lid=Object.keys(CAT_LINES).filter(function(id){return CAT_LINES[id][0]===m.brand&&!CAT_LINES[id][1];})[0]||'';
+  if(!it&&lid&&CAT_LINES[lid][5]==='c'&&NAO_CUBANO.test(n))lid='',m=null;
+  var L=CAT_LINES[lid]||null,b=lid?blendDe(lid,nome):null,pais=L?L[2]||(b?b.pais:''):m?m.country:'';
+  if(c.origin&&pais&&!mesmoPais(c.origin,pais)){it=null;L=null;lid='';b=null;pais='';}
+  if(!b&&!lid&&countryOf(c.origin)==='Cuba')b=blendDe('mon','');
+  var k=b?capaChave(b.capa):'',w=k||(it?it.wrapper:L?catWrapper(nome,L[3],pais,''):''),doCat=!c.wrapper||c.wrapper===w||!!(it&&c.wrapper===it.wrapper);
+  if(!doCat)w=c.wrapper;else if(!w)w=wrapperOf(c);
+  var temB=!!(doCat&&b&&b.capa),p=parseVitola(c.vitola)||(ig.length===1&&it?it.p:null),f=c.strength||(it?it.strength:L?L[4]:0)||0,fv=!f&&it?it.forcaVarejo||0:0;
+  return {pais:c.origin||pais,w:w,capa:temB?b.capa:w==='cubana'?'Cubana':WRAPPERS[w]?WRAPPERS[w][0]:'',
+    capaEstimada:!!w&&!temB&&!c.wrapper&&!(it&&it.wrapper===w)&&!(L&&L[3]===w),capote:b?b.capote:'',recheio:b?b.recheio:'',
+    p:p,fmt:p?vitolaClass(p)[0]:(it&&it.fmt)||fmtFromName(nome),forca:f||fv,forcaAprox:!!fv,peloNome:!it&&!!lid&&!!b&&!!(b.capa||b.capote||b.recheio)};}
+/* "Antes de acender" do charuto da sessão: corte, acendimento pela bitola, capa fina, força e o que deu errado na última sessão dele. */
+function antesDeAcender(c,ultima){var d=fichaDados(c),u=ultima||{},r=d.p?d.p.ring:0,out=[];
+  out.push(corteSugerido(c)==='Diagonal'?'Corte diagonal suave, só na ponta.':'Corte reto, no máximo 2 a 3 mm.');
+  out.push(!r?'Gire com a chama perto, sem encostar, até o pé acender por igual.':r>=52?'Ring '+r+', grosso: gire mais tempo até o pé acender por igual.':r<=44?'Ring '+r+', fino: esquenta rápido. Acenda sem pressa e espace as baforadas.':'Ring '+r+', médio: gire até a borda acender por igual.');
+  if(d.w==='connecticut'||d.w==='camaroes')out.push('Capa '+(d.w==='camaroes'?'Camarões':'Connecticut')+', fina: mantenha a chama afastada para não queimar a folha.');
+  var de=d.forca+' de 5'+(d.forcaAprox?', aproximado':'');
+  if(d.forca>=4)out.push('Encorpado ('+de+'): coma antes e vá devagar.');else if(d.forca&&d.forca<=2)out.push('Suave ('+de+'): bom para treinar o retrohale, com pouca fumaça e devagar.');
+  var x=[];
+  if(u.feel==='Leve tontura'||u.feel==='Mal-estar')x.push([u.feel.toLowerCase(),'Coma antes e vá mais devagar.']);
+  if(u.draw==='Presa')x.push(['tiragem presa','Confira antes de acender.']);
+  if(u.burn==='Torta')x.push(['queima torta','Acenda a borda inteira por igual.']);else if(u.burn==='Tunelou')x.push(['a queima tunelou','Acenda a borda inteira por igual.']);
+  if(u.draw==='Solta')x.push(['tiragem solta','Espace mais as baforadas.']);
+  if(x.length){var q=x.map(function(y){return y[0];});out.push('Na sua última vez: '+(q.length>1?q.slice(0,-1).join(', ')+' e '+q[q.length-1]:q[0])+'. '+x[0][1]);}
+  return out;}
+/* @end:ficha */
 /* @pure:mapas */
 /* Mapas do paladar (2.27.0): o catálogo e os provados do diário por país, força, capa, formato e bitola. Só contas; o desenho da tela fica no viewMapas.
    Provado = sessão concluída, agrupada pelo nome normalizado, a mesma chave do estudoItens (o "Já provei" do Catálogo de estudo). */
@@ -2856,8 +2990,11 @@ function suggestion(){
 }
 function suggestionHtml(){var sg=suggestion();if(!sg)return '';var c=sg.c;
   return '<div class="card suggest"><div class="eyebrow">Sugestão para a próxima degustação</div><h3>'+esc(c.name)+'</h3><p class="meta">'+esc(sg.why.join(' · '))+'</p><p class="meta">Para acompanhar: '+esc(pairingFor(c))+'.</p><div class="row"><button class="btn primary small" data-act="start" data-id="'+esc(c.id)+'">Iniciar sessão</button></div></div>';}
+function charutoDaSessao(s){return cigarById(s.cigarId)||{name:s.cigarName};}
+/* A última sessão concluída do mesmo charuto (pelo Acervo ou, sem ele, pelo nome); done() já vem da mais nova para a mais antiga. */
+function ultimaSessaoDe(s){var n=normName(s.cigarName);return done().filter(function(x){return x.id!==s.id&&(s.cigarId?x.cigarId===s.cigarId:!!n&&normName(x.cigarName)===n);})[0]||null;}
 var THIRD_TIPS=[
-  function(s){var c=cigarById(s.cigarId);return '<b>Antes de acender.</b> '+esc(cutTipOf(c))+' Toste o pé com chama limpa (butano, cedro ou fósforo longo), sem encostar o fogo, girando até a borda acender por igual. Na primeira baforada, sopre para fora para tirar o gosto do acendimento. Charuto suave é o melhor momento para treinar o retrohale: pouca fumaça, solta devagar pelo nariz.';},
+  function(s){return '<b>Antes de acender</b><ul>'+antesDeAcender(charutoDaSessao(s),ultimaSessaoDe(s)).map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>';},
   function(){return '<b>2º terço.</b> É aqui que o blend costuma se abrir. Deixe uns dois dedos de cinza: ela protege a brasa e esfria a fumaça. Se a queima entortar, aponte a chama só para o lado atrasado. Em pausas, não deixe apagar; se apagar, sopre pelo charuto antes de reacender.';},
   function(){return '<b>3º terço.</b> O charuto esquenta e fica mais intenso. Vá devagar. Se ficar amargo, um purge (soprar de leve pelo charuto) limpa a fumaça acumulada. A anilha é um bom ponto de parada; tire-a só agora, quando o calor amolece a cola e a capa não rasga.';}
 ];
@@ -3852,7 +3989,6 @@ function estudoLinhaHtml(x){var it=x.it,a=x.a,meta=[it.country||SEG_LABEL[it.seg
 function estudoLinhaRot(lid){var L=CAT_LINES[lid];return L?[L[0],L[1]].filter(Boolean).join(' '):'';}
 function estudoFichaHtml(x){var it=x.it,a=x.a,dl='',nome=it.name,pre=[it.brand,it.lineLabel].filter(Boolean).join(' ')+' ',FR=ESTUDO_VROT.forca;
   if(nome.indexOf(pre)===0)nome=nome.slice(pre.length);
-  if(!it.p&&it.fmt)dl+='<dt>Formato</dt><dd>'+esc(it.fmt)+' <span class="faint">(pelo nome, sem medidas)</span></dd>';
   if(it.strength)dl+='<dt>Força</dt><dd>'+esc(FR[it.strength])+' <span class="faint">(fonte: fabricante)</span></dd>';
   if(it.forcaVarejo)dl+='<dt>'+(it.strength?'Força de varejo':'Força')+'</dt><dd>'+esc(FR[it.forcaVarejo])+' <span class="faint">(fonte: varejo, aproximada)</span></dd>';
   if(!it.strength&&!it.forcaVarejo)dl+='<dt>Força</dt><dd>sem referência no catálogo</dd>';
@@ -4858,8 +4994,8 @@ function viewSession(){
   if(state.step<3){
     var t=s.thirds[state.step];
     h+=missaoCartao(s);
-    if(!editing&&THIRD_TIPS[state.step])h+='<p class="hint">'+THIRD_TIPS[state.step](s)+'</p>';
-    if(state.step===0&&!editing)h+='<details class="terms panel"><summary>Ficha deste charuto</summary><div>'+fichaHtml(cigarById(s.cigarId),s.cigarName)+'</div></details>';
+    if(!editing&&THIRD_TIPS[state.step])h+='<div class="hint">'+THIRD_TIPS[state.step](s)+'</div>';
+    if(!editing)h+='<div class="panel" id="ficha-sessao"><span class="eyebrow">Ficha</span>'+fichaHtml(charutoDaSessao(s),s.cigarName,{curta:true})+'</div>';
     /* Roda de sabores: roda (fechada ou aberta numa família), cartão que ensina, chips do terço e busca pelo nome. */
     h+='<div class="panel"><fieldset><legend>O que você sente no '+steps[state.step]+'?</legend>'+
       '<div class="roda" id="roda">'+rodaSvg({fam:state.rodaFam,sel:t.notes,terco:steps[state.step],anim:state.rodaAnim})+'</div>'+
